@@ -29,12 +29,30 @@ Item {
     property int diskPercent: 0
 
     property bool isDesktop: true
+    property bool hasBatSupply: true
 
     Connections {
         target: Config
         function onSettingsLoaded() {
-            root.fetch();
+            root.refreshAvatar();
         }
+    }
+
+    function refreshAvatar() {
+        let cropped = Caching.getCacheDir("avatar") + "/avatar_cropped.png";
+        let cfgAvatar = Config.peekSetting("general.avatarPath", "") || "";
+        avatarProc.command = [
+            "bash", "-c",
+            "cropped_avatar=\"$1\"; cfg_avatar=\"$2\"; avatar=\"\"; " +
+            "if [ -f \"$cropped_avatar\" ]; then avatar=\"$cropped_avatar\"; " +
+            "elif [ -n \"$cfg_avatar\" ] && [ -f \"$cfg_avatar\" ]; then avatar=\"$cfg_avatar\"; " +
+            "else for a in \"$HOME/.face\" \"$HOME/.face.icon\" \"/var/lib/AccountsService/icons/$USER\"; do " +
+            "if [ -f \"$a\" ]; then avatar=\"$a\"; break; fi; done; fi; " +
+            "printf '%s' \"$avatar\"",
+            "_", cropped, cfgAvatar
+        ];
+        avatarProc.running = false;
+        avatarProc.running = true;
     }
 
     function fetch() {
@@ -46,6 +64,7 @@ Item {
         uptimeFile.reload();
         chassisFile.reload();
 
+        root.refreshAvatar();
         hwProc.running = false;
         hwProc.running = true;
 
@@ -90,21 +109,37 @@ Item {
         }
     }
 
+    function parseOsReleaseValue(raw) {
+        let val = raw.trim();
+        if (val.length >= 2 && val[0] === "\"" && val[val.length - 1] === "\"") {
+            return val.slice(1, -1).replace(/\\(["\\$`])/g, "$1");
+        }
+        if (val.length >= 2 && val[0] === "'" && val[val.length - 1] === "'") {
+            return val.slice(1, -1);
+        }
+        return val;
+    }
+
     FileView {
         id: osReleaseFile
         path: "/etc/os-release"
         onLoaded: {
             let txt = text();
             if (!txt) return;
-            let lines = txt.split("\n");
+            let pretty = "";
+            let name = "";
+            let lines = txt.split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
-                let line = lines[i];
+                let line = lines[i].trim();
+                if (!line || line.startsWith("#")) continue;
                 if (line.startsWith("PRETTY_NAME=")) {
-                    root.osName = line.split("=")[1].replace(/"/g, "").trim();
-                    break;
-                } else if (line.startsWith("NAME=") && !root.osName) {
-                    root.osName = line.split("=")[1].replace(/"/g, "").trim();
+                    pretty = root.parseOsReleaseValue(line.slice("PRETTY_NAME=".length));
+                } else if (line.startsWith("NAME=")) {
+                    name = root.parseOsReleaseValue(line.slice("NAME=".length));
                 }
+            }
+            if (pretty || name) {
+                root.osName = pretty || name;
             }
         }
     }
@@ -200,20 +235,55 @@ Item {
         command: [
             "bash",
             "-c",
-            "gpu=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | cut -d':' -f3 | sed -e 's/^[ \t]*//' -e 's/ (rev .*)$//' | head -n1); " +
+            "gpus=(); " +
+            "for d in /sys/bus/pci/devices/*; do " +
+                "[ -f \"$d/class\" ] || continue; " +
+                "c=$(cat \"$d/class\" 2>/dev/null); " +
+                "if [[ \"$c\" =~ ^0x03 ]]; then " +
+                    "m=\"\"; v=\"\"; " +
+                    "if command -v udevadm >/dev/null 2>&1; then " +
+                        "v=$(udevadm info -p \"$d\" 2>/dev/null | grep -E '^E: ID_VENDOR_FROM_DATABASE=' | cut -d'=' -f2-); " +
+                        "m=$(udevadm info -p \"$d\" 2>/dev/null | grep -E '^E: ID_MODEL_FROM_DATABASE=' | cut -d'=' -f2-); " +
+                    "elif [ -f \"/run/udev/data/+pci:${d##*/}\" ]; then " +
+                        "v=$(grep -E '^E:ID_VENDOR_FROM_DATABASE=' \"/run/udev/data/+pci:${d##*/}\" 2>/dev/null | cut -d'=' -f2-); " +
+                        "m=$(grep -E '^E:ID_MODEL_FROM_DATABASE=' \"/run/udev/data/+pci:${d##*/}\" 2>/dev/null | cut -d'=' -f2-); " +
+                    "fi; " +
+                    "name=\"\"; " +
+                    "if [ -n \"$m\" ]; then " +
+                        "b=$(echo \"$m\" | sed -nE 's/.*\\[(.*)\\].*/\\1/p'); " +
+                        "cm=\"${b:-$m}\"; " +
+                        "vc=\"\"; " +
+                        "echo \"$v\" | grep -qi 'nvidia' && vc='NVIDIA'; " +
+                        "echo \"$v\" | grep -qiE '\\b(amd|ati)\\b|advanced micro' && vc='AMD'; " +
+                        "echo \"$v\" | grep -qi 'intel' && vc='Intel'; " +
+                        "[ -n \"$vc\" ] && ! echo \"$cm\" | grep -qi \"$vc\" && name=\"$vc $cm\" || name=\"$cm\"; " +
+                    "fi; " +
+                    "if [ -z \"$name\" ] && [ -L \"$d/driver\" ]; then " +
+                        "name=\"GPU ($(basename \"$(readlink \"$d/driver\")\"))\"; " +
+                    "fi; " +
+                    "[ -n \"$name\" ] && gpus+=(\"$name\"); " +
+                "fi; " +
+            "done; " +
+            "if [ ${#gpus[@]} -eq 0 ] && command -v lspci >/dev/null 2>&1; then " +
+                "while IFS= read -r l; do " +
+                    "[ -n \"$l\" ] && gpus+=(\"$(echo \"$l\" | sed -E 's/ \\(rev [0-9a-fA-F]+\\)//g' | xargs)\"); " +
+                "done < <(lspci 2>/dev/null | grep -iE 'vga|3d|display' | cut -d':' -f3-); " +
+            "fi; " +
+            "gpu=\"\"; seen=(); " +
+            "for g in \"${gpus[@]}\"; do " +
+                "g=$(echo \"$g\" | tr '|' '/' | xargs); " +
+                "[ -z \"$g\" ] && continue; " +
+                "al=0; " +
+                "for s in \"${seen[@]}\"; do [ \"$s\" = \"$g\" ] && al=1 && break; done; " +
+                "if [ $al -eq 0 ]; then " +
+                    "seen+=(\"$g\"); " +
+                    "[ -z \"$gpu\" ] && gpu=\"$g\" || gpu=\"$gpu / $g\"; " +
+                "fi; " +
+            "done; " +
             "[ -z \"$gpu\" ] && gpu=\"Unknown GPU\"; " +
             "disk_mod=$(lsblk -d -n -o MODEL 2>/dev/null | grep -v '^$' | head -n1); " +
             "[ -z \"$disk_mod\" ] && disk_mod=\"Generic Drive\"; " +
             "df_out=$(df -B1 / 2>/dev/null | awk 'NR==2 {print $2\"|\"$3\"|\"$5}'); " +
-            "cropped_avatar=\"" + Caching.getCacheDir("avatar") + "/avatar_cropped.png\"; " +
-            "cfg_avatar=\"" + (Config.getSetting("general", {}).avatarPath || "") + "\"; " +
-            "avatar=\"\"; " +
-            "if [ -f \"$cropped_avatar\" ]; then avatar=\"$cropped_avatar\"; " +
-            "elif [ -n \"$cfg_avatar\" ] && [ -f \"$cfg_avatar\" ]; then avatar=\"$cfg_avatar\"; " +
-            "else " +
-            "for a in \"$HOME/.face\" \"$HOME/.face.icon\" \"/var/lib/AccountsService/icons/$USER\"; do " +
-                "if [ -f \"$a\" ]; then avatar=\"$a\"; break; fi; " +
-            "done; fi; " +
             "has_battery=0; " +
             "for p in /sys/class/power_supply/*; do " +
                 "if [ -f \"$p/type\" ] && grep -qi 'Battery' \"$p/type\" 2>/dev/null; then " +
@@ -221,24 +291,37 @@ Item {
                     "has_battery=1; break; " +
                 "fi; " +
             "done; " +
-            "echo \"$gpu|$disk_mod|$df_out|$avatar|$has_battery\""
+            "bat_named=0; compgen -G '/sys/class/power_supply/BAT*' >/dev/null && bat_named=1; " +
+            "echo \"$gpu|$disk_mod|$df_out|$has_battery|$bat_named\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 let txt = this.text ? this.text.trim() : "";
                 if (!txt) return;
                 let p = txt.split("|");
-                if (p.length >= 7) {
+                if (p.length >= 6) {
                     root.gpuModel = p[0];
                     root.diskModel = p[1];
                     root.diskTotalGb = parseFloat((parseInt(p[2]) / 1073741824).toFixed(1));
                     root.diskUsedGb = parseFloat((parseInt(p[3]) / 1073741824).toFixed(1));
                     root.diskPercent = parseInt(p[4].replace("%", ""));
-                    root.avatarPath = p[5];
-                    if (p[6] === "1") {
+                    if (p[5] === "1") {
                         root.isDesktop = false;
                     }
+                    if (p.length >= 7) {
+                        root.hasBatSupply = p[6] === "1";
+                    }
                 }
+            }
+        }
+    }
+
+    Process {
+        id: avatarProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.avatarPath = this.text ? this.text.trim() : "";
             }
         }
     }

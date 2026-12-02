@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# widget-journal — a change log for serpantinum desktop widgets, and single-
-# change undo that REBUILDS widgets through the shell's own widget IPC
-# (add / geometry / variant / remove) instead of swapping layout files.
-#
-#   widget-journal.sh record <old.json> <new.json> <monitor>
-#       diff two layouts by wId and append events; called by serp-settings-sync
-#       right before it mirrors a layout into the vault
-#   widget-journal.sh list [N]      newest first, TSV:
-#       eid  kind  type  monitor  when  summary
-#   widget-journal.sh undo <eid>    undo one change:
-#       removed -> re-create it     moved/resized/rotated/changed -> put it back
-#       added   -> remove it
-#
-# Lives outside the rice-managed dirs so `rice save` never wipes it.
 
 set -u
 
@@ -71,7 +53,6 @@ list() {
     local n="${1:-20}"
     [[ "$n" =~ ^[0-9]+$ ]] || n=20
     [ -f "$JOURNAL" ] || return 0
-    # undone changes (and the "_undone" marker lines themselves) are hidden
     jq -rs --argjson n "$n" '
         def pos(o): "\(o.wX | floor),\(o.wY | floor)";
         def size(o): "\(o.wWidth | floor)×\(o.wHeight | floor)";
@@ -98,7 +79,6 @@ undo() {
     MON="$(jq -r '.mon' <<<"$ev")"; kind="$(jq -r '.kind' <<<"$ev")"; id="$(jq -r '.id' <<<"$ev")"
     [[ "$MON" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad monitor"; return 1; }
 
-    # the widget's state from before the change, one field per line (keeps empty fields)
     local -a B
     mapfile -t B < <(jq -r '.before // .after | .wType, .wX, .wY, .wWidth, .wHeight,
                             (.wOpacity // 1), (.wImagePath // ""), (.wRotation // 0), (.wVariant // "")' <<<"$ev")
@@ -110,8 +90,6 @@ undo() {
     case "$kind" in
         removed)
             $exists && { echo "already there"; return 0; }
-            # FRESH id: the shell keeps a removed widget in its model (isRemoving),
-            # so re-adding the same id made a later `remove` hit the dead copy
             local nid="w_$(date +%s%3N)_$((RANDOM % 1000))"
             ipc add "$nid" "${B[0]}" "${B[1]}" "${B[2]}" "${B[3]}" "${B[4]}" "${B[5]}" "${B[6]}" "${B[7]}" >/dev/null
             [ -n "${B[8]}" ] && ipc variant "$nid" "${B[8]}" >/dev/null

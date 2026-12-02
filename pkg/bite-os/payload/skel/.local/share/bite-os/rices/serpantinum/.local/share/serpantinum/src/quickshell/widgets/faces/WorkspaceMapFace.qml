@@ -1,13 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia Miroshnichenko).
-//  Desktop widget: a live map of your Hyprland workspaces -- one tile per
-//  workspace with its number, a dot per window and the top window's title.
-//  The focused tile glows and pulses, empty ones dim, a click jumps there.
-//
-//  Zero polling: Quickshell.Hyprland updates on Hyprland's own events. The
-//  pulse is one opacity animation that only runs while the widget is visible.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -98,7 +88,6 @@ Item {
                         border.color: focused ? root.cAccent : Qt.alpha(ThemeBackend.overlay0, occupied ? 0.5 : 0.25)
                         Behavior on color { ColorAnimation { duration: 180 } }
 
-                        // pulse on the focused tile (one opacity animation)
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius

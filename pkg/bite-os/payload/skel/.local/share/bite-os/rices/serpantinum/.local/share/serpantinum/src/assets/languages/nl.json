@@ -10,8 +10,7 @@
         "processor": "Processor",
         "graphics": "Grafische kaart",
         "memory": "Geheugen",
-        "disk_capacity": "Schijfcapaciteit",
-        "integrated_graphics": "Geïntegreerde grafische kaart"
+        "disk_capacity": "Schijfcapaciteit"
       },
       "system": {
         "os_name": "Naam van besturingssysteem",
@@ -42,8 +41,21 @@
       "dock": "Dock",
       "bar_general": "Algemeen",
       "bar_modules": "Modules",
-      "bar_side_modules": "Zijmodules",
+      "display_lockscreen": "Vergrendelscherm",
+      "screenshot": "Screenshot",
+      "theme_appearance": "Uiterlijk",
+      "theme_apps": "App-thema's",
+      "theme_wallpapers": "Achtergronden",
+      "general_main": "Algemeen",
+      "general_presets": "Voorinstellingen",
+      "general_presets_personal": "Persoonlijk",
+      "general_presets_community": "Community",
+      "general_weather": "Weer",
+      "notifications_main": "Meldingen",
+      "notifications_styles": "Stijlen",
       "biteos": "BITE-OS",
+      "biteos_vault": "Vault",
+      "biteos_autosaves": "Auto saves",
       "keybinds": "Keybinds",
       "bitewidgets": "BITE Widgets",
       "bitestyle": "BITE-OS Style"
@@ -74,7 +86,11 @@
         "title": "Slimme sortering van items in starter",
         "desc": "Sorteer apps op basis van gebruik en doorgebrachte tijd"
       },
-      "test": "Starter openen"
+      "test": "Starter openen",
+      "search": {
+        "title": "Webzoekmachine",
+        "desc": "Zoekmachine voor zoekopdrachten die met ? beginnen"
+      }
     },
     "notifications": {
       "dnd": {
@@ -102,11 +118,77 @@
         "desc": "Selecteer het afgespeelde geluid voor binnenkomende meldingen"
       },
       "empty_graphic": {
-        "title": "Animatie bij leeg meldingencentrum",
-        "desc": "Toon de slapende kat-animatie in het meldingencentrum wanneer dit leeg is"
+        "title": "Afbeelding tonen",
+        "desc": "Toon een afbeelding in het meldingencentrum wanneer het leeg is",
+        "custom": {
+          "title": "Eigen afbeelding",
+          "desc": "Kies de afbeelding voor het lege meldingencentrum",
+          "reset": "Standaard gebruiken"
+        }
       },
+      "right_click_close": {
+        "title": "Sluiten met rechtsklik",
+        "desc": "Sluit een melding met een rechtsklik"
+      },
+      "timeout_low": {
+        "title": "Time-out lage urgentie",
+        "desc": "Hoe lang meldingen met lage urgentie op het scherm blijven"
+      },
+      "timeout_normal": {
+        "title": "Normale time-out",
+        "desc": "Hoe lang gewone meldingen op het scherm blijven"
+      },
+      "timeout_critical": {
+        "title": "Time-out dringend",
+        "desc": "Hoe lang dringende meldingen op het scherm blijven"
+      },
+      "override_timeouts": {
+        "title": "App-time-outs overschrijven",
+        "desc": "Standaard worden de waarden hierboven alleen gebruikt als de app geen eigen time-out instelt. Schakel in om ze altijd te gebruiken"
+      },
+      "timeout_never": "Nooit",
       "test": "Testmelding",
-      "test_desc": "Dit is een testmelding"
+      "test_desc": "Dit is een testmelding",
+      "style": {
+        "classic": "Klassiek",
+        "material": "Material",
+        "christmas": "Kerst",
+        "preview_summary": "Nieuw bericht",
+        "preview_body": "Zullen we later koffie drinken?",
+        "default": {
+          "title": "Gewone meldingen",
+          "desc": "Kies het uiterlijk van gewone app-meldingen"
+        },
+        "screenshot": {
+          "title": "Schermafbeeldingsmeldingen",
+          "desc": "Kies het uiterlijk van meldingen over opgeslagen schermafbeeldingen"
+        },
+        "weather": {
+          "title": "Weermeldingen",
+          "desc": "Kies het uiterlijk van weerwaarschuwingen en voorspellingen"
+        },
+        "battery": {
+          "title": "Batterijmeldingen",
+          "desc": "Kies het uiterlijk van batterijwaarschuwingen"
+        },
+        "update": {
+          "title": "Updatemeldingen",
+          "desc": "Kies het uiterlijk van Serpantinum-updatemeldingen"
+        },
+        "preview_weather_summary": "Binnenkort zware regen",
+        "preview_weather_body": "Regen begint over ongeveer 20 minuten",
+        "preview_battery_summary": "Batterij bijna leeg",
+        "preview_battery_body": "15% resterend",
+        "preview_update_summary": "Update beschikbaar",
+        "preview_update_body": "Een nieuwe versie van Serpantinum staat klaar",
+        "tab": {
+          "default": "Gewoon",
+          "screenshot": "Schermafbeelding",
+          "weather": "Weer",
+          "battery": "Batterij",
+          "update": "Update"
+        }
+      }
     },
     "idle": {
       "enabled": {
@@ -138,7 +220,7 @@
       "warning_command": {
         "title": "Waarschuwingsopdracht",
         "desc": "Verschuiving en opdracht die vóór de actie wordt uitgevoerd",
-        "placeholder": "bijv. notify-send 'waarschuwing'"
+        "placeholder": "bijv. serpantinum-core notify 'waarschuwing'"
       },
       "before_command": {
         "title": "Voorafgaande opdracht",
@@ -148,7 +230,7 @@
       "resume_command": {
         "title": "Hervattingsopdracht",
         "desc": "Wordt uitgevoerd wanneer gebruikersactiviteit wordt hervat",
-        "placeholder": "bijv. notify-send 'hervat'"
+        "placeholder": "bijv. serpantinum-core notify 'hervat'"
       },
       "dim": {
         "title": "Scherm dimmen",
@@ -169,17 +251,18 @@
       "hooks": {
         "title": "Hooks (shell-opdrachten)"
       },
-      "custom_action_desc": "Aangepaste time-outactie en opdracht"
+      "custom_action_desc": "Aangepaste time-outactie en opdracht",
+      "lock_on_sleep": {
+        "title": "Vergrendelen voor slaapstand",
+        "desc": "Vergrendel de sessie voordat het systeem in de slaapstand gaat, bijvoorbeeld bij het sluiten van het scherm"
+      }
     },
     "welcome": {
       "by_author": "door @{author}",
       "about": "Over",
-      "hold_for_tutorial": "Ingedrukt houden voor zelfstudie",
       "start_tutorial": "Zelfstudie starten"
     },
     "tutorial": {
-      "section_title": "Zelfstudie {section}",
-      "default_desc": "Klik om zelfstudie te starten",
       "start": "Starten"
     },
     "general": {
@@ -194,8 +277,7 @@
       "avatar": {
         "title": "Profielfoto",
         "desc": "Kies profielfoto",
-        "select": "Selecteren",
-        "select_image_path": "Selecteer afbeeldingspad..."
+        "select": "Selecteren"
       },
       "mutesfx": {
         "title": "Geluidseffecten dempen",
@@ -209,11 +291,14 @@
         "title": "Snelle acties",
         "desc": "Zwevend venster voor snelle acties inschakelen"
       },
+      "daily_ping": {
+        "title": "Dagelijkse ping",
+        "desc": "Stuurt één leeg verzoek per dag om actieve gebruikers te tellen. Er worden geen gegevens meegestuurd"
+      },
       "location": {
         "title": "Locatie",
         "desc": "Configureer locatie voor automatisch zonschema en weer",
         "popup_title": "Locatiegegevens",
-        "autodetect": "Automatisch detecteren",
         "latitude": "Breedtegraad",
         "longitude": "Lengtegraad",
         "apply": "Toepassen"
@@ -237,10 +322,68 @@
       "screenshot_on_release": {
         "title": "Gebied vastleggen bij loslaten van muisknop",
         "desc": "Maak de schermafbeelding zodra u klaar bent met slepen, zonder op de ontspanknop te klikken"
+      },
+      "presets": {
+        "save": {
+          "title": "Huidige opstelling opslaan",
+          "desc": "Alle instellingen, widgets en achtergronden opslaan als voorinstelling",
+          "button": "Voorinstelling opslaan"
+        },
+        "empty": "Nog geen voorinstellingen. Sla je huidige opstelling op om er een te maken",
+        "confirm": {
+          "title": "Voorinstelling toepassen?",
+          "desc": "Weet je zeker dat je deze voorinstelling wilt toepassen zonder eerst je eigen instellingen op te slaan? Je huidige instellingen worden overschreven en kunnen niet worden hersteld.",
+          "dont_show": "Niet meer tonen",
+          "apply": "Toepassen",
+          "cancel": "Annuleren"
+        },
+        "export": {
+          "button": "Exporteren",
+          "dialog": "Voorinstelling exporteren",
+          "title": "Voorinstelling exporteren"
+        },
+        "import": {
+          "button": "Importeren",
+          "desc": "Voeg een voorinstelling toe vanuit een JSON-bestand. Gebruik de exportknop van een voorinstelling om een deelbare kopie op te slaan",
+          "picker": "Voorinstellingsbestand selecteren",
+          "title": "Voorinstellingen importeren en exporteren"
+        },
+        "system": {
+          "christmas": "Kerstmis"
+        },
+        "share": {
+          "done": "Preset geëxporteerd",
+          "saved": "Opgeslagen in {path}",
+          "failed": "Kan preset niet exporteren",
+          "button": "Delen"
+        },
+        "community": {
+          "installed": "Geïnstalleerd",
+          "installed_empty": "Nog geen community-presets geïnstalleerd",
+          "browse_button": "Presets bekijken",
+          "by": "door {author}",
+          "downloads": "{count} downloads",
+          "installing": "Installeren",
+          "loading": "Laden",
+          "offline": "Kan de presetwinkel niet bereiken. Controleer je verbinding",
+          "notfound": "Deze preset bestaat niet meer",
+          "error": "De presetwinkel gaf een fout terug",
+          "verify_failed": "De gedownloade bestanden hebben de controle niet doorstaan",
+          "install_failed": "Kan de preset niet installeren",
+          "install": {
+            "title": "Deze preset installeren?",
+            "note": "Alleen uiterlijkinstellingen worden toegepast: balk, dock, meldingen, thema, launcher, widgets en achtergrond. Je overige instellingen blijven ongewijzigd",
+            "button": "Installeren",
+            "apply": "Installeren en toepassen"
+          },
+          "from_file": "Uit een bestand",
+          "file_invalid": "Dit bestand is geen geldige preset",
+          "file_toolarge": "Dit presetbestand is te groot"
+        }
       }
     },
     "display": {
-      "bluelight": {
+      "gamma": {
         "title": "Blauwlichtfilter",
         "desc": "Warme schermverlichting in-/uitschakelen"
       },
@@ -268,6 +411,10 @@
           "title": "Balk verbergen in de editor",
           "desc": "Balk automatisch verbergen bij bewerken van widgets in editormodus"
         },
+        "show_distances": {
+          "title": "Afstanden tonen",
+          "desc": "Afstanden tussen widgets tonen tijdens het verplaatsen of schalen in de editor"
+        },
         "hide_presets": "Voorinstellingen verbergen",
         "choose_preset": "Kies een voorinstelling",
         "presets": {
@@ -278,19 +425,104 @@
         },
         "preset_name_placeholder": "Voer voorinstellingsnaam in...",
         "screen_desc": "Bureaubladwidgets configureren en bewerken"
+      },
+      "lockscreen": {
+        "edit": {
+          "title": "Vergrendelscherm",
+          "desc": "Pas de indeling van je vergrendelscherm aan",
+          "button": "Vergrendelscherm bewerken"
+        },
+        "limits": {
+          "title": "Pogingslimieten",
+          "desc": "Blokkeer wachtwoordinvoer tijdelijk en schakel de vingerafdruklezer uit na te veel mislukte pogingen"
+        },
+        "password_attempts": {
+          "title": "Wachtwoordpogingen",
+          "desc": "Mislukte pogingen voordat wachtwoordinvoer 30 seconden wordt geblokkeerd"
+        },
+        "fingerprint_attempts": {
+          "title": "Vingerafdrukpogingen",
+          "desc": "Mislukte scans voordat de vingerafdruklezer tot de volgende ontgrendeling wordt uitgeschakeld"
+        },
+        "fingerprint": {
+          "title": "Inloggen met vingerafdruk inschakelen",
+          "desc": "Ontgrendelen van het vergrendelscherm met een vingerafdruk toestaan"
+        },
+        "prompt_backdrop": {
+          "title": "Achtergrond van de wachtwoordprompt",
+          "desc": "Toon het bureaublad of de achtergrond achter de wachtwoordprompt",
+          "desktop": "Bureaublad",
+          "wallpaper": "Achtergrond"
+        },
+        "background": {
+          "select": "Achtergrond selecteren",
+          "follow": "Achtergrond volgen",
+          "custom": "Aangepast",
+          "follows_hint": "Volgt de achtergrond",
+          "none": "Geen achtergrond geselecteerd"
+        },
+        "intro": {
+          "mode": {
+            "title": "Vergrendelanimatie",
+            "random": "Willekeurig",
+            "custom": "Eigen selectie",
+            "desc_random": "Gebruik elke keer dat het scherm vergrendelt een willekeurige animatie",
+            "desc_custom": "Kies willekeurig uit de geselecteerde animaties. Klik op voorbeelden om ze toe te voegen of te verwijderen"
+          },
+          "wave": {
+            "name": "Golf"
+          },
+          "christmas": {
+            "name": "Kerstsneeuwstorm"
+          },
+          "shatter": {
+            "name": "Versplinteren"
+          },
+          "curl": {
+            "name": "Omkrullende pagina"
+          },
+          "burn": {
+            "name": "Gloeibrand"
+          },
+          "drop": {
+            "name": "Vloeistofdruppel"
+          },
+          "flip": {
+            "name": "Tegelomslag"
+          },
+          "glitch": {
+            "name": "Glitchsmelt"
+          }
+        },
+        "wallpaper_blur": {
+          "title": "Achtergrondvervaging",
+          "desc": "Hoe sterk de achtergrond van het vergrendelscherm wordt vervaagd"
+        }
       }
     },
     "bar": {
+      "accent": {
+        "title": "Accentkleur",
+        "desc": "Kies welke themakleur deze module gebruikt"
+      },
       "modules": {
-        "vis": "Visualisator (cava)",
+        "vis": "Visualisator",
         "actions": "Acties",
         "workspaces": {
           "style": {
             "name": {
               "pills": "Capsules",
               "numbers": "Nummers",
-              "pacman": "Pacman"
-            }
+              "pacman": "Pacman",
+              "morph": "Morph",
+              "trace": "Spoor",
+              "christmas": "Kerst",
+              "christmas_2": "Kerstcadeaus"
+            },
+            "morph": "Expressieve veranderende vormen",
+            "trace": "Verbonden knooppunten met lopende puls",
+            "christmas": "Slinger van gloeiende kerstlampjes",
+            "christmas_2": "Ingepakte cadeaus die opengaan op de actieve werkruimte"
           },
           "name": "Werkbladen"
         },
@@ -304,17 +536,23 @@
         "focus": "Focus",
         "sysmon": "Systeemmonitor",
         "timedate": {
-          "name": "Tijd & Datum",
+          "name": "Tijd & datum",
           "style": {
             "name": {
               "classic": "Klassiek",
               "material": "Material",
-              "badge": "Puntmatrix"
-            }
+              "badge": "Puntmatrix",
+              "pill": "Pil",
+              "christmas": "Kerst"
+            },
+            "christmas": "Feestelijke klok met hulst en sneeuwval"
           }
         },
         "info": "Opname/timer",
-        "weather": "Weer"
+        "weather": "Weer",
+        "clock": "Klok",
+        "notifications": "Meldingen",
+        "usage": "Systeemgebruik"
       },
       "position": {
         "title": "Positie van balk",
@@ -324,9 +562,18 @@
         "left": "Links",
         "right": "Rechts"
       },
+      "monitors": {
+        "title": "Monitoren",
+        "desc": "Selecteer op welke monitoren de balk wordt weergegeven"
+      },
       "width": {
         "title": "Breedte van balk",
         "desc": "Stel de breedte van de balk in als percentage"
+      },
+      "center_by_edges": {
+        "title": "Centreren op randen",
+        "desc": "Houd gelijke marges links en rechts van de balk aan in plaats van te centreren op de middelste module",
+        "desc_vertical": "Houd gelijke marges boven en onder de balk aan in plaats van te centreren op de middelste module"
       },
       "workspaces": {
         "title": "Kies het aantal weer te geven werkbladen",
@@ -339,11 +586,15 @@
         "style": {
           "title": "Stijl",
           "desc": "Kies de visuele stijl voor werkbladindicatoren"
+        },
+        "monitor_count": {
+          "desc": "Werkruimtes van deze monitor"
+        },
+        "per_monitor": {
+          "desc": "Alleen Hyprland. Nummert werkruimtes vanaf 1 op elke monitor en stelt in hoeveel werkruimtes elke monitor heeft",
+          "title": "Nummering per monitor",
+          "unavailable": "Alleen beschikbaar op Hyprland"
         }
-      },
-      "opacity": {
-        "title": "Dekking van balk",
-        "desc": "Stel de dekking van de balk in als percentage"
       },
       "style": {
         "title": "Balkstijl",
@@ -373,6 +624,7 @@
         "desc": "Klik met de rechtermuisknop op een item om te groeperen, klik met de rechtermuisknop op een ander om toe te voegen. Klik met de rechtermuisknop op een gegroepeerd item om het te verwijderen.",
         "reset": "Herstellen",
         "available": "Beschikbaar",
+        "shown": "Getoond",
         "left": "Links",
         "center": "Midden",
         "right": "Rechts"
@@ -416,24 +668,22 @@
         "style": {
           "title": "Cirkelstijl",
           "desc": "Visuele weergave van de voortgangsringen",
-          "wave": "Golf",
-          "circle": "Cirkel"
+          "wave": "Ringen gevuld met een vloeibare golf",
+          "circle": "Strakke voortgangsringen",
+          "name": {
+            "wave": "Golf",
+            "circle": "Cirkel",
+            "christmas": "Kerst"
+          },
+          "christmas": "Kerstbalringen met zuurstokvoortgang"
         },
-        "cpu": {
-          "title": "CPU-gebruik",
-          "desc": "Ring voor processorbelasting weergeven"
-        },
-        "ram": {
-          "title": "Geheugengebruik",
-          "desc": "Ring voor werkgeheugen (RAM) weergeven"
-        },
-        "temp": {
-          "title": "Temperatuur",
-          "desc": "Ring voor systeemtemperatuur weergeven"
-        },
-        "disk": {
-          "title": "Schijfgebruik",
-          "desc": "Ring voor schijfopslaggebruik weergeven"
+        "items": {
+          "title": "Statistieken",
+          "desc": "Sleep statistieken om ze te herschikken, of verplaats ze naar beschikbaar om ze te verbergen",
+          "cpu": "CPU",
+          "ram": "Geheugen",
+          "temp": "Temperatuur",
+          "disk": "Schijf"
         }
       },
       "bat": {
@@ -451,11 +701,15 @@
           "name": {
             "classic": "Klassiek",
             "minimal": "Minimaal",
-            "text": "Tekst"
+            "text": "Tekst",
+            "button": "Knop",
+            "christmas": "Kerst"
           },
           "classic": "Capsule met verloopgolfvulling",
           "minimal": "iOS/Android-capsule met dopje",
-          "text": "Strakke tekst en pictogram zonder achtergrond"
+          "text": "Strakke tekst en pictogram zonder achtergrond",
+          "button": "Interactieve knop in pilvorm met achtergrond",
+          "christmas": "Zuurstokbatterij met sneeuwkap"
         }
       },
       "wifi": {
@@ -472,10 +726,12 @@
           "desc": "Kies de visuele weergave van de netwerkmodule",
           "name": {
             "button": "Knop",
-            "text": "Tekst"
+            "text": "Tekst",
+            "christmas": "Kerst"
           },
           "button": "Interactieve capsuleknop met achtergrond",
-          "text": "Strakke tekst en pictogram zonder achtergrond"
+          "text": "Strakke tekst en pictogram zonder achtergrond",
+          "christmas": "Feestelijke pil met sneeuwkap en hulst"
         }
       },
       "bt": {
@@ -492,10 +748,12 @@
           "desc": "Kies de visuele weergave van de bluetooth-module",
           "name": {
             "button": "Knop",
-            "text": "Tekst"
+            "text": "Tekst",
+            "christmas": "Kerst"
           },
           "button": "Interactieve capsuleknop met achtergrond",
-          "text": "Strakke tekst en pictogram zonder achtergrond"
+          "text": "Strakke tekst en pictogram zonder achtergrond",
+          "christmas": "Feestelijke pil met sneeuwkap en hulst"
         }
       },
       "vol": {
@@ -512,10 +770,12 @@
           "desc": "Kies de visuele weergave van de volumemodule",
           "name": {
             "button": "Knop",
-            "text": "Tekst"
+            "text": "Tekst",
+            "christmas": "Kerst"
           },
           "button": "Interactieve capsuleknop met achtergrond",
-          "text": "Strakke tekst en pictogram zonder achtergrond"
+          "text": "Strakke tekst en pictogram zonder achtergrond",
+          "christmas": "Feestelijke pil met sneeuwkap en hulst"
         }
       },
       "kb": {
@@ -528,10 +788,111 @@
           "desc": "Kies de visuele weergave van de toetsenbordmodule",
           "name": {
             "button": "Knop",
-            "text": "Tekst"
+            "text": "Tekst",
+            "christmas": "Kerst"
           },
           "button": "Interactieve capsuleknop met achtergrond",
-          "text": "Strakke tekst en pictogram zonder achtergrond"
+          "text": "Strakke tekst en pictogram zonder achtergrond",
+          "christmas": "Feestelijke pil met sneeuwkap en hulst"
+        }
+      },
+      "media": {
+        "info_mode": {
+          "title": "Secondary info",
+          "desc": "Choose whether to show the song duration or its author",
+          "duration": "Duration",
+          "author": "Author"
+        },
+        "width": {
+          "title": "Width",
+          "desc": "Width of the song title area"
+        },
+        "show_icon": {
+          "title": "Pictogram tonen",
+          "desc": "Toont de albumhoes of het muziekpictogram"
+        },
+        "show_controls": {
+          "title": "Bediening tonen",
+          "desc": "Toont de knoppen voor vorige, afspelen en volgende"
+        },
+        "hide_when_idle": {
+          "title": "Verbergen als er niets speelt",
+          "desc": "Verberg de widget in de balk zolang er geen media actief is"
+        },
+        "preview": {
+          "title": "Titel van het nummer",
+          "author": "Song author"
+        },
+        "style": {
+          "title": "Mediastijl",
+          "desc": "Kies de visuele weergave van de mediamodule",
+          "name": {
+            "classic": "Klassiek",
+            "ambient": "Ambient",
+            "christmas": "Kerst"
+          },
+          "classic": "Albumminiatuur op een effen achtergrond",
+          "ambient": "Vervaagde albumhoes achter de knoppen",
+          "christmas": "Besneeuwde speler met slinger en vallende sneeuw"
+        }
+      },
+      "thickness": {
+        "title": "Balkdikte",
+        "desc": "Wijzig de dikte van de balk, modules passen zich aan"
+      },
+      "menu": {
+        "items": {
+          "title": "Knoppen",
+          "desc": "Sleep knoppen om ze te herschikken, of verplaats ze naar beschikbaar om ze te verbergen",
+          "settings": "Instellingen",
+          "launcher": "Starter",
+          "night_light": "Nachtlicht",
+          "caffeine": "Cafeïne",
+          "shuffle": "Willekeurige achtergrond",
+          "color_picker": "Kleurenkiezer",
+          "clipboard": "Klembord"
+        },
+        "style": {
+          "title": "Stijl",
+          "desc": "Kies het uiterlijk van de menumodule",
+          "name": {
+            "button": "Knop",
+            "icon": "Pictogram",
+            "christmas": "Kerst"
+          },
+          "button": "Interactieve pictogramknoppen met achtergrond",
+          "icon": "Strakke pictogrammen zonder achtergrond",
+          "christmas": "Hangende kerstbalknoppen met een kerstmuts"
+        }
+      },
+      "weather": {
+        "style": {
+          "title": "Weerstijl",
+          "desc": "Kies het uiterlijk van de weermodule",
+          "name": {
+            "default": "Standaard",
+            "christmas": "Kerst"
+          },
+          "default": "Weericoon met de huidige temperatuur",
+          "christmas": "Bevroren temperatuur met sneeuwval en een kerstmuts"
+        },
+        "show_icon": {
+          "title": "Pictogram tonen",
+          "desc": "Toon het weericoon naast de temperatuur"
+        }
+      },
+      "tray": {
+        "style": {
+          "title": "Systeemvakstijl",
+          "desc": "Kies het uiterlijk van het systeemvak",
+          "name": {
+            "default": "Standaard",
+            "christmas": "Kerst",
+            "halloween": "Halloween"
+          },
+          "default": "Eenvoudige systeemvakpictogrammen",
+          "christmas": "Elke app krijgt een eigen feestelijke versiering",
+          "halloween": "Pompoenen, vleermuizen, spinnen en spoken waren rond in je apps"
         }
       }
     },
@@ -550,14 +911,166 @@
         "desc": "Selecteer een vooraf gedefinieerd kleurenpalet of maak een eigen thema.",
         "search": "Thema's zoeken..."
       },
-      "delete_theme": "Verwijderen",
       "wallpaper": {
         "title": "Achtergrondmap",
         "desc": "Map om te doorzoeken naar achtergronden",
         "select_dir": "Map selecteren...",
         "select_wallpaper": "Achtergrond selecteren",
-        "no_wallpaper_selected": "Geen achtergrond geselecteerd",
-        "select": "Achtergrond"
+        "select": "Achtergrond",
+        "carousel": {
+          "title": "Achtergrondcarrousel",
+          "desc": "Toon volgens een schema een willekeurige achtergrond uit de map en loop ze allemaal door voordat er een herhaalt",
+          "interval": {
+            "title": "Wisselinterval",
+            "desc": "Seconden tussen achtergrondwisselingen, van 10 seconden tot een week"
+          }
+        },
+        "transition": {
+          "mode": {
+            "title": "Overgang",
+            "random": "Willekeurig",
+            "custom": "Eigen selectie",
+            "desc_random": "Gebruik een willekeurige overgang telkens wanneer de achtergrond verandert",
+            "desc_custom": "Kies willekeurig uit de geselecteerde overgangen. Klik op voorbeelden om ze toe te voegen of te verwijderen"
+          },
+          "fade": {
+            "name": "Vervagen",
+            "desc": "Vloeiend overvloeien naar de nieuwe achtergrond"
+          },
+          "wipe": {
+            "name": "Openen",
+            "desc": "Openen vanuit het midden van het scherm"
+          },
+          "circle": {
+            "name": "Cirkel",
+            "desc": "Laat een cirkel groeien tot het scherm bedekt is"
+          },
+          "swipe": {
+            "name": "Vegen",
+            "desc": "Over het scherm vegen vanaf een rand of hoek"
+          },
+          "paint": {
+            "name": "Verf",
+            "desc": "Schilder de nieuwe achtergrond cel voor cel in vanuit kolonies die over het scherm groeien"
+          },
+          "wave": {
+            "name": "Vloeiende golf",
+            "desc": "Veegt met een golvende vloeistofbeweging over het scherm",
+            "direction_desc": "Rand of hoek waar de golf begint"
+          },
+          "blinds": {
+            "name": "Jaloezieën",
+            "desc": "Opent parallelle lamellen in een verspringende golf over het scherm",
+            "orientation_desc": "As waarlangs de jaloezieën openen"
+          },
+          "clock": {
+            "name": "Klokveeg",
+            "desc": "Veegt met de klok mee rond een punt als een radarstraal",
+            "origin_desc": "Draaipunt van de veeg"
+          },
+          "hex": {
+            "name": "Zeshoekraster",
+            "desc": "Onthult de nieuwe achtergrond via een golvende honingraat",
+            "size_title": "Zeshoekgrootte",
+            "size_desc": "Grootte van elke zeshoekige tegel in het raster"
+          },
+          "ink": {
+            "name": "Inktvloei",
+            "desc": "Vloeit organisch over het scherm uit als aquarelinkt"
+          },
+          "orientation": {
+            "title": "Richting",
+            "desc": "As waarlangs de overgang opent",
+            "random": "Willekeurig",
+            "horizontal": "Horizontaal",
+            "vertical": "Verticaal"
+          },
+          "origin": {
+            "title": "Oorsprong",
+            "desc": "Waar de cirkel begint. Het bureaubladmenu start hem altijd waar je klikte",
+            "random": "Willekeurig",
+            "center": "Midden"
+          },
+          "direction": {
+            "title": "Richting",
+            "desc": "Rand of hoek waar het vegen begint",
+            "random": "Willekeurig",
+            "left": "Van links",
+            "right": "Van rechts",
+            "top": "Van boven",
+            "bottom": "Van onder",
+            "top_left": "Van linksboven",
+            "top_right": "Van rechtsboven",
+            "bottom_left": "Van linksonder",
+            "bottom_right": "Van rechtsonder"
+          }
+        },
+        "search_provider": {
+          "title": "Zoekdienst voor achtergronden",
+          "desc": "Waar de achtergrondkiezer online naar achtergronden zoekt",
+          "ddg": "DuckDuckGo",
+          "wallhaven": "Wallhaven"
+        }
+      },
+      "element_opacity": {
+        "title": "Elementdekking",
+        "desc": "Dekking van de balk, dock, widgets en alle andere shell-elementen"
+      },
+      "blur_background": {
+        "title": "Een vervaagde achtergrond van het bureaublad toevoegen",
+        "desc": "Vervaagt de achtergrond achter elk element dat transparantie gebruikt",
+        "style": {
+          "blur": "Vervagen",
+          "liquid": "Liquid glass"
+        }
+      },
+      "christmas_decorations": {
+        "title": "Kerstversiering inschakelen",
+        "desc": "Versiert de netwerkpopup, het dashboard, het systeempaneel en andere shellvensters voor de feestdagen"
+      },
+      "apps": {
+        "loading": "Geïnstalleerde apps zoeken...",
+        "status": {
+          "error": "Toepassen mislukt: {detail}"
+        },
+        "issue": {
+          "missing_config": "Configuratie niet gevonden. Voeg dit toe aan {file}: {line}",
+          "system_config": "Je configuratie is {file}. Voeg dit eraan toe: {line}",
+          "read_only": "{file} is alleen-lezen. Voeg dit eraan toe: {line}",
+          "manual": "Kon de configuratie niet veilig bewerken. Voeg dit toe aan {file}: {line}",
+          "no_theme": "Installeer het thema {line} zodat GTK 3-apps ook het palet volgen",
+          "env": "Stel {line} in de sessieomgeving in",
+          "requires": "Installeer {line} om Qt-apps een thema te geven",
+          "failed": "Kon de configuratie niet bijwerken: {line}"
+        },
+        "hint": {
+          "select_in_app": "Kies het thema Serpantinum in de instellingen van de app",
+          "restart": "Start open vensters opnieuw om de nieuwe kleuren te zien",
+          "neovim": "Voer :colorscheme serpantinum uit om het te gebruiken",
+          "helix": "Voer :config-reload uit in open editors om de nieuwe kleuren te zien",
+          "fastfetch": "Voer fastfetch -c serpantinum uit om het te gebruiken",
+          "spicetify": "Voer spicetify config current_theme Serpantinum uit en daarna spicetify apply",
+          "discord": "Schakel Serpantinum in bij de thema-instellingen van de client",
+          "emacs": "Voer M-x load-theme serpantinum uit om het te gebruiken",
+          "steam": "Installeer Material-Theme met Millennium en kies daarna Matugen in de kleurinstellingen",
+          "heroic": "Stel het pad voor eigen thema's in Heroic in op de themamap en kies daarna serpantinum",
+          "telegram": "Laad het themabestand via de chatinstellingen van Telegram"
+        },
+        "list": {
+          "title": "Apps met thema",
+          "desc": "Apps die de kleuren van de shell volgen. Voeg er meer toe uit de lijst"
+        },
+        "add": {
+          "title": "App toevoegen"
+        },
+        "empty": "Nog geen apps met thema. Voeg er een toe uit de lijst"
+      },
+      "mode": {
+        "title": "Kleurmodus",
+        "desc": "Schakel de shell, GTK, Qt en andere apps met thema tussen licht en donker",
+        "light": "Licht",
+        "dark": "Donker",
+        "fixed": "Bepaald door het gekozen kleurthema. Kies Matugen om de modus te wisselen"
       }
     },
     "file_picker": {
@@ -572,15 +1085,16 @@
         "pictures": "Afbeeldingen",
         "music": "Muziek",
         "documents": "Documenten"
-      }
+      },
+      "done": "Klaar",
+      "default": "Standaard"
     },
     "font_picker": {
       "title": "Selecteer een lettertype",
       "input_placeholder": "Zoeken...",
       "not_found": "Geen items gevonden",
       "places": {
-        "user_fonts": "Gebruikerslettertypen",
-        "system_fonts": "Systeemlettertypen"
+        "user_fonts": "Gebruikerslettertypen"
       }
     },
     "sound_picker": {
@@ -636,7 +1150,6 @@
       "week_overview": "Weekoverzicht",
       "daily_average": "Dagelijks gemiddelde",
       "no_data": "Geen gegevens",
-      "same_time": "Zelfde tijd",
       "daily_usage": "Dagelijks gebruik",
       "peak_hours": "Piekuren",
       "time_hm": "{h}u {m}m",
@@ -671,8 +1184,33 @@
         "app_limits": "App-gebruikslimieten",
         "app_limits_desc": "Stel maximale dagelijkse limiet per applicatie in",
         "excluded_apps": "Uitgesloten apps",
-        "excluded_apps_desc": "Sluit apps voortaan uit van algemene registratie"
-      }
+        "excluded_apps_desc": "Sluit apps voortaan uit van algemene registratie",
+        "overall_limit_desc": "Waarschuw me wanneer de totale schermtijd deze waarde bereikt",
+        "no_limits": "Geen applimieten ingesteld",
+        "no_excluded": "Geen uitgesloten apps",
+        "picker_search": "Apps zoeken...",
+        "picker_empty": "Geen overeenkomende apps",
+        "picker_apply": "Toepassen",
+        "picker_cancel": "Annuleren"
+      },
+      "notify": {
+        "title": "Digitaal welzijn"
+      },
+      "limit_overlay": {
+        "title": "Daglimiet bereikt",
+        "hold": "Houd ingedrukt om door te gaan"
+      },
+      "day": "Dag",
+      "less": "Minder",
+      "less_than_prev": "{time} minder dan de dag ervoor",
+      "limit_progress": "{used} van {limit} dagelijkse limiet",
+      "limit_reached": "Dagelijkse limiet van {limit} bereikt",
+      "more": "Meer",
+      "more_than_prev": "{time} meer dan de dag ervoor",
+      "peak_hour": "Piekuur",
+      "same_as_prev": "Hetzelfde als de dag ervoor",
+      "week": "Week",
+      "week_total": "Weektotaal"
     },
     "update_available": "Update beschikbaar",
     "osd": {
@@ -705,6 +1243,9 @@
       "orientation": {
         "horizontal": "Horizontaal",
         "vertical": "Verticaal"
+      },
+      "keyboard_layout": {
+        "title": "Tonen bij toetsenbordindeling"
       }
     },
     "common": {
@@ -765,10 +1306,6 @@
         "done": "Klaar",
         "empty": "Geen overeenkomende applicaties"
       },
-      "opacity": {
-        "title": "Dekking van dock",
-        "desc": "Achtergronddekking van het dock aanpassen"
-      },
       "override_bounds": {
         "title": "Groottecorrectie buiten schermgrenzen overschrijven",
         "desc": "Behoud aangepaste elementgrootte, zelfs als het dock buiten de schermgrenzen valt"
@@ -800,6 +1337,36 @@
       "smart_autohide": {
         "title": "Slim automatisch verbergen",
         "desc": "Dock alleen automatisch verbergen wanneer er vensters geopend zijn, zichtbaar houden op het bureaublad"
+      },
+      "focus_running": {
+        "title": "Bestaand venster activeren",
+        "desc": "Klikken op een app-pictogram activeert het geopende venster in plaats van een nieuw exemplaar te starten"
+      },
+      "show_running_indicators": {
+        "title": "Uitvoeringsindicatoren",
+        "desc": "Punt- of balkindicatoren weergeven op pictogrammen van geopende applicaties"
+      },
+      "show_running_apps": {
+        "title": "Geopende applicaties weergeven",
+        "desc": "Niet-vastgemaakte geopende applicaties in het dock weergeven"
+      },
+      "running_scope": {
+        "title": "Bereik actieve vensters",
+        "desc": "Filter actieve vensters die door het dock worden weergegeven en beheerd",
+        "auto": "Automatisch (standaard compositor)",
+        "all": "Alle werkbladen en beeldschermen",
+        "output": "Alleen huidig beeldscherm",
+        "workspace": "Alleen actief werkblad"
+      },
+      "window_menu": {
+        "untitled": "Untitled",
+        "new_window": "Nieuw venster",
+        "pin": "Vastmaken aan dock",
+        "unpin": "Losmaken van dock"
+      },
+      "background": {
+        "title": "Achtergrond achter apps tekenen",
+        "desc": "Toon het dockpaneel achter de app-pictogrammen"
       }
     },
     "lyrics_picker": {
@@ -810,7 +1377,119 @@
     "search": {
       "placeholder": "Instellingen zoeken...",
       "prompt": "Typ om instellingen te zoeken...",
-      "no_results": "Geen instellingen gevonden"
+      "no_results": "Geen instellingen gevonden",
+      "results": "Zoekresultaten"
+    },
+    "screenshot": {
+      "ocr": {
+        "title": "OCR-talen",
+        "desc": "Tekstherkenning detecteert de taal automatisch uit de talen die je installeert",
+        "search": "Talen zoeken...",
+        "install": "Installeren",
+        "installing": "Installeren...",
+        "remove": "Verwijderen",
+        "removing": "Verwijderen...",
+        "installed": "Geïnstalleerd",
+        "failed": "Download mislukt. Controleer je verbinding.",
+        "offline": "De talenlijst is niet bereikbaar. Alleen geïnstalleerde talen worden getoond.",
+        "loading": "Talen laden..."
+      },
+      "directory": {
+        "title": "Screenshotmap",
+        "desc": "Map waarin screenshots worden opgeslagen",
+        "select_dir": "Map selecteren..."
+      }
+    },
+    "weather": {
+      "enabled": {
+        "title": "Weerwaarschuwingen",
+        "desc": "Meldingen sturen wanneer het weer verandert of waarschuwingen worden uitgegeven"
+      },
+      "daily": {
+        "title": "Tweemaal daags voorspelling",
+        "desc": "Een ochtend- en avondsamenvatting van de weersomstandigheden van de dag sturen"
+      },
+      "government": {
+        "title": "Officiële waarschuwingen",
+        "desc": "Officiële waarschuwingen voor zwaar weer voor je locatie sturen",
+        "never": "Nooit",
+        "last_success": "Laatste succes",
+        "sources": "Bereikbare bronnen",
+        "status": {
+          "title": "Status van waarschuwingsbronnen",
+          "ok": "Verbonden",
+          "partial": "Gedeeltelijk verbonden",
+          "unavailable": "Niet beschikbaar",
+          "disabled": "Uitgeschakeld",
+          "unknown": "Onbekend"
+        }
+      },
+      "quiet": {
+        "title": "Stille uren",
+        "desc": "Houd niet-dringende waarschuwingen tijdens deze uren tegen. Ernstige officiële waarschuwingen, onweer en ijzel komen nog wel binnen",
+        "range": {
+          "desc": "Sleep de handvatten om te kiezen wanneer meldingen worden tegengehouden",
+          "title": "Stille periode"
+        }
+      },
+      "kinds": {
+        "rain_soon": {
+          "title": "Binnenkort regen",
+          "desc": "Regen wordt de komende uren verwacht"
+        },
+        "snow_soon": {
+          "title": "Binnenkort sneeuw",
+          "desc": "Sneeuw wordt de komende uren verwacht"
+        },
+        "heavy_rain": {
+          "title": "Zware regen",
+          "desc": "Zware regenval wordt verwacht"
+        },
+        "heavy_snow": {
+          "title": "Zware sneeuw",
+          "desc": "Zware sneeuwval wordt verwacht"
+        },
+        "thunderstorm": {
+          "title": "Onweer",
+          "desc": "Onweer wordt verwacht"
+        },
+        "ice": {
+          "title": "IJzel",
+          "desc": "Glad weer wordt verwacht"
+        },
+        "fog": {
+          "title": "Mist",
+          "desc": "Mist wordt verwacht"
+        },
+        "temp_rise": {
+          "title": "Temperatuurstijging",
+          "desc": "De temperatuur zal naar verwachting sterk stijgen"
+        },
+        "temp_drop": {
+          "title": "Temperatuurdaling",
+          "desc": "De temperatuur zal naar verwachting sterk dalen"
+        },
+        "hot": {
+          "title": "Hitte",
+          "desc": "Zeer hoge temperaturen worden verwacht"
+        },
+        "cold": {
+          "title": "Kou",
+          "desc": "Zeer lage temperaturen worden verwacht"
+        },
+        "wind": {
+          "title": "Harde wind",
+          "desc": "Harde wind wordt verwacht"
+        },
+        "uv": {
+          "title": "UV-index",
+          "desc": "De UV-index zal naar verwachting hoog zijn"
+        },
+        "air_quality": {
+          "title": "Luchtkwaliteit",
+          "desc": "Slechte luchtkwaliteit wordt verwacht"
+        }
+      }
     }
   },
   "sysnotif": {
@@ -846,13 +1525,15 @@
     "tab_files": "Bestanden",
     "placeholder_files": "Bestanden zoeken of pad invoeren...",
     "tab_emojis": "Emoji's",
-    "placeholder_emojis": "Zoek emoji's op naam of trefwoord..."
+    "placeholder_emojis": "Zoek emoji's op naam of trefwoord...",
+    "search_run": "Zoeken met {provider}",
+    "search_hint": "Typ om te zoeken met {provider}",
+    "tab_windows": "Vensters",
+    "placeholder_windows": "Zoek in geopende vensters...",
+    "window_workspace": "Werkruimte {ws}"
   },
   "calendar": {
     "loading": "Laden...",
-    "loading_schedule": "Planning laden...",
-    "no_events": "Geen geplande afspraken.",
-    "open_web": "Web openen",
     "weather": {
       "wind": "Wind",
       "humid": "Vochtigheid",
@@ -882,7 +1563,14 @@
       "locked": "Vergrendeld",
       "access_denied": "Toegang geweigerd",
       "authenticating": "Verifiëren...",
-      "enter_pin": "Voer pincode in"
+      "enter_pin": "Voer pincode in",
+      "too_many_attempts": "Te veel pogingen"
+    },
+    "fingerprint": {
+      "ready": "Raak de sensor aan",
+      "not_recognized": "Vingerafdruk niet herkend",
+      "recognized": "Vingerafdruk herkend",
+      "blocked": "Vingerafdruk uitgeschakeld"
     },
     "power": {
       "suspend": "Stand-by",
@@ -890,7 +1578,57 @@
       "power_off": "Uitschakelen"
     },
     "default_user": "Gebruiker",
-    "unknown": "Onbekend"
+    "unknown": "Onbekend",
+    "redactor": {
+      "done": "Klaar",
+      "element": {
+        "avatar": "Avatar",
+        "user": "Gebruiker",
+        "password": "Wachtwoord",
+        "fingerprint": "Vingerafdruk",
+        "notifications": "Meldingen",
+        "clock": "Klok",
+        "lockstatus": "Vergrendelstatus",
+        "keyboard": "Toetsenbord",
+        "battery": "Batterij"
+      },
+      "variant": {
+        "avatar": {
+          "round": "Rond",
+          "rounded": "Afgerond"
+        },
+        "user": {
+          "filled": "Gevuld",
+          "plain": "Eenvoudig"
+        },
+        "password": {
+          "filled": "Gevuld",
+          "glass": "Glas"
+        },
+        "fingerprint": {
+          "classic": "Klassiek",
+          "ring": "Ring",
+          "scanner": "Scanner",
+          "pulse": "Puls",
+          "orbit": "Baan",
+          "liquid": "Vloeistof"
+        },
+        "notifications": {
+          "card": "Kaart",
+          "plain": "Eenvoudig"
+        },
+        "lockstatus": {
+          "filled": "Gevuld",
+          "plain": "Eenvoudig"
+        }
+      },
+      "setting": {
+        "show_text": "Tekst tonen"
+      },
+      "category": {
+        "lockscreen": "Vergrendelscherm"
+      }
+    }
   },
   "music": {
     "nothing_playing": "Er wordt niets afgespeeld",
@@ -903,7 +1641,9 @@
     "equalizer": "Equalizer",
     "eq": {
       "apply": "Toepassen",
-      "saved": "Opgeslagen"
+      "saved": "Opgeslagen",
+      "dynamic": "Dynamisch",
+      "dynamic_active": "Past zich aan je geluid aan"
     },
     "presets": {
       "flat": "Vlak",
@@ -919,7 +1659,27 @@
     "searching_lyrics": "Songteksten zoeken...",
     "no_lyrics": "Geen songtekst gevonden",
     "select_local_file": "Lokaal bestand selecteren",
-    "lyrics": "Songtekst"
+    "lyrics": "Songtekst",
+    "audio": {
+      "title": "Audio",
+      "balance": "Kanaalbalans",
+      "reset": "Resetten",
+      "centered": "Gecentreerd",
+      "left_slightly_favored": "Iets meer links",
+      "right_slightly_favored": "Iets meer rechts",
+      "left_only": "Alleen links",
+      "right_only": "Alleen rechts",
+      "left_favored": "Meer links",
+      "right_favored": "Meer rechts",
+      "test": "Test",
+      "stop_test": "Stoppen",
+      "mono": "Mono-audio",
+      "swap": "L/R omwisselen",
+      "dynamic_range": "Dynamisch bereik",
+      "off": "Uit",
+      "balanced": "Gebalanceerd",
+      "night": "Nacht"
+    }
   },
   "network": {
     "tabs": {
@@ -942,7 +1702,8 @@
     },
     "actions": {
       "unpair": "Ontkoppelen",
-      "scan": "Scannen"
+      "scan": "Scannen",
+      "sign_in": "Inloggen"
     }
   },
   "notifications": {
@@ -957,12 +1718,16 @@
       },
       "weather": {
         "fallback_summary": "Weerbericht",
-        "fallback_body": "Geen gedetailleerde gegevens opgegeven."
+        "fallback_body": "Geen gedetailleerde gegevens opgegeven.",
+        "title": "Weer"
       },
       "screenshot": {
         "badge": "Schermafbeelding",
         "fallback_summary": "Vastgelegd scherm",
         "click_to_open": "Klik om de schermafbeeldingenmap te openen"
+      },
+      "battery": {
+        "title": "Batterij"
       }
     }
   },
@@ -1028,28 +1793,60 @@
       "new_note_title": "Nieuwe notitie",
       "edit_note": "Notitie bewerken",
       "preview_note": "Markdown-voorbeeld",
-      "delete_selected": "Geselecteerde verwijderen ({count})",
       "no_notes": "Nog geen notities. Klik op \"Notitie toevoegen\" om er een te maken.",
-      "search_placeholder": "Notities zoeken...",
       "title_placeholder": "Notitietitel...",
       "content_placeholder": "Schrijf uw notitie hier in markdown...",
       "back": "Terug",
       "save": "Klaar",
       "cancel": "Annuleren",
       "delete": "Verwijderen",
-      "select_all": "Alles selecteren",
-      "deselect_all": "Deselecteren",
       "selected_count": "{count} geselecteerd",
       "pinned": "Vastgezet",
       "recent": "Recent",
       "pin": "Vastzetten",
       "unpin": "Losmaken"
     },
+    "calculator": {
+      "history": "Geschiedenis",
+      "no_history": "Nog geen berekeningen",
+      "copied": "Gekopieerd",
+      "deg": "Deg",
+      "rad": "Rad",
+      "grad": "Gon",
+      "inv": "Inv",
+      "mode": {
+        "normal": "Normaal",
+        "advanced": "Geavanceerd",
+        "converter": "Omzetter"
+      },
+      "clear": "AC",
+      "error": {
+        "syntax": "Ongeldige uitdrukking",
+        "div0": "Delen door nul is niet mogelijk",
+        "domain": "Ongeldige invoer",
+        "paste": "Ongeldig plakken"
+      },
+      "converter": {
+        "currency": "Valuta",
+        "length": "Lengte",
+        "mass": "Massa",
+        "temperature": "Temperatuur",
+        "volume": "Volume",
+        "area": "Oppervlakte",
+        "speed": "Snelheid",
+        "time": "Tijd",
+        "data": "Gegevens",
+        "updated": "Koersen bijgewerkt {time}",
+        "updating": "Koersen bijwerken...",
+        "offline": "Koersen niet beschikbaar"
+      }
+    },
     "tabs": {
       "draw": "Tekenen",
       "system": "Systeem",
       "timer": "Timer",
       "notes": "Notities",
+      "calculator": "Rekenmachine",
       "tab": "Tabblad"
     }
   },
@@ -1073,7 +1870,19 @@
       "recording_started_title": "Opname gestart",
       "recording_started_body": "Druk nogmaals op uw schermafbeeldingsneltoets om te stoppen.",
       "screenshot_saved_title": "Schermafbeelding opgeslagen",
-      "screenshot_saved_body": "Bestand: {file}\nMap: {folder}"
+      "screenshot_saved_body": "Bestand: {file}\nMap: {folder}",
+      "ocr_copied_title": "Tekst gekopieerd",
+      "ocr_empty_title": "Geen tekst gevonden",
+      "ocr_empty_body": "Er kon geen tekst worden herkend in het geselecteerde gebied",
+      "ocr_missing_title": "OCR-taalgegevens ontbreken",
+      "ocr_missing_body": "Open de screenshotinstellingen om een taal te installeren.",
+      "ocr_uncertain_title": "Tekst gekopieerd, maar mogelijk onnauwkeurig",
+      "ocr_language_hint": "De tekst staat mogelijk in een taal die niet is geïnstalleerd. Voeg talen toe in de screenshotinstellingen.",
+      "ocr_open_settings": "Instellingen openen",
+      "color_copied_title": "Kleur gekopieerd"
+    },
+    "color_picker": {
+      "copied": "Gekopieerd"
     }
   },
   "start": {
@@ -1082,7 +1891,7 @@
     "welcome": "Welkom",
     "tagline": "Een desktopshell gebouwd voor",
     "you": "Jou",
-    "start_preview": "Voorbeeld starten"
+    "hold_to_start": "Houd ingedrukt om te beginnen"
   },
   "syspanel": {
     "user": {
@@ -1132,13 +1941,18 @@
   "wallpaper": {
     "notifications": {
       "downloading": "Achtergrond downloaden...",
+      "download_failed": "Downloaden mislukt",
       "type_to_search": "Typ iets om te zoeken...",
       "search_paused": "Zoeken gepauzeerd",
       "searching_ddg": "Zoeken naar achtergronden...",
+      "search_rate_limited": "Zoeklimiet bereikt, probeer het straks opnieuw",
+      "search_failed": "Zoeken mislukt",
       "generating_thumbnails": "Miniaturen genereren...",
       "no_wallpapers_found": "Geen achtergronden gevonden",
       "videos": "Video's",
-      "history": "Recent toegepast"
+      "history": "Recent toegepast",
+      "favorites": "Favorieten",
+      "recently_added": "Recent toegevoegd"
     },
     "filters": {
       "all": "Alles",
@@ -1150,8 +1964,7 @@
       "green": "Groen",
       "blue": "Blauw",
       "purple": "Paars",
-      "pink": "Roze",
-      "monochrome": "Monochroom"
+      "pink": "Roze"
     }
   },
   "weather": {
@@ -1232,13 +2045,23 @@
     },
     "redactor": {
       "no_widgets_active": "Geen widgets actief",
-      "click_to_add": "Klik op een widgetpictogram in de onderste werkbalk om toe te voegen",
+      "click_to_add": "Kies een categorie of zoek in de onderste werkbalk om een widget toe te voegen",
       "done": "Klaar",
       "widget_singular": "widget",
       "widgets_plural": "widgets",
-      "widgets_short": "w"
+      "category": {
+        "time": "Tijd en tekst",
+        "media": "Media",
+        "system": "Systeem",
+        "info": "Info",
+        "other": "Overig"
+      },
+      "search": "Widgets zoeken",
+      "results": "Resultaten",
+      "no_results": "Niets gevonden"
     },
     "types": {
+      "snake": "Slang",
       "clock": "Klok",
       "music": "Muziek",
       "weather": "Weer",
@@ -1248,7 +2071,9 @@
       "usage": "Gebruik",
       "battery": "Batterij",
       "github": "GitHub",
-      "time": "Tijd"
+      "time": "Tijd",
+      "notes": "Notities",
+      "text": "Tekst"
     },
     "variants": {
       "digital": "Digitaal",
@@ -1264,9 +2089,13 @@
       "default": "Standaard",
       "material": "Material",
       "materialAnalog": "Material Analoog",
+      "lockscreen": "Vergrendelscherm",
+      "stretched": "Stretched",
       "lumen": "Lumen",
       "lyrics": "Songtekst",
-      "simpleLyrics": "Eenvoudige songtekst"
+      "simpleLyrics": "Eenvoudige songtekst",
+      "circle": "Cirkel",
+      "graph": "Grafiek"
     },
     "presets": {
       "minimal": {
@@ -1277,6 +2106,12 @@
       },
       "dashboard": {
         "name": "Dashboard"
+      },
+      "desk_clock": {
+        "name": "Bureauklok"
+      },
+      "system_monitor": {
+        "name": "Systeemmonitor"
       }
     },
     "github": {
@@ -1291,13 +2126,36 @@
       "no_contributions": "Geen bijdragen gevonden"
     },
     "settings": {
+      "snakeLength": "Lengte",
+      "snakeSpeed": "Snelheid",
       "lyricsLines": "Regels",
-      "lyricsAlignment": "Uitlijning"
+      "lyricsAlignment": "Uitlijning",
+      "textContent": "Tekst",
+      "hideText": "Tekst verbergen",
+      "lineThickness": "Dikte",
+      "usageStyle": "Stijl",
+      "visualizerStyle": "Visualizerstijl",
+      "updateRate": "Updates per minuut",
+      "perMinute": "/min"
     },
     "align": {
       "left": "Links",
       "center": "Midden",
       "right": "Rechts"
+    },
+    "notes": {
+      "empty": "Nog geen notities"
+    },
+    "text": {
+      "placeholder": "Voer tekst in"
+    },
+    "style": {
+      "circle": "Cirkel",
+      "wave": "Golf"
+    },
+    "usageGraph": {
+      "average": "Gem.",
+      "peak": "Piek"
     }
   },
   "cli": {
@@ -1305,29 +2163,30 @@
     "description": "Een desktopshell voor wayland-compositors.",
     "commands": "Opdrachten:",
     "script_commands": "Scriptopdrachten:",
-    "launch_desc": "Zelfstandige componenten starten (start, widgetredactor)",
+    "launch_desc": "Zelfstandige componenten starten (start)",
     "msg_desc": "Opdrachten of werkbladwissels verzenden naar de UI-beheerder",
     "ipc_desc": "IPC-aanroepen direct doorsturen naar de shell",
     "kill_desc": "De actieve daemon netjes stoppen",
+    "restart_desc": "De daemon opnieuw starten",
     "options": "Opties:",
     "verbose_desc": "Uitgebreide loguitvoer inschakelen",
     "version_desc": "Versie-informatie weergeven en afsluiten",
     "help_desc": "Dit helpbericht weergeven en afsluiten",
     "examples": "Voorbeelden:",
     "daemon_stopped": "Serpantinum-daemon gestopt.",
+    "daemon_restarted": "Serpantinum-daemon opnieuw gestart.",
     "starting_daemon": "Daemon niet actief. serpantinumd wordt op de achtergrond gestart...",
     "error_missing_qml": "Fout: ontbrekend doel om te starten.",
-    "launch_usage": "Gebruik: serpantinum launch <start|widgetredactor> [argumenten...]",
+    "launch_usage": "Gebruik: serpantinum launch <start> [argumenten...]",
     "error_qml_not_found": "Fout: kan {NAME}.qml niet vinden in {DIR}",
     "error_shell_qml_not_found": "Fout: kan pad naar shell.qml niet vinden in {DIR}",
     "error_unknown_command": "Fout: onbekende opdracht '{CMD}'.",
     "error_unknown_target": "Fout: onbekend doel '{TARGET}'.",
     "launch_help": {
-      "usage": "Gebruik: serpantinum launch <start|widgetredactor> [argumenten...]",
+      "usage": "Gebruik: serpantinum launch <start> [argumenten...]",
       "description": "Zelfstandige componenten rechtstreeks starten in runner-modus.",
       "available_targets": "Beschikbare doelen:",
-      "target_start": "Start de installatie-interface van de startwizard",
-      "target_widgetredactor": "Start de editor-interface voor bureaubladwidgets"
+      "target_start": "Start de installatie-interface van de startwizard"
     },
     "msg_help": {
       "usage": "Gebruik: serpantinum msg <opdracht|werkblad> [argumenten...]",
@@ -1351,12 +2210,32 @@
       "location": "Geografische coördinaten ophalen en bijwerken",
       "screenshot": "Schermafbeeldingen maken, video opnemen of QR-codes scannen",
       "brightness": "Helderheid van achtergrondverlichting van het beeldscherm aanpassen",
-      "current_focus": "Focuswijzigingen van actieve vensters monitoren en vastleggen",
-      "monitors_detect": "Actieve beeldschermuitvoeren en verversingssnelheden opvragen",
       "location_manual": "Geografische coördinaten en tijdzone handmatig instellen",
-      "blue_light_filter": "Kleurtemperatuur en automatisch dag-/nachtschema aanpassen",
-      "translate": "Directe tekst- en selectievertaler"
-    }
+      "gamma": "Kleurtemperatuur en automatisch dag-/nachtschema aanpassen",
+      "translate": "Directe tekst- en selectievertaler",
+      "suspend": "Scherm vergrendelen en systeem in slaapstand zetten",
+      "hibernate": "Systeem in sluimerstand zetten",
+      "reboot": "Systeem opnieuw opstarten",
+      "poweroff": "Systeem uitschakelen",
+      "redactor": "Lay-outeditor voor bureaubladwidgets openen of schakelen",
+      "lock_redactor": "Lay-outeditor van het vergrendelscherm schakelen, openen of sluiten",
+      "colorpicker": "Kies een kleur van het scherm en kopieer naar het klembord"
+    },
+    "usage_label": "Gebruik:",
+    "config_desc": "Instellingen lezen en wijzigen (get, set, dump, path, edit)",
+    "error_unknown_language": "Fout: onbekende taal '{CODE}'.",
+    "update_available": "Update beschikbaar: {LOCAL} -> {REMOTE}",
+    "up_to_date": "Serpantinum is up-to-date ({VERSION}).",
+    "state_on": "aan",
+    "state_off": "uit",
+    "error_unknown_theme": "Fout: onbekend thema '{NAME}'.",
+    "error_no_wallpapers": "Fout: geen achtergronden gevonden in de achtergrondmap.",
+    "error_file_not_found": "Fout: bestand niet gevonden: {PATH}",
+    "info_desc": "De huidige status van een instelling tonen (notifications, idle, dock, sfx, theme, lang, wallpaper, monitors, updates)",
+    "set_desc": "Een instelling wijzigen (notifications, idle, dock, sfx, theme, lang, wallpaper)",
+    "trigger_desc": "Een eenmalige actie uitvoeren (idle, notifications, theme, firstlaunch)",
+    "settings_desc": "Instellingenvenster openen (optioneel op een bepaald tabblad)",
+    "error_unknown_app": "Fout: onbekende app '{ID}'."
   },
   "daemon": {
     "already_running": "Daemon draait al. Afsluiten...",
@@ -1371,26 +2250,31 @@
       "cmd_status": "Status van de actieve daemonservice controleren",
       "options": "Opties:",
       "opt_verbose": "Uitgebreide loguitvoer inschakelen",
+      "opt_vulkan": "Shell renderen met Vulkan in plaats van OpenGL",
       "opt_version": "Versie-informatie weergeven en afsluiten",
       "opt_help": "Dit helpbericht weergeven en afsluiten",
       "stopped": "Serpantinum-daemon gestopt.",
       "status_running": "Serpantinum-daemon is actief (PID: {PID}).",
       "status_stopped": "Serpantinum-daemon is niet actief.",
       "unknown_arg": "Onbekend argument: {ARG}"
+    },
+    "app_name": "Serpantinum",
+    "easyeffects": {
+      "title": "EasyEffects is nog ingeschakeld",
+      "body": "Serpantinum heeft nu een eigen audio-engine en EasyEffects kan daarmee storen. Gebruikte u EasyEffects alleen voor Serpantinum, zorg dan dat het niet meer bij het aanmelden start."
     }
   },
   "installer": {
     "auth": {
-      "enter_code": "Voer installatietoegangscode in: ",
-      "error_interactive": "Fout: Interactieve terminal vereist voor authenticatie.",
-      "error_empty": "Authenticatie mislukt: Toegangscode mag niet leeg zijn.",
-      "error_default": "Authenticatie mislukt: Ongeldige of uitgeputte toegangscode.",
       "error_failed": "Authenticatie mislukt.",
-      "access_granted": "Toegang verleend. ({active}/{max} gebruikers hebben deze code geactiveerd)"
+      "title": "Beheerdersrechten vereist",
+      "prompt": "Voer je sudo-wachtwoord in om door te gaan",
+      "verifying": "Gegevens verifiëren...",
+      "hint": "Druk op Enter om te authenticeren of op Esc om terug te gaan"
     },
     "os": {
       "error_root": "Fout: Voer dit script niet rechtstreeks uit met root/sudo. Voer uit als normale gebruiker.",
-      "error_unsupported": "Niet-ondersteund besturingssysteem ({os}). Serpantinum ondersteunt uitsluitend Arch Linux en derivaten.",
+      "error_unsupported": "Niet-ondersteund besturingssysteem ({os}). Serpantinum ondersteunt Arch Linux, Fedora, Void Linux, Gentoo en hun derivaten.",
       "error_not_found": "Kan besturingssysteem niet detecteren. /etc/os-release niet gevonden.",
       "unknown_cpu": "Onbekende CPU",
       "unknown_gpu": "Onbekend / virtuele machine",
@@ -1417,16 +2301,12 @@
       "installed": " (geïnstalleerd)",
       "not_installed": " (niet geïnstalleerd)",
       "done": "Klaar",
-      "compositors_prompt": " Compositorconfiguratie > ",
-      "compositors_header": " Schakel ondersteunde compositors om, selecteer daarna Klaar ",
       "sddm_title": "=== Configuratie van inlogbeheerder (SDDM) ===",
       "sddm_detected_active": "Actieve/ingeschakelde inlogbeheerder gedetecteerd: {dm}",
       "sddm_detected_none": "Actieve/ingeschakelde inlogbeheerder gedetecteerd: Geen",
       "sddm_opt_install": "Installeer en configureer SDDM (Material You-thema)",
       "sddm_opt_disable": "Uitschakelen en verwijderen van '{dm}'",
       "sddm_opt_wayland": "Wayland-backend forceren",
-      "sddm_prompt": " SDDM-configuratie > ",
-      "sddm_header": " Schakel opties om, selecteer daarna Klaar ",
       "target_compositor_none": "Doelcompositor [vereist - geen geselecteerd]",
       "target_compositor_selected": "Doelcompositor [{comps}]",
       "target_compositor_req": "Doelcompositor ({label}) [vereist]",
@@ -1440,8 +2320,12 @@
       "menu_reinstall": "Opnieuw installeren",
       "menu_install": "Installeren",
       "menu_exit": "Afsluiten",
-      "main_menu_prompt": " Hoofdmenu > ",
-      "main_menu_header": " Gebruik pijltjestoetsen om te navigeren, enter om te selecteren ",
+      "menu_uninstall": "Verwijderen",
+      "uninstall_title": "Weet je zeker dat je Serpantinum wilt verwijderen?",
+      "uninstall_removes": "Dit verwijdert de shell, serpantinum-core, serpantinum-audio, serpantinum-gamma, het SDDM-thema en je Serpantinum-instellingen, -status en -cache, en zet thema-apps, Qt en SDDM terug naar de systeemstandaard.",
+      "uninstall_keeps": "Ski, compositors, compositorconfiguraties, achtergronden en systeempakketten blijven onaangetast.",
+      "uninstall_cancel": "Nee, terug",
+      "uninstall_confirm": "Ja, Serpantinum verwijderen",
       "error_no_compositor": "U moet ten minste één ondersteunde compositor kiezen voordat u doorgaat.",
       "tagline": "Een desktopshell gebouwd voor jou",
       "support_creator": "Steun de maker:",
@@ -1449,7 +2333,104 @@
       "installed_success": "✔ Serpantinum {ver} ({commit}) succesvol geïnstalleerd.",
       "failed_packages": "De volgende pakketten hebben fouten ondervonden tijdens de installatie:",
       "restart_prompt": "Herstart uw compositor of voer 'serpantinumd start' uit om te beginnen.",
-      "ask_reboot": "Wilt u opnieuw opstarten? [j/n] "
+      "ask_reboot": "Wilt u opnieuw opstarten? [j/n] ",
+      "section_system": "Systeem",
+      "section_links": "Koppelingen",
+      "section_config": "Configuratie",
+      "section_actions": "Acties",
+      "mode_fresh": "Schone installatie",
+      "mode_current": "Bijwerken",
+      "mode_legacy": "Verouderde migratie",
+      "status_enabled": "Ingeschakeld",
+      "status_disabled": "Uitgeschakeld",
+      "status_yes": "Ja",
+      "status_no": "Nee",
+      "status_wayland": "Wayland",
+      "status_x11": "X11 / standaard",
+      "status_full_pack": "Volledig pakket",
+      "status_random_pack": "3 willekeurig",
+      "status_none_selected": "Geen geselecteerd",
+      "status_missing_count": "{missing} ontbrekend",
+      "status_all_installed": "Alles geïnstalleerd",
+      "action_inspect": "Bekijken",
+      "action_configure": "Configureren",
+      "action_toggle": "Omschakelen",
+      "pkg_title": "Overzicht pakketinstallatie",
+      "pkg_tab_all": "Alle",
+      "pkg_tab_missing": "Ontbrekend",
+      "pkg_tab_installed": "Geïnstalleerd",
+      "pkg_search_placeholder": "Druk op / om pakketten te filteren",
+      "pkg_search_empty": "Geen pakketten komen overeen met je filter",
+      "pkg_badge_installed": "Geïnstalleerd",
+      "pkg_badge_missing": "Wordt geïnstalleerd",
+      "pkg_summary": "{total} totaal · {installed} geïnstalleerd · {missing} te installeren",
+      "compositors_subtitle": "{count} geselecteerd",
+      "compositors_hint": "Spatie of Enter om te schakelen · Esc als je klaar bent",
+      "sddm_hint": "Links/rechts of Enter om te schakelen · Esc als je klaar bent",
+      "preview_badge": "Voorbeeld · geen wijzigingen",
+      "preview_state_hint": "Modus wisselen",
+      "preview_reboot_notice": "Voorbeeldmodus: herstarten van het systeem overgeslagen.",
+      "hint_navigate": "Navigeren",
+      "hint_switch": "Wisselen / schakelen",
+      "hint_select": "Selecteren",
+      "hint_quit": "Afsluiten",
+      "hint_back": "Terug",
+      "hint_search": "Zoeken",
+      "hint_filter": "Filteren",
+      "hint_toggle_log": "Logboek tonen/verbergen",
+      "hint_scroll": "Scrollen",
+      "progress_installing": "Serpantinum installeren",
+      "progress_updating": "Serpantinum bijwerken",
+      "progress_reinstalling": "Serpantinum opnieuw installeren",
+      "progress_uninstalling": "Serpantinum verwijderen",
+      "progress_step_of": "Stap {current} van {total}",
+      "progress_steps_title": "Installatiestappen",
+      "progress_output_title": "Live-uitvoer",
+      "progress_waiting_input": "Invoer vereist — typ je antwoord en druk op Enter",
+      "progress_skipped": "Overgeslagen",
+      "progress_failed_title": "Stap mislukt",
+      "progress_retry": "Stap opnieuw proberen",
+      "progress_continue": "Toch doorgaan",
+      "progress_abort": "Installatieprogramma afsluiten",
+      "progress_log_saved": "Volledig logboek opgeslagen in {path}",
+      "complete_title_install": "Installatie voltooid",
+      "complete_title_update": "Bijwerken voltooid",
+      "complete_title_reinstall": "Herinstallatie voltooid",
+      "complete_title_uninstall": "Verwijderen voltooid",
+      "complete_summary": "Overzicht",
+      "complete_version": "Versie",
+      "complete_compositors": "Compositors",
+      "complete_sddm": "SDDM",
+      "complete_wallpapers": "Achtergronden",
+      "complete_duration": "Verstreken tijd",
+      "btn_restart": "Nu opnieuw opstarten",
+      "btn_exit": "Terug naar shell",
+      "btn_return_menu": "Terug naar menu",
+      "terminal_too_small": "Terminalvenster is te klein. Vergroot het tot minstens {cols}×{rows}.",
+      "social": "Sociaal:",
+      "compositors_row": "Doelcompositors",
+      "packages_row": "Pakketoverzicht",
+      "pkg_count_short": "{count} pakk.",
+      "hint_fast_forward": "Doorspoelen",
+      "preview_mode_switched": "Voorbeeldmodus: {mode}"
+    },
+    "steps": {
+      "prepare": "Telemetrie en omgeving voorbereiden",
+      "migrate": "Verouderde configuratie migreren",
+      "backup": "Back-up maken van bestaande compositorconfiguraties",
+      "deps": "Systeempakketten en lettertypen installeren",
+      "ski": "Bestandsbeheerder Ski installeren",
+      "audio": "Serpantinum-audio-engine installeren",
+      "gamma": "Serpantinum-blauwlichtfilter installeren",
+      "core": "Serpantinum-kernservices installeren",
+      "deploy": "Shell- en compositorconfiguraties uitrollen",
+      "sddm": "SDDM-inlogbeheerder configureren",
+      "wallpapers": "Achtergrondpakket installeren",
+      "config": "Instellingen en services initialiseren",
+      "finalize": "Versiestatus opslaan en afronden",
+      "uninstall_stop": "Serpantinum en daemons stoppen",
+      "uninstall_reset": "App-thema's en Qt-standaardinstellingen herstellen",
+      "uninstall_remove": "Serpantinum-bestanden en -configuraties verwijderen"
     },
     "deps": {
       "syncing": "Systeempakketten synchroniseren en bijwerken (pacman -syyu)...",
@@ -1458,35 +2439,220 @@
       "installing_title": "Systeempakketten en afhankelijkheden installeren...",
       "installing_pkg": "{pkg} installeren...",
       "install_ok": "{pkg} succesvol geïnstalleerd",
-      "install_failed": "Kan {pkg} niet installeren"
+      "install_failed": "Kan {pkg} niet installeren",
+      "enabling_copr": "COPR-repository {repo} wordt ingeschakeld...",
+      "enabling_repo": "Repository {repo} wordt ingeschakeld...",
+      "enabling_terra": "Terra-repository wordt ingeschakeld...",
+      "quickshell_outdated": "Quickshell {version} is te oud, {minimum} of nieuwer is vereist. Wordt bijgewerkt...",
+      "quickshell_still_old": "Quickshell is nog steeds ouder dan {minimum}. Werk het handmatig bij, anders openen de instellingen niet."
     },
     "deploy": {
       "configuring_sddm": "SDDM-inlogbeheerder configureren...",
       "disabling_dm": "-> Conflicterende inlogbeheerder uitschakelen: {dm}",
-      "sddm_success": "-> SDDM Material You-thema geïnstalleerd en service ingeschakeld [ OK ]"
+      "sddm_success": "-> SDDM Material You-thema geïnstalleerd en service ingeschakeld [ OK ]",
+      "sddm_no_wayland_compositor": "Geen ondersteunde Wayland-compositor voor het inlogscherm (kwin_wayland/weston) gevonden, X11 wordt gebruikt voor SDDM.",
+      "sddm_no_xorg": "Xorg niet gevonden, {compositor} wordt gebruikt voor SDDM.",
+      "sddm_no_backend": "Noch Xorg noch een ondersteunde Wayland-compositor voor het inlogscherm (kwin_wayland/weston) is gevonden in /usr/local/bin, /usr/bin of /bin.",
+      "sddm_skipped": "SDDM-configuratie overgeslagen: geen bruikbare displayserver of inlogcompositor gevonden. De huidige displaymanager blijft ongewijzigd."
+    },
+    "audio": {
+      "building": "Geen vooraf gebouwde audio-engine voor dit systeem, wordt gebouwd vanuit de broncode...",
+      "checksum_failed": "De download van de audio-engine is niet door de checksumcontrole gekomen, wordt overgeslagen.",
+      "download_failed": "Kon de Serpantinum-audio-engine niet downloaden, wordt overgeslagen. Je kunt hem later installeren via github.com/ilyamiro/serpantinum-audio.",
+      "installed": "Serpantinum-audio-engine {version} geïnstalleerd",
+      "install_failed": "Installeren van de Serpantinum-audio-engine mislukt. De equalizer werkt pas als hij is geïnstalleerd via github.com/ilyamiro/serpantinum-audio.",
+      "installing": "Serpantinum-audio-engine wordt geïnstalleerd...",
+      "up_to_date": "-> Serpantinum-audio-engine {version} is al geïnstalleerd."
+    },
+    "core": {
+      "checksum_failed": "De download van de kernservices is niet door de checksumcontrole gekomen, wordt overgeslagen.",
+      "download_failed": "Kon de Serpantinum-kernservices niet downloaden, wordt overgeslagen. Je kunt ze later installeren via github.com/ilyamiro/serpantinum-core.",
+      "installed": "Serpantinum-kernservices {version} geïnstalleerd",
+      "install_failed": "Installeren van de Serpantinum-kernservices mislukt. Systeemgebruik, toetsenbordvergrendelingsindicatoren en het klembord werken pas als ze zijn geïnstalleerd via github.com/ilyamiro/serpantinum-core.",
+      "installing": "Serpantinum-kernservices worden geïnstalleerd...",
+      "unsupported_arch": "Vooraf gebouwde pakketten van de kernservices bestaan alleen voor x86_64, wordt overgeslagen.",
+      "up_to_date": "-> Serpantinum-kernservices {version} zijn al geïnstalleerd."
+    },
+    "gamma": {
+      "checksum_failed": "De download van het blauwlichtfilter is niet door de checksumcontrole gekomen, wordt overgeslagen.",
+      "download_failed": "Kon het Serpantinum-blauwlichtfilter niet downloaden, wordt overgeslagen. Je kunt het later installeren via github.com/ilyamiro/serpantinum-gamma.",
+      "installed": "Serpantinum-blauwlichtfilter {version} geïnstalleerd",
+      "install_failed": "Installeren van het Serpantinum-blauwlichtfilter mislukt. Het werkt pas als het is geïnstalleerd via github.com/ilyamiro/serpantinum-gamma.",
+      "installing": "Serpantinum-blauwlichtfilter wordt geïnstalleerd...",
+      "unsupported_arch": "Vooraf gebouwde pakketten van het blauwlichtfilter bestaan alleen voor x86_64, wordt overgeslagen.",
+      "up_to_date": "-> Serpantinum-blauwlichtfilter {version} is al geïnstalleerd."
+    },
+    "ski": {
+      "checksum_failed": "De download van Ski is niet door de checksumcontrole gekomen, wordt overgeslagen.",
+      "download_failed": "Kon Ski niet downloaden, wordt overgeslagen. Je kunt het later installeren via github.com/ilyamiro/Ski.",
+      "installed": "Ski {version} geïnstalleerd",
+      "install_failed": "Installeren van Ski mislukt",
+      "installing": "Bestandsbeheerder Ski wordt geïnstalleerd...",
+      "unsupported_arch": "Vooraf gebouwde Ski-pakketten bestaan alleen voor x86_64, wordt overgeslagen.",
+      "up_to_date": "-> Ski {version} is al geïnstalleerd."
+    },
+    "uninstall": {
+      "stopping": "Serpantinum en de bijbehorende diensten stoppen...",
+      "resetting": "App-thema's terugzetten naar de systeemstandaard...",
+      "removing": "Serpantinum-bestanden verwijderen...",
+      "done": "Serpantinum is verwijderd. Haal de autostartregel uit je compositorconfiguratie als je die niet meer nodig hebt."
     }
   },
-  "translator": {
-    "title": "Vertaler",
-    "status_translating": "Vertalen...",
-    "speed": "Snelheid: ",
-    "detected": "Gedetecteerd: ",
-    "input_label": "Brontekst",
-    "placeholder": "Typ, plak of spreek hier tekst in...",
-    "chars": "tekens",
-    "translation_label": "Vertaling",
-    "empty_prompt": "Vertaling verschijnt hier direct...",
-    "recent": "Recent:",
-    "failed": "Geen vertaling beschikbaar",
-    "quick_settings": "Instellingen voor snel vervangen",
-    "replace_settings_title": "Snel selectie vervangen",
-    "replace_settings_desc": "Vertaalt geselecteerde tekst en vervangt deze direct ter plaatse",
-    "auto_paste": "Vertaalde tekst automatisch plakken",
-    "auto_paste_sub": "Indien uitgeschakeld — vertaling wordt alleen naar klembord gekopieerd",
-    "keep_clipboard": "Vertaling op klembord behouden",
-    "keep_clipboard_sub": "Indien uitgeschakeld — oorspronkelijke klembordinhoud wordt hersteld na plakken"
-  },
   "datetime": {
-    "full_date": "dddd, d MMMM"
+    "full_date": "dddd, d MMMM",
+    "just_now": "Zojuist",
+    "minutes_ago": "{mins} min geleden",
+    "yesterday": "Gisteren {time}"
+  },
+  "gov_alerts": {
+    "status": {
+      "ok": "Alle bronnen bereikbaar",
+      "partial": "Sommige bronnen niet bereikbaar",
+      "unavailable": "Waarschuwingsbronnen niet bereikbaar",
+      "disabled": "Uitgeschakeld",
+      "unknown": "Nog niet gecontroleerd"
+    },
+    "coverage": {
+      "official": "Officiële nationale bronnen",
+      "worldwide": "Alleen de wereldwijde waarschuwingsserver",
+      "none": "Geen dekking"
+    },
+    "sources": {
+      "nws": "US National Weather Service",
+      "eccc": "Environment Canada",
+      "dwd": "Duitse weerdienst",
+      "metno": "MET Norway",
+      "kde": "KDE-waarschuwingsserver",
+      "meteoalarm": "MeteoAlarm",
+      "feeds": "Officiële waarschuwingsfeeds"
+    },
+    "severity": {
+      "moderate": "Matig",
+      "severe": "Ernstig",
+      "extreme": "Extreem"
+    },
+    "hazard": {
+      "generic": "Weerwaarschuwing",
+      "rain": "Zware regen",
+      "flood": "Overstroming",
+      "snow": "Sneeuw",
+      "ice": "IJzel",
+      "storm": "Storm",
+      "wind": "Wind",
+      "fog": "Mist",
+      "heat": "Hitte",
+      "cold": "Kou",
+      "fire": "Brand",
+      "dust": "Stof",
+      "marine": "Maritiem"
+    },
+    "last_success": "Laatste geslaagde controle",
+    "sources_ok": "{ok} van {total} bronnen bereikbaar",
+    "refresh": "Nu controleren",
+    "no_alerts": "Geen actieve waarschuwingen"
+  },
+  "weather_alerts": {
+    "rain_soon": {
+      "title": "Regen verwacht",
+      "body": "Regen wordt rond {time} verwacht."
+    },
+    "snow_soon": {
+      "title": "Sneeuw verwacht",
+      "body": "Sneeuw wordt rond {time} verwacht."
+    },
+    "heavy_rain": {
+      "title": "Zware regen",
+      "body": "Zware regen wordt rond {time} verwacht."
+    },
+    "heavy_snow": {
+      "title": "Zware sneeuw",
+      "body": "Zware sneeuw wordt rond {time} verwacht."
+    },
+    "thunderstorm": {
+      "title": "Onweer",
+      "body": "Onweer wordt rond {time} verwacht."
+    },
+    "ice": {
+      "title": "Gladde omstandigheden",
+      "body": "Ijzelregen of ijzel wordt rond {time} verwacht."
+    },
+    "fog": {
+      "title": "Mist",
+      "body": "Slechte zichtbaarheid wordt rond {time} verwacht."
+    },
+    "temp_rise": {
+      "title": "Warmer vandaag",
+      "body": "Vandaag wordt het {delta} warmer dan gisteren, met een maximum van {max}."
+    },
+    "temp_drop": {
+      "title": "Kouder vandaag",
+      "body": "Vandaag wordt het {delta} kouder dan gisteren, met een maximum van {max}."
+    },
+    "hot": {
+      "title": "Extreme hitte",
+      "body": "Het voelt vandaag als {temp}. Drink voldoende water."
+    },
+    "cold": {
+      "title": "Extreme kou",
+      "body": "Het voelt vandaag als {temp}. Kleed je warm aan."
+    },
+    "wind": {
+      "title": "Harde wind",
+      "body": "Windstoten tot {speed} worden rond {time} verwacht."
+    },
+    "uv": {
+      "title": "Hoge UV-index",
+      "body": "De UV-index bereikt rond {time} naar verwachting {value}. Gebruik zonnebrandmiddel."
+    },
+    "air_quality": {
+      "title": "Slechte luchtkwaliteit",
+      "body": "De luchtkwaliteitsindex is {value}. Beperk het verblijf buitenshuis."
+    },
+    "daily_clear": {
+      "title": "Heldere lucht",
+      "today": "Heldere lucht vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Heldere lucht morgen. Maximum {max}, minimum {min}."
+    },
+    "daily_cloudy": {
+      "title": "Bewolkt",
+      "today": "Bewolkt vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Bewolkt morgen. Maximum {max}, minimum {min}."
+    },
+    "daily_rain": {
+      "title": "Regen",
+      "today": "Regen vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Regen morgen. Maximum {max}, minimum {min}."
+    },
+    "daily_snow": {
+      "title": "Sneeuw",
+      "today": "Sneeuw vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Sneeuw morgen. Maximum {max}, minimum {min}."
+    },
+    "daily_storm": {
+      "title": "Onweer",
+      "today": "Onweer vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Onweer morgen. Maximum {max}, minimum {min}."
+    },
+    "daily_fog": {
+      "title": "Mist",
+      "today": "Mist vandaag. Maximum {max}, minimum {min}.",
+      "tomorrow": "Mist morgen. Maximum {max}, minimum {min}."
+    }
+  },
+  "common": {
+    "select": "Selecteren..."
+  },
+  "osd": {
+    "keyboard_layout": "Toetsenbordindeling"
+  },
+  "whatsnew": {
+    "title": "Wat is er nieuw",
+    "exit": "Afsluiten",
+    "notes": {
+      "preset_sharing": "Oplossingen voor het delen van presets: gedeelde presets behouden nu al hun instellingen, balkstijlen en widgets",
+      "preset_scaling": "Preset-widgets passen zich aan het formaat en de beeldverhouding van je scherm aan",
+      "preset_images": "Afbeeldingswidgets in presets bevatten nu hun afbeeldingen",
+      "preset_widgets": "Notitie-, gebruikers- en GitHub-widgets kunnen nu in presets worden gedeeld"
+    }
   }
 }

@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# ━━━ BITE-OS — installer launcher (GUI, root via sudo) ━━━
-# Calamares must run as root, but the live user's Wayland socket is uid-restricted
-# so a `sudo calamares` simply can't open a window — it fails silently. Two fixes:
-#   1. Loosen the socket perms via setfacl so root can connect to wayland-1.
-#   2. Also export DISPLAY + XAUTHORITY so Qt's xcb fallback (XWayland) works
-#      if wayland still refuses for some reason.
-# Anything that goes wrong gets logged to /tmp/calamares-launch.log AND popped
-# as a notify-send toast, so failures are never invisible.
 set -u
 
 LOG=/tmp/calamares-launch.log
@@ -30,8 +22,6 @@ XAUTH="${XAUTHORITY:-$HOME/.Xauthority}"
     echo "user=$(id -un) uid=$UID_NUM runtime=$RUNTIME wayland=$WAYLAND display=$DISPLAY_VAR"
 } >> "$LOG"
 
-# Let root connect to the live user's Wayland socket (live ISO only — these
-# permissions are wiped when the installed system creates the real user).
 if [ -S "$RUNTIME/$WAYLAND" ]; then
     setfacl -m u:root:rw "$RUNTIME/$WAYLAND" 2>>"$LOG" || chmod a+rw "$RUNTIME/$WAYLAND" 2>>"$LOG" || true
 fi
@@ -39,7 +29,6 @@ if [ -d "$RUNTIME" ]; then
     setfacl -m u:root:rwx "$RUNTIME" 2>>"$LOG" || chmod a+rwx "$RUNTIME" 2>>"$LOG" || true
 fi
 
-# X11 fallback: let root connect to the XWayland display too.
 command -v xhost >/dev/null && xhost +SI:localuser:root >/dev/null 2>>"$LOG" || true
 
 exec sudo -n -E env \

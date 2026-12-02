@@ -14,10 +14,10 @@ Item {
         return Qt.resolvedUrl("../../../assets/languages").toString().replace(/^file:\/\//, "");
     }
     property string currentLang: systemLanguage()
+    readonly property string qtLocaleName: currentLang === "ua" ? "uk_UA" : currentLang
+    readonly property var languageCodes: ["en", "fr", "ua", "ru", "de", "es", "it", "hy", "vi", "ko", "pt", "az", "ar", "ja", "zh", "zh_tw", "pl", "tr", "id", "nl", "fa", "hi", "bg", "hr", "sr"]
+    readonly property var languageNames: ["English", "Français", "Українська", "Русский", "Deutsch", "Español", "Italiano", "Հայերեն", "Tiếng Việt", "한국어", "Português", "Azərbaycanca", "العربية", "日本語", "简体中文", "繁體中文", "Polski", "Türkçe", "Bahasa Indonesia", "Nederlands", "فارسی", "हिन्दी", "Български", "Hrvatski", "Српски (ћирилица)"]
     readonly property var rtlLanguages: ["ar", "fa", "ur", "he", "iw", "ps", "ug", "ckb", "yi"]
-    // BITE-OS modification: only mirror the layout when the RTL language's
-    // translation actually loaded. With no he.json, text falls back to English,
-    // and mirroring English UI just scrambled the shell for Hebrew systems.
     readonly property bool rtl: rtlLanguages.indexOf(currentLang) !== -1 && translations[currentLang] !== undefined
     readonly property bool isRtl: rtl
     readonly property bool isRTL: rtl
@@ -109,7 +109,6 @@ Item {
         let name = Qt.locale().name;
         let lang = name.split("_")[0].toLowerCase();
         if (lang === "zh" && /^zh_(TW|HK|MO)/i.test(name)) return "zh_tw";
-        // Ukrainian ships as ua.json, not the ISO 639-1 "uk"
         return lang === "uk" ? "ua" : lang;
     }
 
@@ -130,14 +129,15 @@ Item {
     }
 
     function t(key, args) {
-        if (!root.isReady) return key;
+        let fallback = typeof args === "string" ? args : key;
+        if (!root.isReady) return fallback;
 
         let text = resolveKey(root.currentLang, key);
         if (text === null && root.currentLang !== "en") {
             text = resolveKey("en", key);
         }
 
-        if (text === null) return key;
+        if (text === null) return fallback;
 
         if (args && typeof args === "object") {
             for (let k in args) {

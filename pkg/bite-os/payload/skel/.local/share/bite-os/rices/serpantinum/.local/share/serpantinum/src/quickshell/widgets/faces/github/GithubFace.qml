@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import "../../../reusables"
 import "../../../"
+import "../christmas"
 
 Item {
     id: root
     anchors.fill: parent
     clip: true
+
+    property bool previewMode: false
 
     property real minWidth: Scaler.s(520)
     property real maxWidth: Scaler.s(1200)
@@ -19,6 +21,7 @@ Item {
     property real minAspect: minWidth / maxHeight
     property real maxAspect: maxWidth / minHeight
     property bool isRound: false
+    readonly property bool christmasRunning: Festive.decorations && root.visible
 
     property string username: ""
     property var rawContributionsList: []
@@ -41,43 +44,6 @@ Item {
     readonly property real availH: Math.max(10, heatmapContainer.height)
     property real cellSize: Math.max(Scaler.s(10), Math.floor((availH - (6 * spacing)) / 7))
     property bool isResizing: false
-
-    function setKeyboardFocus(enable) {
-        root.wantsKeyboardFocus = enable;
-        try {
-            let win = root.Window ? root.Window.window : null;
-            let targets = [];
-            if (win) targets.push(win);
-            let cur = root;
-            while (cur) {
-                targets.push(cur);
-                if (!cur.parent) break;
-                cur = cur.parent;
-            }
-            for (let i = 0; i < targets.length; i++) {
-                let t = targets[i];
-                if (!t) continue;
-                if (t.wantsKeyboardFocus !== undefined) {
-                    t.wantsKeyboardFocus = enable;
-                }
-                if (t.focusable !== undefined) {
-                    t.focusable = enable;
-                }
-                if (t.WlrLayershell !== undefined) {
-                    let focusVal = enable ? 1 : 0;
-                    if (typeof WlrKeyboardFocus !== "undefined") {
-                        focusVal = enable ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None;
-                    } else if (typeof WlrLayershell !== "undefined" && WlrLayershell.KeyboardFocus) {
-                        focusVal = enable ? WlrLayershell.KeyboardFocus.OnDemand : WlrLayershell.KeyboardFocus.None;
-                    }
-                    t.WlrLayershell.keyboardFocus = focusVal;
-                }
-                if (enable && typeof t.requestActivate === "function") {
-                    t.requestActivate();
-                }
-            }
-        } catch(e) {}
-    }
 
     Timer {
         id: resizeSettledTimer
@@ -123,9 +89,11 @@ Item {
     }
 
     function getColorForLevel(lvl) {
-        let accent = (typeof ThemeBackend !== "undefined" && ThemeBackend.green) ? ThemeBackend.green : Qt.color("#a6e3a1");
+        let accent = Festive.decorations
+            ? Festive.green
+            : ((typeof ThemeBackend !== "undefined" && ThemeBackend.green) ? ThemeBackend.green : Qt.color("#a6e3a1"));
         let baseSurface = (typeof ThemeBackend !== "undefined" && ThemeBackend.surface1) ? ThemeBackend.surface1 : Qt.color("#313244");
-        if (lvl <= 0) return baseSurface;
+        if (lvl <= 0) return Qt.alpha(baseSurface, ThemeBackend.elementOpacity);
         if (lvl === 1) return Qt.rgba(accent.r, accent.g, accent.b, 0.35);
         if (lvl === 2) return Qt.rgba(accent.r, accent.g, accent.b, 0.58);
         if (lvl === 3) return Qt.rgba(accent.r, accent.g, accent.b, 0.80);
@@ -239,9 +207,7 @@ Item {
     }
 
     function saveUsername(user) {
-        userSaveProcess.pendingUser = user;
-        userSaveProcess.running = false;
-        userSaveProcess.running = true;
+        userFile.setText(user);
     }
 
     function loadUser(user, forceFetch) {
@@ -262,8 +228,9 @@ Item {
     function readCacheForYear(user, year) {
         cacheReadProcess.targetUser = user;
         cacheReadProcess.targetYear = year;
-        cacheReadProcess.running = false;
-        cacheReadProcess.running = true;
+        let cacheFile = root.cacheFilePath(user, year);
+        if (cacheReadProcess.path === cacheFile) cacheReadProcess.reload();
+        else cacheReadProcess.path = cacheFile;
     }
 
     function saveCachedData(user, year, list, totalVal) {
@@ -274,11 +241,8 @@ Item {
                 total: totalVal,
                 contributions: list
             };
-            cacheSaveProcess.targetUser = user;
-            cacheSaveProcess.targetYear = year;
-            cacheSaveProcess.jsonData = JSON.stringify(obj);
-            cacheSaveProcess.running = false;
-            cacheSaveProcess.running = true;
+            cacheSaveProcess.path = root.cacheFilePath(user, year);
+            cacheSaveProcess.setText(JSON.stringify(obj));
         } catch(e) {}
     }
 
@@ -390,92 +354,70 @@ Item {
         xhr.send();
     }
 
-    Process {
-        id: userReadProcess
-        command: [
-            "bash",
-            "-c",
-            'FILE="${XDG_CACHE_HOME:-$HOME/.cache}/serpantinum/github/user.txt"; if [ -f "$FILE" ]; then cat "$FILE"; fi'
-        ]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let u = this.text.trim();
-                if (u !== "") {
-                    root.loadUser(u, false);
-                } else if (typeof SystemInfo !== "undefined" && SystemInfo.username !== "") {
-                    root.loadUser(SystemInfo.username, false);
-                }
+    FileView {
+        id: userFile
+        printErrors: false
+        property bool restored: false
+
+        function restore(raw) {
+            if (restored) return;
+            restored = true;
+            let u = raw.trim();
+            if (u !== "") {
+                root.loadUser(u, false);
+            } else if (typeof SystemInfo !== "undefined" && SystemInfo.username !== "") {
+                root.loadUser(SystemInfo.username, false);
             }
         }
+
+        onLoaded: restore(text())
+        onLoadFailed: restore("")
     }
 
-    Process {
-        id: userSaveProcess
-        property string pendingUser: ""
-        command: [
-            "bash",
-            "-c",
-            'DIR="${XDG_CACHE_HOME:-$HOME/.cache}/serpantinum/github"; mkdir -p "$DIR"; printf "%s" "$1" > "$DIR/user.txt"',
-            "--",
-            pendingUser
-        ]
-        running: false
-    }
-
-    Process {
+    FileView {
         id: cacheReadProcess
+        printErrors: false
         property string targetUser: ""
         property int targetYear: root.currentYear
-        command: [
-            "bash",
-            "-c",
-            'FILE="${XDG_CACHE_HOME:-$HOME/.cache}/serpantinum/github/${1}_${2}.json"; if [ -f "$FILE" ] && [ -s "$FILE" ]; then cat "$FILE"; else echo "CACHE_MISS"; fi',
-            "--",
-            targetUser,
-            targetYear.toString()
-        ]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let content = this.text.trim();
-                let u = cacheReadProcess.targetUser;
-                let yr = cacheReadProcess.targetYear;
-                if (u !== root.username || yr !== root.selectedYear) return;
 
-                if (content !== "" && content !== "CACHE_MISS") {
-                    try {
-                        let parsed = JSON.parse(content);
-                        if (parsed && parsed.contributions && parsed.contributions.length > 0) {
-                            root.processContributions(parsed.contributions, parsed.total);
-                            return;
-                        }
-                    } catch(e) {}
-                }
-                root.fetchContributions(u, yr);
+        function handleRead(raw) {
+            let content = raw.trim();
+            let u = cacheReadProcess.targetUser;
+            let yr = cacheReadProcess.targetYear;
+            if (u !== root.username || yr !== root.selectedYear) return;
+
+            if (content !== "") {
+                try {
+                    let parsed = JSON.parse(content);
+                    if (parsed && parsed.contributions && parsed.contributions.length > 0) {
+                        root.processContributions(parsed.contributions, parsed.total);
+                        return;
+                    }
+                } catch(e) {}
             }
+            root.fetchContributions(u, yr);
         }
+
+        onLoaded: handleRead(text())
+        onLoadFailed: handleRead("")
     }
 
-    Process {
+    FileView {
         id: cacheSaveProcess
-        property string targetUser: ""
-        property int targetYear: root.currentYear
-        property string jsonData: ""
-        command: [
-            "bash",
-            "-c",
-            'DIR="${XDG_CACHE_HOME:-$HOME/.cache}/serpantinum/github"; mkdir -p "$DIR"; printf "%s" "$3" > "$DIR/${1}_${2}.json"',
-            "--",
-            targetUser,
-            targetYear.toString(),
-            jsonData
-        ]
-        running: false
+        printErrors: false
+        preload: false
+    }
+
+    function cacheDirPath() {
+        return Caching.getCacheDir("github");
+    }
+
+    function cacheFilePath(user, year) {
+        return root.cacheDirPath() + "/" + String(user).replace(/[^A-Za-z0-9_.-]/g, "_") + "_" + year + ".json";
     }
 
     Component.onCompleted: {
-        userReadProcess.running = true;
+        userFile.path = root.cacheDirPath() + "/user.txt";
     }
 
     TextMetrics {
@@ -487,10 +429,31 @@ Item {
     }
 
     Rectangle {
+        id: cardBg
         anchors.fill: parent
-        color: ThemeBackend.surface0
+        color: Qt.alpha(ThemeBackend.surface0, ThemeBackend.elementOpacity)
         radius: ThemeBackend.clampedBorderRadius !== undefined ? ThemeBackend.clampedBorderRadius : ThemeBackend.borderRadius
         clip: true
+
+        WallpaperBlur {
+            z: -1
+            anchors.fill: parent
+            radius: parent.radius
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            z: 0
+            sourceComponent: Rectangle {
+                radius: cardBg.radius
+                enabled: false
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.06) }
+                    GradientStop { position: 1.0; color: Qt.rgba(Festive.red.r, Festive.red.g, Festive.red.b, 0.05) }
+                }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -510,13 +473,13 @@ Item {
                     buttonIcon: root.isEditingUser ? "󰄬" : "󰏫"
                     iconFontSize: Scaler.s(14)
                     accentColor: root.isEditingUser ? ThemeBackend.green : ThemeBackend.surface1
+                    bgOpacity: ThemeBackend.elementOpacity
                     textColor: root.isEditingUser ? ThemeBackend.surface0 : ThemeBackend.subtext0
 
                     onClicked: {
                         if (root.isEditingUser) {
                             let clean = usernameInput.text.trim();
                             root.isEditingUser = false;
-                            root.setKeyboardFocus(false);
                             if (clean !== root.username && clean !== "") {
                                 root.saveUsername(clean);
                                 root.loadUser(clean, false);
@@ -524,7 +487,6 @@ Item {
                         } else {
                             usernameInput.text = root.username;
                             root.isEditingUser = true;
-                            root.setKeyboardFocus(true);
                             Qt.callLater(function() {
                                 if (usernameInput.forceInputFocus) {
                                     usernameInput.forceInputFocus();
@@ -555,13 +517,13 @@ Item {
                         horizontalPadding: Scaler.s(8)
                         textFontSize: Scaler.s(11)
                         accentColor: ThemeBackend.surface1
+                        bgOpacity: ThemeBackend.elementOpacity
                         textColor: ThemeBackend.text
                         buttonText: root.username !== "" ? root.username : I18n.t("widgets.github.set_user")
 
                         onClicked: {
                             usernameInput.text = root.username;
                             root.isEditingUser = true;
-                            root.setKeyboardFocus(true);
                             Qt.callLater(function() {
                                 if (usernameInput.forceInputFocus) {
                                     usernameInput.forceInputFocus();
@@ -584,6 +546,7 @@ Item {
                         horizontalPadding: Scaler.s(8)
                         cornerRadius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
                         baseColor: ThemeBackend.surface1
+                        bgOpacity: ThemeBackend.elementOpacity
                         textColor: ThemeBackend.text
                         subTextColor: ThemeBackend.subtext0
                         accentColor: ThemeBackend.green
@@ -596,13 +559,11 @@ Item {
                         Keys.onEscapePressed: {
                             usernameInput.text = root.username;
                             root.isEditingUser = false;
-                            root.setKeyboardFocus(false);
                         }
 
                         onAccepted: function(finalText) {
                             let clean = (finalText !== undefined ? finalText : usernameInput.text).trim();
                             root.isEditingUser = false;
-                            root.setKeyboardFocus(false);
                             if (clean !== root.username && clean !== "") {
                                 root.saveUsername(clean);
                                 root.loadUser(clean, false);
@@ -614,38 +575,64 @@ Item {
                         anchors.fill: parent
                         radius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
                         color: "transparent"
-                        border.width: 1.5
-                        border.color: ThemeBackend.surface1
                         visible: root.isEditingUser
                         z: 10
                     }
                 }
 
-                NumberSelector {
-                    id: yearSelector
+                Item {
                     Layout.preferredWidth: Scaler.s(104)
                     Layout.preferredHeight: Scaler.s(30)
-                    cornerRadius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
-                    from: root.minYear
-                    to: root.maxYear
-                    stepSize: 1.0
-                    decimals: 0
-                    value: root.selectedYear
-                    fontPixelSize: Scaler.s(11)
-                    iconFontSize: Scaler.s(12)
-                    baseColor: ThemeBackend.surface1
-                    buttonColor: ThemeBackend.surface2 !== undefined ? ThemeBackend.surface2 : Qt.lighter(ThemeBackend.surface1, 1.1)
-                    textColor: ThemeBackend.text
-                    accentColor: ThemeBackend.green
-                    buttonTextColor: ThemeBackend.subtext0
 
-                    onValueChanged: {
-                        let y = Math.round(value);
-                        if (y !== root.selectedYear) {
-                            root.selectedYear = y;
-                            if (root.username !== "") {
-                                root.readCacheForYear(root.username, y);
+                    Loader {
+                        active: Festive.decorations
+                        anchors.fill: parent
+                        z: -1
+                        sourceComponent: WidgetControlGlow {
+                            glowColor: Festive.green
+                            activeGlow: false
+                            running: root.christmasRunning
+                        }
+                    }
+
+                    NumberSelector {
+                        id: yearSelector
+                        anchors.fill: parent
+                        cornerRadius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
+                        from: root.minYear
+                        to: root.maxYear
+                        stepSize: 1.0
+                        decimals: 0
+                        value: root.selectedYear
+                        fontPixelSize: Scaler.s(11)
+                        iconFontSize: Scaler.s(12)
+                        baseColor: Qt.alpha(Festive.decorations ? Qt.tint(ThemeBackend.surface1, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.16)) : ThemeBackend.surface1, ThemeBackend.elementOpacity)
+                        buttonColor: Qt.alpha(ThemeBackend.surface2 !== undefined ? ThemeBackend.surface2 : Qt.lighter(ThemeBackend.surface1, 1.1), ThemeBackend.elementOpacity)
+                        textColor: ThemeBackend.text
+                        accentColor: Festive.decorations ? Festive.green : ThemeBackend.green
+                        buttonTextColor: ThemeBackend.subtext0
+
+                        onValueChanged: {
+                            let y = Math.round(value);
+                            if (y !== root.selectedYear) {
+                                root.selectedYear = y;
+                                if (root.username !== "") {
+                                    root.readCacheForYear(root.username, y);
+                                }
                             }
+                        }
+                    }
+
+                    Loader {
+                        active: Festive.decorations
+                        anchors.fill: parent
+                        z: 10
+                        sourceComponent: WidgetControlOver {
+                            detailKind: "holly"
+                            mirrored: I18n.rtl
+                            seed: 521
+                            running: root.christmasRunning
+                            accentColor: Festive.red
                         }
                     }
                 }
@@ -657,6 +644,7 @@ Item {
                     horizontalPadding: Scaler.s(10)
                     textFontSize: Scaler.s(11)
                     accentColor: ThemeBackend.surface1
+                    bgOpacity: ThemeBackend.elementOpacity
                     textColor: root.hasError ? ThemeBackend.red : (root.loading ? ThemeBackend.subtext0 : ThemeBackend.text)
                     buttonText: {
                         if (root.loading) return "...";
@@ -667,7 +655,7 @@ Item {
 
                     onClicked: {
                         if (root.username !== "") {
-                            Quickshell.execDetached(["xdg-open", "https://github.com/" + root.username]);
+                            AppMatcher.execDetached(["xdg-open", "https://github.com/" + root.username]);
                         }
                     }
                 }
@@ -685,6 +673,7 @@ Item {
                     horizontalPadding: Scaler.s(8)
                     textFontSize: Scaler.s(10)
                     accentColor: ThemeBackend.surface1
+                    bgOpacity: ThemeBackend.elementOpacity
                     textColor: ThemeBackend.text
                     buttonText: {
                         if (root.selectedDay) {
@@ -700,19 +689,48 @@ Item {
                     }
                 }
 
-                IconButton {
+                Item {
                     Layout.preferredWidth: Scaler.s(30)
                     Layout.preferredHeight: Scaler.s(30)
-                    size: Scaler.s(30)
-                    cornerRadius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
-                    buttonIcon: "󰑓"
-                    iconFontSize: Scaler.s(14)
-                    accentColor: ThemeBackend.surface1
-                    textColor: ThemeBackend.subtext0
 
-                    onClicked: {
-                        if (root.username !== "") {
-                            root.fetchContributions(root.username, root.selectedYear);
+                    Loader {
+                        active: Festive.decorations
+                        anchors.fill: parent
+                        z: -1
+                        sourceComponent: WidgetControlGlow {
+                            glowColor: Festive.red
+                            activeGlow: root.loading
+                            running: root.christmasRunning
+                        }
+                    }
+
+                    IconButton {
+                        anchors.fill: parent
+                        size: Scaler.s(30)
+                        cornerRadius: ThemeBackend.borderRadius > 0 ? Math.min(ThemeBackend.borderRadius, Scaler.s(6)) : Scaler.s(6)
+                        buttonIcon: "󰑓"
+                        iconFontSize: Scaler.s(14)
+                        accentColor: Festive.decorations ? Qt.tint(ThemeBackend.surface1, Qt.rgba(Festive.red.r, Festive.red.g, Festive.red.b, 0.28)) : ThemeBackend.surface1
+                        bgOpacity: ThemeBackend.elementOpacity
+                        textColor: Festive.decorations ? Festive.gold : ThemeBackend.subtext0
+
+                        onClicked: {
+                            if (root.username !== "") {
+                                root.fetchContributions(root.username, root.selectedYear);
+                            }
+                        }
+                    }
+
+                    Loader {
+                        active: Festive.decorations
+                        anchors.fill: parent
+                        z: 10
+                        sourceComponent: WidgetControlOver {
+                            detailKind: "star"
+                            mirrored: I18n.rtl
+                            seed: 541
+                            running: root.christmasRunning
+                            accentColor: Festive.red
                         }
                     }
                 }
@@ -787,7 +805,9 @@ Item {
                                             height: root.cellSize
                                             radius: Math.max(2, Math.min(Scaler.s(4), Math.round(root.cellSize * 0.22)))
                                             color: cellBox.dayObj === null ? "transparent" : (tileMa.pressed ? Qt.darker(cellBox.baseColor, 1.12) : (cellBox.isHovered ? Qt.lighter(cellBox.baseColor, 1.12) : cellBox.baseColor))
-                                            Behavior on color { ColorAnimation { duration: 180 } }
+                                            border.width: (Festive.decorations && cellBox.dayObj && cellBox.dayObj.level >= 4) ? Math.max(1, Scaler.s(1)) : 0
+                                            border.color: Festive.decorations ? Qt.alpha(Festive.gold, 0.85) : "transparent"
+                                            Behavior on color { ColorAnimation { duration: 150 } }
 
                                             scale: (cellBox.dayObj === null ? 1.0 : (tileMa.pressed ? 1.08 : (cellBox.isHovered ? 1.04 : 1.0))) * cellBox.popScale
                                             Behavior on scale {
@@ -810,7 +830,7 @@ Item {
                                                     target: cellBox
                                                     property: "popScale"
                                                     to: 1.0
-                                                    duration: 420
+                                                    duration: 400
                                                     easing.type: Easing.OutQuint
                                                 }
                                             }
@@ -875,7 +895,7 @@ Item {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        font.family: "Iosevka Nerd Font"
+                        font.family: ThemeBackend.iconFont
                         font.pixelSize: Scaler.s(22)
                         color: root.hasError ? ThemeBackend.red : ThemeBackend.subtext0
                         text: root.hasError ? "󰅚" : (root.loading ? "󰑓" : "󰊤")
@@ -895,6 +915,16 @@ Item {
                         }
                     }
                 }
+            }
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            z: 20
+            sourceComponent: GithubChristmasDecor {
+                running: root.christmasRunning
+                cardRadius: cardBg.radius
             }
         }
     }

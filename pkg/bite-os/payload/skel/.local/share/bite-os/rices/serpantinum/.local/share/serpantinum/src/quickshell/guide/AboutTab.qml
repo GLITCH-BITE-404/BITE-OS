@@ -7,26 +7,9 @@ import Quickshell.Io
 import "../"
 import "../reusables"
 
-Item {
+GuideTab {
     id: aboutTabRoot
-    required property var rootObj
-    required property int tabIndex
 
-    anchors.fill: parent
-    visible: rootObj.currentTab === tabIndex
-    opacity: visible ? 1.0 : 0.0
-    property real slideY: visible ? 0 : rootObj.s(10)
-
-    Behavior on slideY { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-    transform: Translate { y: slideY }
-    Behavior on opacity { NumberAnimation { duration: 250 } }
-
-    // ── BITE-OS modification ───────────────────────────────────────────
-    // The panel used to key off Updater (serpantinum's own version), which on
-    // BITE-OS can never be acted on. It now reports BITE-OS, read from the
-    // same update.json that update_notifier.sh raises its notification from,
-    // so the guide and the notification can never disagree. The panel stays
-    // open either way, so the BITE-OS Update button is always reachable.
     property string biteLocal: ""
     property string biteRemote: ""
     property bool   biteUpdate: false
@@ -53,7 +36,7 @@ Item {
     property real updateTransitionProgress: 1.0
     Behavior on updateTransitionProgress {
         NumberAnimation {
-            duration: 450
+            duration: 400
             easing.type: Easing.OutQuint
         }
     }
@@ -73,22 +56,15 @@ Item {
         if (visible) activateTab();
     }
 
-    Flickable {
-        anchors.fill: parent
-        contentWidth: width
-        contentHeight: mainCol.implicitHeight + rootObj.s(32)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-
-        ColumnLayout {
-            id: mainCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: rootObj.s(24)
-            anchors.rightMargin: rootObj.s(24)
-            anchors.topMargin: rootObj.s(16)
-            spacing: rootObj.s(24)
+    GuideScrollView {
+        rootObj: aboutTabRoot.rootObj
+        edgeMargin: 0
+        bottomEdgeMargin: 0
+        leftPadding: rootObj.s(24)
+        rightPadding: rootObj.s(24)
+        topPadding: rootObj.s(16)
+        bottomPadding: rootObj.s(32)
+        spacing: rootObj.s(24)
 
             Item {
                 id: headerArea
@@ -121,40 +97,23 @@ Item {
                             width: rootObj.s(160)
                             height: width
 
-                            Item {
-                                id: aboutLogoMask
+                            Image {
+                                id: aboutLogo
                                 anchors.fill: parent
+                                source: "file://" + (typeof Caching !== "undefined" && Caching.serpantinumDir ? Caching.serpantinumDir : (rootObj && rootObj.appPaths ? rootObj.appPaths.serpantinumDir : "")) + "/assets/logo.svg"
+                                sourceSize: Qt.size(512, 512)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                antialiasing: true
                                 visible: false
-                                layer.enabled: true
-
-                                Image {
-                                    anchors.fill: parent
-                                    source: "file://" + (typeof Caching !== "undefined" && Caching.serpantinumDir ? Caching.serpantinumDir : (rootObj && rootObj.appPaths ? rootObj.appPaths.serpantinumDir : "")) + "/assets/logo.svg"
-                                    sourceSize: Qt.size(512, 512)
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    antialiasing: true
-                                }
-                            }
-
-                            Item {
-                                id: aboutLogoColor
-                                anchors.fill: parent
-                                visible: false
-                                layer.enabled: true
-                                layer.smooth: true
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    color: ThemeBackend.mauve
-                                }
                             }
 
                             MultiEffect {
                                 anchors.fill: parent
-                                source: aboutLogoColor
-                                maskEnabled: true
-                                maskSource: aboutLogoMask
+                                source: aboutLogo
+                                brightness: 1.0
+                                colorization: 1.0
+                                colorizationColor: ThemeBackend.mauve
                                 autoPaddingEnabled: false
                             }
                         }
@@ -183,10 +142,6 @@ Item {
                                 Layout.alignment: Qt.AlignHCenter
                             }
 
-                            // ── BITE-OS modification ───────────────────────
-                            // Added by GLITCH-BITE-404. Upstream's authorship
-                            // line above is left untouched, as AGPL-3.0
-                            // requires; this only notes the integration.
                             Text {
                                 text: "BITE-OS rice \u00b7 GLITCH-BITE-404"
                                 font.family: ThemeBackend.fontFamily
@@ -249,7 +204,7 @@ Item {
                             accentColor: ThemeBackend.surface0
                             textColor: ThemeBackend.text
 
-                            onTriggered: Quickshell.execDetached(["xdg-open", "https://github.com/ilyamiro/serpantinum/blob/master/CHANGELOG.md"])
+                            onTriggered: AppMatcher.execDetached(["xdg-open", "https://github.com/ilyamiro/serpantinum/blob/master/CHANGELOG.md"])
                         }
 
                         FillButton {
@@ -267,17 +222,9 @@ Item {
                             iconFontSize: rootObj.s(16)
                             fillDuration: 1200
 
-                            // ── BITE-OS modification ───────────────────────
-                            // Upstream ran `curl | bash` of install.sh here.
-                            // On BITE-OS that is destructive: install.sh's
-                            // migrate_legacy() REMOVES quickshell-git (which
-                            // caelestia also needs), wipes the SDDM theme, and
-                            // re-deploys upstream src/ over this rice's edits.
-                            // Routed to the BITE-OS updater instead — the same
-                            // thing Super+U runs.
                             onTriggered: {
-                                Quickshell.execDetached(["bash", "-c",
-                                    "kitty -e bite-os-update || ${TERMINAL:-xterm} -e bite-os-update"]);
+                                Quickshell.execDetached(["bash", "-c", "kitty -e bite-os-update || ${TERMINAL:-xterm} -e bite-os-update"]);
+                                rootObj.dismissHost();
                             }
                         }
                     }
@@ -310,8 +257,15 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: rowHwLayout.implicitHeight + rootObj.s(20)
                             radius: ThemeBackend.borderRadius
-                            color: Qt.alpha(ThemeBackend.surface0, 0.4)
-                            border.width: 0
+                            color: gf1.active ? "transparent" : Qt.alpha(ThemeBackend.surface0, 0.4)
+
+                            GlassFill {
+                                id: gf1
+                                anchors.fill: parent
+                                radius: parent.radius
+                                tintColor: Qt.alpha(ThemeBackend.surface0, 0.4)
+                                tintAmount: 0.25
+                            }
 
                             RowLayout {
                                 id: rowHwLayout
@@ -335,23 +289,25 @@ Item {
                                     textColor: "#ffffff"
                                 }
 
-                                Text {
+                                MarqueeText {
                                     text: modelData.label
-                                    font.family: ThemeBackend.fontFamily
                                     font.pixelSize: rootObj.s(12)
                                     color: ThemeBackend.text
                                     Layout.preferredWidth: rootObj.s(105)
-                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: rootObj.s(105)
+                                    horizontalAlignment: Text.AlignLeft
+                                    active: aboutTabRoot.visible && (!rootObj || rootObj.visible)
+                                    marqueeSpacing: rootObj.s(30)
                                 }
 
-                                Text {
+                                MarqueeText {
                                     text: modelData.value
-                                    font.family: ThemeBackend.fontFamily
                                     font.pixelSize: rootObj.s(12)
                                     color: ThemeBackend.subtext0
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignRight
-                                    elide: Text.ElideRight
+                                    active: aboutTabRoot.visible && (!rootObj || rootObj.visible)
+                                    marqueeSpacing: rootObj.s(30)
                                 }
                             }
                         }
@@ -371,7 +327,6 @@ Item {
                             { icon: "󰧨", label: I18n.t("guide.about.system.desktop"), value: (typeof SystemInfo !== "undefined" && SystemInfo.desktopEnv !== "") ? SystemInfo.desktopEnv : I18n.t("guide.about.unknown") },
                             { icon: "󰆍", label: I18n.t("guide.about.system.shell"), value: (typeof SystemInfo !== "undefined" && SystemInfo.shell !== "") ? SystemInfo.shell : I18n.t("guide.about.unknown") },
                             { icon: "󰔛", label: I18n.t("guide.about.system.uptime"), value: (typeof SystemInfo !== "undefined" && SystemInfo.uptime !== "") ? SystemInfo.uptime : I18n.t("guide.about.unknown") },
-                            // BITE-OS: the distro's own version, next to the system facts
                             { icon: "", label: "BITE-OS", value: aboutTabRoot.biteLocal !== "" ? aboutTabRoot.biteLocal : I18n.t("guide.about.unknown") }
                         ]
 
@@ -382,8 +337,15 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: rowSysLayout.implicitHeight + rootObj.s(20)
                             radius: ThemeBackend.borderRadius
-                            color: Qt.alpha(ThemeBackend.surface0, 0.4)
-                            border.width: 0
+                            color: gf2.active ? "transparent" : Qt.alpha(ThemeBackend.surface0, 0.4)
+
+                            GlassFill {
+                                id: gf2
+                                anchors.fill: parent
+                                radius: parent.radius
+                                tintColor: Qt.alpha(ThemeBackend.surface0, 0.4)
+                                tintAmount: 0.25
+                            }
 
                             RowLayout {
                                 id: rowSysLayout
@@ -407,23 +369,25 @@ Item {
                                     textColor: "#ffffff"
                                 }
 
-                                Text {
+                                MarqueeText {
                                     text: modelData.label
-                                    font.family: ThemeBackend.fontFamily
                                     font.pixelSize: rootObj.s(12)
                                     color: ThemeBackend.text
                                     Layout.preferredWidth: rootObj.s(105)
-                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: rootObj.s(105)
+                                    horizontalAlignment: Text.AlignLeft
+                                    active: aboutTabRoot.visible && (!rootObj || rootObj.visible)
+                                    marqueeSpacing: rootObj.s(30)
                                 }
 
-                                Text {
+                                MarqueeText {
                                     text: modelData.value
-                                    font.family: ThemeBackend.fontFamily
                                     font.pixelSize: rootObj.s(12)
                                     color: ThemeBackend.subtext0
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignRight
-                                    elide: Text.ElideRight
+                                    active: aboutTabRoot.visible && (!rootObj || rootObj.visible)
+                                    marqueeSpacing: rootObj.s(30)
                                 }
                             }
                         }
@@ -447,11 +411,9 @@ Item {
                     accentColor: ThemeBackend.surface0
                     textColor: ThemeBackend.text
 
-                    onTriggered: Quickshell.execDetached(["xdg-open", "https://github.com/ilyamiro/serpantinum"])
+                    onTriggered: AppMatcher.execDetached(["xdg-open", "https://github.com/ilyamiro/serpantinum"])
                 }
 
-                // ── BITE-OS modification ───────────────────────────────────
-                // The distro's own repo, alongside upstream's.
                 ClickButton {
                     Layout.preferredWidth: rootObj.s(260)
                     Layout.preferredHeight: rootObj.s(42)
@@ -469,4 +431,3 @@ Item {
             }
         }
     }
-}

@@ -9,9 +9,9 @@
 **A glitch-themed, performance-obsessed Linux distribution.**
 Built on the CachyOS base — riced to the teeth, engineered to never get in your way.
 
-`v1.1` · codename **dedsec** · build `20260915` · by **GLITCH-BITE-404**
+`v1.1` · codename **dedsec** · build `20261202` · by **GLITCH-BITE-404**
 
-[![Latest build](https://img.shields.io/badge/latest%20build-20260915-00ff78?style=for-the-badge)](#-download)
+[![Latest build](https://img.shields.io/badge/latest%20build-20261202-00ff78?style=for-the-badge)](#-download)
 [![TikTok](https://img.shields.io/badge/TikTok-@glitch__bite404-ff0050?style=for-the-badge&logo=tiktok)](https://www.tiktok.com/@glitch_bite404)
 ![Base](https://img.shields.io/badge/base-CachyOS%20%2F%20Arch-1793d1?style=for-the-badge&logo=archlinux)
 ![Shell](https://img.shields.io/badge/desktop-Hyprland%20%2B%20Quickshell-00ff78?style=for-the-badge)
@@ -23,12 +23,13 @@ Built on the CachyOS base — riced to the teeth, engineered to never get in you
 
 ---
 
-> ## ⬛ Latest version — 1.1.33 (`20261011`)
+> ## ⬛ Latest version — 1.1.35 (`20261202`)
 >
-> **This is the newest ISO and replaces every earlier upload.** It brings the new
-> **BITE-OS Style** tab — glitch popups, notifications that bite onto the screen,
-> Dedsec and Matrix lock screens — and serpantinum **2.2.7** with lyrics, a
-> desktop menu and widget presets. Full list in **[Releases](RELEASES.md)**.
+> **This is the newest ISO and replaces every earlier upload.** Both desktops
+> are on their newest upstream versions — serpantinum **2.6.2** and Caelestia
+> **2.5.0** on quickshell **0.3.2** — with every BITE-OS feature kept. Plus rice
+> auto-saves, theme-matched terminal colours, recovery keys that work even with
+> a broken shell, and `bitebat`. Full list in **[Releases](RELEASES.md)**.
 >
 > **[⤓ Download it here](#-download)** · already on 1.1.31 or newer? Just press
 > `SUPER+U`. Installed from an older ISO? See **[Updating](#-updating)**.
@@ -283,19 +284,25 @@ repo database are signed with the BITE-OS key, so nobody else can push "updates"
 
 ## ◈ Build it yourself
 
-BITE-OS is assembled from this repo on an Arch / CachyOS host:
+BITE-OS is assembled from this repo on an Arch / CachyOS host with `paru`:
 
 ```bash
-bash repo/build-repo.sh        # build the bite-os package + local repo
-sudo pacman -S --needed archiso
-sudo bash build-iso.sh         # build the ISO -> out/
+sudo pacman -S --needed base-devel archiso pacman-contrib cmake ninja qt6-shadertools \
+    vulkan-headers spirv-tools wayland-protocols cli11
+bash build-all.sh              # checks the tree, builds the repo, then the ISO -> out/
 ```
 
+`build-all.sh` runs as your normal user and asks for `sudo` only for the ISO
+step. It checks that every BITE-OS feature is in the tree, builds the pinned
+shell stack (quickshell, Caelestia, the serpantinum helpers) from `pkg/`,
+collects the AUR packages, and prints the ISO's size and SHA256 at the end.
+Compile jobs are sized to your free RAM, so it won't freeze an 8 GB machine —
+expect an hour or more the first time. You need about 25 GB of free disk.
+
 This builds **BITE-OS itself** (not a "make your own distro" template) — the rices,
-themes and tooling are all committed, so a **fresh clone builds the full ISO**. You'll
-need an Arch / CachyOS host with `paru` (it fetches the AUR dependencies during
-`build-repo.sh`). Most people should just grab the [ISO](#-download) above — building is
-for tinkerers who want to rebuild or fork it.
+themes and tooling are all committed, so a **fresh clone builds the full ISO**. Most
+people should just grab the [ISO](#-download) above — building is for tinkerers who
+want to rebuild or fork it.
 
 ## ◈ License & Credit
 

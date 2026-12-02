@@ -146,7 +146,7 @@
       "mods": "$mainMod",
       "key": "P",
       "dispatcher": "exec",
-      "command": "serpantinum msg toggle movies"
+      "command": "serpantinum msg toggle music"
     },
     {
       "type": "bind",
@@ -174,7 +174,7 @@
       "mods": "$mainMod",
       "key": "B",
       "dispatcher": "exec",
-      "command": "serpantinum msg toggle battery"
+      "command": "serpantinum msg toggle system"
     },
     {
       "type": "bind",
@@ -209,7 +209,7 @@
       "mods": "$mainMod",
       "key": "H",
       "dispatcher": "exec",
-      "command": "serpantinum msg toggle guide"
+      "command": "serpantinum msg toggle settings"
     },
     {
       "type": "bindl",
@@ -475,7 +475,7 @@
       "mods": "$mainMod",
       "key": "A",
       "dispatcher": "exec",
-      "command": "serpantinum msg toggle autohide"
+      "command": "serpantinum msg bar autohide"
     },
     {
       "type": "bindl",
@@ -523,9 +523,6 @@
     },
     {
       "command": "~/.config/hypr/scripts/update_notifier.sh"
-    },
-    {
-      "command": "systemctl --user enable --now easyeffects"
     },
     {
       "command": "~/.config/hypr/scripts/serp-settings-sync.sh"

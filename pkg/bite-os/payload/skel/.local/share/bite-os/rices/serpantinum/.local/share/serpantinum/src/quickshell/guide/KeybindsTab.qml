@@ -1,13 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Edits the keybinds in ~/.config/hypr/settings.json via
-//  scripts/keybind-edit.sh. settings.json is the source of truth:
-//  settings_watcher.sh regenerates config/keybindings.conf and reloads
-//  hyprland, so nothing here ever touches a .conf directly.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls

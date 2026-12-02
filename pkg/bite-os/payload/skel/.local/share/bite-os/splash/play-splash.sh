@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# BITE-OS post-login splash. Runs once per Hyprland session, then exits.
 set -u
 
 HERE="$(dirname "$(readlink -f "$0")")"

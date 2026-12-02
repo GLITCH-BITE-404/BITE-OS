@@ -2,29 +2,38 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../reusables"
 import "../../../"
+import "."
 
 Item {
     id: pacmanFaceRoot
     property var widget: null
+
+    readonly property bool isVertical: widget ? widget.orientation === "vertical" : false
 
     property real slotSize: widget ? widget.s(widget.isCompact ? 16 : 18) : 18
     property real slotSpacing: widget ? widget.s(widget.isCompact ? 7 : 8) : 8
 
     property real pacmanSize: slotSize * 1.15
 
-    implicitWidth: pelletsRow.implicitWidth
-    implicitHeight: pelletsRow.implicitHeight
+    readonly property var shownIndices: widget ? widget.shownIndices : []
+    readonly property int shownCount: widget ? widget.shownCount : 0
+    readonly property int activeShownSlot: shownIndices.indexOf(activeIdx)
+    readonly property real settledLength: shownCount > 0 ? shownCount * slotSize + (shownCount - 1) * slotSpacing : 0
+
+    implicitWidth: isVertical ? slotSize : settledLength
+    implicitHeight: isVertical ? settledLength : slotSize
 
     property int activeIdx: widget ? widget.activeIndex : 0
     property int prevIdx: 0
     property bool facingLeft: false
+    property real pacmanAngle: 90
 
     property real stepSize: slotSize + slotSpacing
-    property real targetPacmanX: activeIdx >= 0 ? (pelletsRow.x + activeIdx * stepSize) : 0
-    property real currentPacmanX: targetPacmanX
+    property real targetPacmanPos: activeShownSlot >= 0 ? ((isVertical ? pelletsLayout.y : pelletsLayout.x) + activeShownSlot * stepSize) : 0
+    property real currentPacmanPos: targetPacmanPos
 
-    Behavior on currentPacmanX {
-        NumberAnimation { duration: 320; easing.type: Easing.OutQuint }
+    Behavior on currentPacmanPos {
+        NumberAnimation { duration: 250; easing.type: Easing.OutQuint }
     }
 
     property real mouthAngle: 0.18
@@ -48,11 +57,7 @@ Item {
         }
     }
 
-    onMouthAngleChanged: pacmanCanvas.requestPaint()
-
-    readonly property color pacmanColor: (ThemeBackend && ThemeBackend.primary)
-        ? ThemeBackend.primary
-        : ((ThemeBackend && ThemeBackend.mauve) ? ThemeBackend.mauve : "#cba6f7")
+    readonly property color pacmanColor: widget && widget.moduleAccent !== undefined ? widget.moduleAccent : ThemeBackend.mauve
 
     readonly property color ghostColor: (ThemeBackend && ThemeBackend.surface2)
         ? ThemeBackend.surface2
@@ -61,34 +66,35 @@ Item {
     onActiveIdxChanged: {
         if (activeIdx < prevIdx) {
             facingLeft = true;
+            pacmanAngle = 270;
         } else if (activeIdx > prevIdx) {
             facingLeft = false;
+            pacmanAngle = 90;
         }
         prevIdx = activeIdx;
         chompAnim.restart();
     }
 
-    Row {
-        id: pelletsRow
+    AxisFlow {
+        id: pelletsLayout
+        vertical: pacmanFaceRoot.isVertical
         z: 1
         anchors.centerIn: parent
         spacing: pacmanFaceRoot.slotSpacing
 
         Repeater {
-            model: widget ? widget.workspaceCount : 0
+            model: widget ? (widget.slotModel || widget.workspaceCount) : 0
 
-            delegate: Item {
+            delegate: WorkspaceSlot {
                 id: pelletSlot
-                required property int index
+                widget: pacmanFaceRoot.widget
+                isVertical: pacmanFaceRoot.isVertical
+                slideDuration: 650
 
-                width: pacmanFaceRoot.slotSize
-                height: pacmanFaceRoot.slotSize
+                width: pacmanFaceRoot.isVertical ? pacmanFaceRoot.slotSize : (shown ? pacmanFaceRoot.slotSize : 0)
+                height: pacmanFaceRoot.isVertical ? (shown ? pacmanFaceRoot.slotSize : 0) : pacmanFaceRoot.slotSize
 
-                property bool isOccupied: widget ? widget.isOccupied(index) : false
-                property bool isActive: widget ? (index === widget.activeIndex) : false
-                property bool isHovered: pelletMouse.containsMouse
                 property bool isPowerPellet: index % 2 === 1
-                property bool initAnimTrigger: false
 
                 Rectangle {
                     id: dot
@@ -99,12 +105,12 @@ Item {
                         : (widget ? widget.s(widget.isCompact ? 7 : 9) : 9)
                     height: width
                     radius: width / 2
-                    color: (widget && widget.isCompact) ? ThemeBackend.surface1 : ThemeBackend.surface0
+                    color: Qt.alpha((widget && widget.isCompact) ? ThemeBackend.surface1 : ThemeBackend.surface0, ThemeBackend.elementOpacity)
                     opacity: pelletSlot.isActive ? 0.0 : (pelletSlot.isHovered ? 1.0 : 0.85)
 
-                    scale: pelletSlot.isActive ? 0.0 : (pelletMouse.pressed ? 0.88 : (pelletSlot.isHovered ? 1.2 : 1.0))
-                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                    scale: pelletSlot.isActive ? 0.0 : (pelletSlot.pressed ? 0.88 : (pelletSlot.isHovered ? 1.2 : 1.0))
+                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
                     Behavior on color { ColorAnimation { duration: 250 } }
                 }
 
@@ -115,7 +121,7 @@ Item {
                     width: pacmanFaceRoot.slotSize * 1.2
                     height: width * 1.1
 
-                    scale: pelletSlot.isActive ? 0.0 : (pelletMouse.pressed ? 0.88 : (pelletSlot.isHovered ? 1.15 : 1.0))
+                    scale: pelletSlot.isActive ? 0.0 : (pelletSlot.pressed ? 0.88 : (pelletSlot.isHovered ? 1.15 : 1.0))
                     opacity: pelletSlot.isActive ? 0.0 : (pelletSlot.isHovered ? 1.0 : 0.85)
 
                     Behavior on scale {
@@ -124,7 +130,7 @@ Item {
                             easing.type: pelletSlot.isActive ? Easing.InBack : Easing.OutBack
                         }
                     }
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
 
                     Canvas {
                         id: ghostCanvas
@@ -193,45 +199,13 @@ Item {
                                 : ((pacmanFaceRoot.activeIdx < pelletSlot.index) ? (-eyeR * 0.35) : 0);
 
                             ctx.beginPath();
-                            ctx.arc(eye1X + pShift, eyeY, pupilR, 0, 2 * Math.PI, false);
-                            ctx.arc(eye2X + pShift, eyeY, pupilR, 0, 2 * Math.PI, false);
+                            let pShiftX = pacmanFaceRoot.isVertical ? 0 : pShift;
+                            let pShiftY = pacmanFaceRoot.isVertical ? pShift : 0;
+                            ctx.arc(eye1X + pShiftX, eyeY + pShiftY, pupilR, 0, 2 * Math.PI, false);
+                            ctx.arc(eye2X + pShiftX, eyeY + pShiftY, pupilR, 0, 2 * Math.PI, false);
                             ctx.fillStyle = (ThemeBackend && ThemeBackend.crust) ? ThemeBackend.crust : "#11111b";
                             ctx.fill();
                         }
-                    }
-                }
-
-                opacity: initAnimTrigger ? 1.0 : 0.0
-                transform: Translate {
-                    y: pelletSlot.initAnimTrigger ? 0 : (widget ? widget.s(15) : 15)
-                    Behavior on y { NumberAnimation { duration: 650; easing.type: Easing.OutQuint } }
-                }
-
-                Component.onCompleted: {
-                    if (widget && widget.barWindow && !widget.barWindow.startupCascadeFinished) {
-                        animTimer.interval = index * 50 + 100;
-                        if (widget.moduleActive) animTimer.start();
-                    } else {
-                        initAnimTrigger = true;
-                    }
-                }
-
-                Timer {
-                    id: animTimer
-                    running: false
-                    repeat: false
-                    onTriggered: pelletSlot.initAnimTrigger = true
-                }
-
-                Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-
-                MouseArea {
-                    id: pelletMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (widget) widget.focusWorkspace(pelletSlot.index);
                     }
                 }
             }
@@ -241,60 +215,34 @@ Item {
     Item {
         id: pacmanActor
         z: 3
-        x: pacmanFaceRoot.currentPacmanX + (pacmanFaceRoot.slotSize - width) / 2
-        y: pelletsRow.y + (pelletsRow.height - height) / 2
+        x: pacmanFaceRoot.isVertical ? pelletsLayout.x + (pelletsLayout.width - width) / 2 : pacmanFaceRoot.currentPacmanPos + (pacmanFaceRoot.slotSize - width) / 2
+        y: pacmanFaceRoot.isVertical ? pacmanFaceRoot.currentPacmanPos + (pacmanFaceRoot.slotSize - height) / 2 : pelletsLayout.y + (pelletsLayout.height - height) / 2
         width: pacmanFaceRoot.pacmanSize
         height: pacmanFaceRoot.pacmanSize
-        visible: widget && widget.workspaceCount > 0 && widget.activeIndex >= 0
+        visible: widget && widget.workspaceCount > 0 && pacmanFaceRoot.activeShownSlot >= 0
         opacity: visible ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+
+        rotation: pacmanFaceRoot.isVertical ? pacmanFaceRoot.pacmanAngle : 0
 
         transform: Scale {
             origin.x: pacmanActor.width / 2
             origin.y: pacmanActor.height / 2
-            xScale: pacmanFaceRoot.facingLeft ? -1 : 1
+            xScale: (!pacmanFaceRoot.isVertical && pacmanFaceRoot.facingLeft) ? -1 : 1
         }
 
-        Canvas {
+        ShaderEffect {
             id: pacmanCanvas
             anchors.fill: parent
 
-            Connections {
-                target: ThemeBackend
-                ignoreUnknownSignals: true
-                function onPrimaryChanged() { pacmanCanvas.requestPaint(); }
-                function onMauveChanged() { pacmanCanvas.requestPaint(); }
-                function onCrustChanged() { pacmanCanvas.requestPaint(); }
-            }
+            property vector2d itemSize: Qt.vector2d(width, height)
+            property real mouth: pacmanFaceRoot.mouthAngle
+            property color bodyColor: (widget && widget.isCompact)
+                ? Qt.lighter(pacmanFaceRoot.pacmanColor, 1.05)
+                : pacmanFaceRoot.pacmanColor
+            property color eyeColor: (ThemeBackend && ThemeBackend.crust) ? ThemeBackend.crust : "#11111b"
 
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            Component.onCompleted: requestPaint()
-
-            onPaint: {
-                let ctx = getContext("2d");
-                ctx.reset();
-                let r = width / 2;
-                let m = pacmanFaceRoot.mouthAngle * Math.PI;
-
-                ctx.beginPath();
-                ctx.moveTo(r, r);
-                ctx.arc(r, r, r - 0.5, m, (2 * Math.PI) - m, false);
-                ctx.closePath();
-                ctx.fillStyle = (widget && widget.isCompact)
-                    ? Qt.lighter(pacmanFaceRoot.pacmanColor, 1.05)
-                    : pacmanFaceRoot.pacmanColor;
-                ctx.fill();
-
-                let eyeR = Math.max(1.5, r * 0.14);
-                let eyeX = r + r * 0.12;
-                let eyeY = r - r * 0.46;
-
-                ctx.beginPath();
-                ctx.arc(eyeX, eyeY, eyeR, 0, 2 * Math.PI, false);
-                ctx.fillStyle = (ThemeBackend && ThemeBackend.crust) ? ThemeBackend.crust : "#11111b";
-                ctx.fill();
-            }
+            fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/widgets/pacman.frag.qsb"
         }
     }
 }

@@ -58,34 +58,20 @@ Item {
     property color textPrimary: cText
     property color textSecondary: cSubtext0
     property color bgSurface: cSurface0
-    property string iconFont: "Iosevka Nerd Font"
+    property string iconFont: ThemeBackend.iconFont
 
     function alpha(color, a) { return Qt.rgba(color.r, color.g, color.b, a); }
 
     property bool widgetVisible: parent !== null && parent.visible !== undefined ? parent.visible : true
-    property bool isSubscribed: false
 
-    function updateSubscription() {
-        if (root.widgetVisible && !root.isSubscribed) {
-            SysData.subscribe();
-            root.isSubscribed = true;
-        } else if (!root.widgetVisible && root.isSubscribed) {
-            SysData.unsubscribe();
-            root.isSubscribed = false;
-        }
+    SubscriptionGate {
+        target: SysData
+        wanted: root.widgetVisible
     }
 
     onWidgetVisibleChanged: {
-        updateSubscription();
         if (root.widgetVisible) {
             Sounds.playSfx("quickactions/usage.wav", 0.25);
-        }
-    }
-    Component.onCompleted: updateSubscription()
-    Component.onDestruction: {
-        if (root.isSubscribed) {
-            SysData.unsubscribe();
-            root.isSubscribed = false;
         }
     }
 
@@ -107,7 +93,9 @@ Item {
     Behavior on ramUsedGb { enabled: root.widgetVisible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
     property real netRx: isNaN(SysData.netRx) ? 0 : SysData.netRx
+    Behavior on netRx { enabled: root.widgetVisible; NumberAnimation { duration: 1200; easing.type: Easing.OutCubic } }
     property real netTx: isNaN(SysData.netTx) ? 0 : SysData.netTx
+    Behavior on netTx { enabled: root.widgetVisible; NumberAnimation { duration: 1200; easing.type: Easing.OutCubic } }
 
     property string rxSpeedStr: root.formatBytes(netRx)
     property string txSpeedStr: root.formatBytes(netTx)
@@ -120,9 +108,9 @@ Item {
     property string diskTotalText: SysData.diskTotalGb > 0 ? (SysData.diskTotalGb.toFixed(1) + "G") : ""
 
     function formatBytes(bytes) {
-        if (bytes <= 0 || isNaN(bytes)) return "0 B/s";
+        if (!(bytes >= 1)) return "0 B/s";
         let k = 1024, sizes = ["B/s", "KB/s", "MB/s", "GB/s"];
-        let i = Math.floor(Math.log(bytes) / Math.log(k));
+        let i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
         return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
     }
 
@@ -147,6 +135,7 @@ Item {
             valueText: Math.round(root.cpuUsage * 100) + "%"
             isLive: root.widgetVisible
             scaleFunc: root.s
+            bgOpacity: ThemeBackend.elementOpacity
         }
 
         SystemUsageCard {
@@ -157,13 +146,12 @@ Item {
 
             value: root.ramUsage
             colorFill: Qt.lighter(root.cMauve, 1.15)
-            // BITE-OS: U+F538 (Font Awesome 5 "memory") is in no Nerd Font and drew a
-            // blank box; U+F035B is Material Design "memory", in every Nerd Font.
             icon: "󰍛"
             title: I18n.t("quickactions.systemusage.ram")
             valueText: root.ramUsedGb.toFixed(1) + "G"
             isLive: root.widgetVisible
             scaleFunc: root.s
+            bgOpacity: ThemeBackend.elementOpacity
         }
 
         SystemUsageCard {
@@ -179,6 +167,7 @@ Item {
             valueText: Math.round(root.tempC) + "°"
             isLive: root.widgetVisible
             scaleFunc: root.s
+            bgOpacity: ThemeBackend.elementOpacity
         }
 
         SystemUsageCard {
@@ -196,6 +185,7 @@ Item {
             valueText: Math.round(root.diskUsagePercent * 100) + "%"
             isLive: root.widgetVisible
             scaleFunc: root.s
+            bgOpacity: ThemeBackend.elementOpacity
         }
 
         SystemUsageCard {
@@ -211,30 +201,25 @@ Item {
             valueText: ""
             isLive: root.widgetVisible
             scaleFunc: root.s
+            bgOpacity: ThemeBackend.elementOpacity
 
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: root.s(6)
 
-                ClickButton {
-                    Layout.alignment: Qt.AlignHCenter
-                    buttonText: SysData.isScanningNet ? "Scanning..." : "Scan"
-                    buttonIcon: SysData.isScanningNet ? "\uF110" : "\uF021"
-                    iconFontSize: Math.round(root.s(14))
-                    textFontSize: Math.round(root.s(12))
-                    accentColor: root.alpha(root.cSurface1, 0.7)
-                    textColor: root.cText
-                    cornerRadius: Math.round(root.s(8))
-                    horizontalPadding: Math.round(root.s(10))
-                    enabled: !SysData.isScanningNet
-                    onClicked: SysData.scanNetwork()
-                }
-
                 Rectangle {
                     Layout.preferredHeight: root.s(28)
                     Layout.preferredWidth: root.s(125)
                     radius: root.s(14)
-                    color: root.alpha(root.cSurface1, 0.5)
+                    color: barGlassA.active ? "transparent" : root.alpha(root.cSurface1, 0.5 * ThemeBackend.elementOpacity)
+
+                    GlassFill {
+                        id: barGlassA
+                        anchors.fill: parent
+                        radius: parent.radius
+                        tintColor: root.cSurface1
+                        tintAmount: 0.3
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -247,6 +232,7 @@ Item {
                             buttonIcon: "\uF063"
                             iconFontSize: Math.round(root.s(12))
                             accentColor: root.alpha(root.cGreen, 0.2)
+                            bgOpacity: ThemeBackend.elementOpacity
                             textColor: root.cGreen
                             enabled: false
                         }
@@ -266,7 +252,15 @@ Item {
                     Layout.preferredHeight: root.s(28)
                     Layout.preferredWidth: root.s(125)
                     radius: root.s(14)
-                    color: root.alpha(root.cSurface1, 0.5)
+                    color: barGlassB.active ? "transparent" : root.alpha(root.cSurface1, 0.5 * ThemeBackend.elementOpacity)
+
+                    GlassFill {
+                        id: barGlassB
+                        anchors.fill: parent
+                        radius: parent.radius
+                        tintColor: root.cSurface1
+                        tintAmount: 0.3
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -279,6 +273,7 @@ Item {
                             buttonIcon: "\uF062"
                             iconFontSize: Math.round(root.s(12))
                             accentColor: root.alpha(root.cPeach, 0.2)
+                            bgOpacity: ThemeBackend.elementOpacity
                             textColor: root.cPeach
                             enabled: false
                         }

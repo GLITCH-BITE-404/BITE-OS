@@ -1,11 +1,17 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import "reusables"
 import "widgets"
+import "notifications/weather"
+import "notifications/battery"
 
 ShellRoot {
-    readonly property bool performanceMode: !!(Config.getSetting("general", {}).performance)
-    readonly property bool quickactionsEnabled: Config.getSetting("general", {}).quickactions !== false
-    readonly property bool dockEnabled: Config.getSetting("dock", {}).enabled !== false
+    id: shellRoot
+
+    readonly property bool performanceMode: !!(Config.getSetting("general.performance", false))
+    readonly property bool quickactionsEnabled: Config.getSetting("general.quickactions", true) !== false
+    readonly property bool dockEnabled: Config.getSetting("dock.enabled", true) !== false
 
     Connections {
         target: Quickshell
@@ -13,16 +19,71 @@ ShellRoot {
         function onReloadFailed(errorString) { Quickshell.inhibitReloadPopup() }
     }
 
-    ScreenshotOverlay {}
+    LazyLoader {
+        id: screenshotLoader
+        ScreenshotOverlay {}
+    }
+
+    function ensureScreenshotOverlay() {
+        if (!screenshotLoader.item) screenshotLoader.active = true;
+        return screenshotLoader.item;
+    }
+
+    IpcHandler {
+        target: "screenshotOverlay"
+
+        function toggle(img: string, editMode: string, audioPrefs: string, cGeom: string, cGeomVideo: string, cMode: string, cBackend: string, targetMon: string): void {
+            let overlay = ensureScreenshotOverlay();
+            if (overlay) overlay.toggleOverlay(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon);
+        }
+
+        function activate(img: string, editMode: string, audioPrefs: string, cGeom: string, cGeomVideo: string, cMode: string, cBackend: string, targetMon: string): void {
+            let overlay = ensureScreenshotOverlay();
+            if (overlay) overlay.activate(img, editMode, audioPrefs, cGeom, cGeomVideo, cMode, cBackend, targetMon);
+        }
+
+        function deactivate(): void {
+            if (screenshotLoader.item) screenshotLoader.item.deactivate();
+        }
+
+        function colorPicker(img: string, targetMon: string): void {
+            let overlay = ensureScreenshotOverlay();
+            if (overlay) overlay.toggleColorPicker(img, targetMon);
+        }
+    }
+
     Main {}
     Bar {}
     Lock {}
     WidgetRedactor {}
+    LockRedactor {}
 
-    Launcher {}
-    Clipboard {}    
+    IdleLazyLoader {
+        wanted: LauncherController.isVisible
+        Launcher {}
+    }
+    IdleLazyLoader {
+        wanted: ClipboardController.isVisible
+        Clipboard {}
+    }
+    IdleLazyLoader {
+        wanted: DashboardController.isVisible
+        Dashboard {}
+    }
 
-    Polkit {}
+    LazyLoader {
+        active: PolkitService.isActive
+        Polkit {}
+    }
+    WellbeingLimitOverlay {}
+    LazyLoader {
+        active: WhatsNew.isOpen
+        WhatsNewPopup {}
+    }
+    LazyLoader {
+        active: CommunityPresets.popupOpen
+        PresetInstallPopup {}
+    }
     PopoutManager {}
 
     Loader {
@@ -30,9 +91,10 @@ ShellRoot {
         sourceComponent: Dock {}
     }
 
-    Loader {
-        active: !performanceMode
-        sourceComponent: Idle {}
+    Idle {
+        id: idleService
+        Component.onCompleted: ShellRouter.registerIdle(idleService)
+        Component.onDestruction: ShellRouter.unregisterIdle(idleService)
     }
     Variants {
         model: performanceMode ? [] : Quickshell.screens
@@ -57,5 +119,9 @@ ShellRoot {
         Qt.application.name = "serpantinum";
         FirstLaunch.checkFirstLaunch();
         SysNotif.checkBattery();
+        WeatherAlerts.isQuietNow();
+        GovAlerts.refresh();
+        DailyPing.start();
+        CommunityPresets.registerUrlHandler();
     }
 }

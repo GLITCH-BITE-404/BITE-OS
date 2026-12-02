@@ -88,7 +88,6 @@ Column {
         function exec(): void {
             if (!SessionManager.exec(command))
                 Quickshell.execDetached(command);
-            // BITE-OS: close the session menu once an action is picked
             root.screenState.session = false;
         }
 

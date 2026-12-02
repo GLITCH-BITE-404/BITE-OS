@@ -1,23 +1,4 @@
 #!/bin/bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# rice — BITE-OS rice manager. Save/load whole-config snapshots reversibly.
-#
-# Vault layout:
-#   ~/.local/share/bite-os/rices/<name>/config/...   (mirrors ~/.config tree)
-#   ~/.local/share/bite-os/rices/<name>/manifest.txt (list of dirs in this rice)
-#   ~/.local/share/bite-os/rices/.active             (name of active rice)
-#   ~/.local/share/bite-os/rices/_autobackup/<ts>/   (auto pre-swap backups)
-#
-# Safety contract:
-#   - `load` ALWAYS auto-snapshots current state into _autobackup/<timestamp>/
-#     before doing anything. Old files are moved, not deleted.
-#   - `save` refuses to overwrite an existing rice without --force.
-#   - `wipe` and any destructive op require explicit confirmation.
-#   - Default managed dirs are conservative (hypr, quickshell, caelestia, foot).
-#   - Anything not in MANAGED_DIRS is never touched.
 
 set -euo pipefail
 
@@ -26,20 +7,15 @@ SRC="${HOME}/.local/share/bite-os/vault-src"
 ACTIVE_FILE="${ROOT}/.active"
 AUTOBACK="${ROOT}/_autobackup"
 REPLACED="${ROOT}/_replaced"
-# One line per save, tab-separated: <id> <rice> <label>. Append-only, so the
-# history survives even if a vault entry is later overwritten or removed.
+LAST="${ROOT}/_last"
+LOADED_FROM="${ROOT}/.loaded-from"
 SAVELOG="${ROOT}/.saves.log"
-# How many snapshots to keep in each of _replaced and _autobackup. Every save
-# and every swap writes a full copy (~190MB here), so with no cap the vault
-# grows without bound -- it reached 19G/300 snapshots before this existed.
 RICE_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/bite-os/rice.conf"
 HISTORY_LIMIT=10
 [[ -f "$RICE_CONF" ]] && . "$RICE_CONF"
 [[ "$HISTORY_LIMIT" =~ ^[0-9]+$ ]] || HISTORY_LIMIT=10
 APP="BITE-OS"
 
-# Dirs the switcher considers part of a "rice". Anything outside this list is
-# left alone forever. Edit cautiously.
 MANAGED_DIRS=(
     ".config/hypr"
     ".config/quickshell"
@@ -53,7 +29,7 @@ MANAGED_DIRS=(
     ".local/state/serpantinum"
 )
 
-mkdir -p "$ROOT" "$AUTOBACK" "$SRC" "$REPLACED"
+mkdir -p "$ROOT" "$AUTOBACK" "$SRC" "$REPLACED" "$LAST"
 touch "$SAVELOG"
 
 c_red=$'\e[31m'; c_grn=$'\e[32m'; c_ylw=$'\e[33m'; c_dim=$'\e[2m'; c_rst=$'\e[0m'
@@ -65,8 +41,6 @@ ts()   { date +%Y%m%d-%H%M%S; }
 
 active_name() { [[ -f "$ACTIVE_FILE" ]] && cat "$ACTIVE_FILE" || echo "(none)"; }
 
-# Copy ~/.config/<rel> into <dest>/<rel> preserving structure.
-# Source missing -> skip silently (not every rice has every dir).
 copy_in() {
     local rel="$1" dest="$2"
     local from="${HOME}/${rel}"
@@ -75,22 +49,16 @@ copy_in() {
     cp -a "$from" "${dest}/${rel}"
 }
 
-# Mirror <src>/<rel> -> ~/<rel>. If ~/<rel> exists, it must already have been
-# moved to autobackup by the caller — we never overwrite blindly.
 restore_out() {
     local rel="$1" src="$2"
     local from="${src}/${rel}"
     local to="${HOME}/${rel}"
     [[ -e "$from" || -L "$from" ]] || return 0
     mkdir -p "$(dirname "$to")"
-    # Defensive: park_current should have cleared the target, but a stray
-    # broken symlink could still exist. Remove before cp so we never error
-    # on "cannot overwrite non-directory".
     [[ -e "$to" || -L "$to" ]] && rm -rf "$to"
     cp -a "$from" "$to"
 }
 
-# Move current ~/.config dirs into a timestamped autobackup. Returns the path.
 autobackup() {
     local label="${1:-pre-swap}"
     local stamp; stamp="$(ts)"
@@ -106,17 +74,11 @@ autobackup() {
         fi
     done
     printf '%s\n' "${MANAGED_DIRS[@]}" > "${dir}/manifest.txt"
-    # NOTE: stderr, not stdout. The caller does park="$(autobackup ...)",
-    # so anything printed here is captured as part of the returned path.
-    # It used to land on stdout, producing a path built from this very
-    # message (escape codes and all) and mkdir'ing a 243MB junk copy of
-    # the backup on every single rice load.
+    printf 'saved=%s\nrice=%s\n' "$stamp" "$(active_name)" > "${dir}/meta.txt"
     say "$c_dim  autobackup: $dir ($copied dirs)$c_rst" >&2
     printf '%s' "$dir"
 }
 
-# Move (not copy) ~/<rel> into the autobackup, leaving the spot empty for
-# the new rice to drop in. Done as a rename so it's atomic + fast.
 park_current() {
     local park="$1"
     mkdir -p "$park"
@@ -124,14 +86,12 @@ park_current() {
         local from="${HOME}/${rel}"
         if [[ -e "$from" || -L "$from" ]]; then
             mkdir -p "$(dirname "${park}/${rel}")"
-            mv "$from" "${park}/${rel}"
+            rm -rf "${park:?}/${rel}"
+            mv -T "$from" "${park}/${rel}"
         fi
     done
 }
 
-# Keep the newest $HISTORY_LIMIT in a directory, delete the rest. Sorted by
-# name because the id carries the timestamp; mtime is the copied content's
-# time and disagrees with it.
 prune_dir() {
     local dir="$1" limit="$2" removed=0 freed=0
     [[ -d "$dir" ]] || return 0
@@ -266,8 +226,6 @@ cmd_save() {
     fi
     local aside=""
     if [[ -d "$dest" && "$force" -eq 1 ]]; then
-        # don't delete — move aside. This is what `rice log` lists and what
-        # `rice restore` reads, so every overwrite is recoverable by name.
         aside="${REPLACED}/${name}-${stamp}"
         mkdir -p "$(dirname "$aside")"
         mv "$dest" "$aside"
@@ -281,9 +239,6 @@ cmd_save() {
         fi
     done
     printf '%s\n' "${MANAGED_DIRS[@]}" > "${dest}/manifest.txt"
-    # Nothing changed since the last save? Put the old save back instead of
-    # making a snapshot. Repeated saves were pushing real saves out of the
-    # history limit (four "quick save" presses evicted four named saves).
     if [[ -n "$aside" ]] && diff -rq --no-dereference -x meta.txt "$aside" "$dest" >/dev/null 2>&1; then
         rm -rf "$dest"
         mv "$aside" "$dest"
@@ -295,7 +250,6 @@ cmd_save() {
         [[ -n "$label" ]] && echo "label=${label}"
         [[ -n "$aside" ]] && echo "superseded=${name}-${stamp}"
     } > "${dest}/meta.txt"
-    # tabs separate, so a label containing spaces stays one field
     printf '%s\tsave\t%s\t%s\n' "$stamp" "$name" "${label:-—}" >> "$SAVELOG"
     [[ -n "$aside" ]] && printf '%s\tsuperseded\t%s\t%s\n' "$stamp" "$name" "${name}-${stamp}" >> "$SAVELOG"
     ok "saved rice '$name' ($copied dirs)${label:+ — $label}"
@@ -304,11 +258,118 @@ cmd_save() {
     return 0
 }
 
-cmd_load() {
+cmd_stash() {
     local name="${1:-}"
-    [[ -z "$name" ]] && { err "usage: rice load <name>"; exit 2; }
-    local src="${ROOT}/${name}"
+    [[ -z "$name" || "$name" == "(none)" ]] && { err "usage: rice stash <name>"; exit 2; }
+    [[ "$name" =~ ^[a-zA-Z0-9_-]+$ ]] || { err "name must be [a-zA-Z0-9_-]+"; exit 2; }
+    local dest="${LAST}/${name}" tmp="${LAST}/.${name}.tmp" copied=0
+    rm -rf "$tmp"; mkdir -p "$tmp"
+    for rel in "${MANAGED_DIRS[@]}"; do
+        if [[ -e "${HOME}/${rel}" || -L "${HOME}/${rel}" ]]; then
+            copy_in "$rel" "$tmp"
+            copied=$((copied+1))
+        fi
+    done
+    [[ "$copied" -gt 0 ]] || { rm -rf "$tmp"; err "nothing to stash"; exit 1; }
+    printf '%s\n' "${MANAGED_DIRS[@]}" > "${tmp}/manifest.txt"
+    printf 'saved=%s\nrice=%s\n' "$(ts)" "$name" > "${tmp}/meta.txt"
+    rm -rf "$dest"
+    mv "$tmp" "$dest"
+    rm -rf "${LAST}/${name}.crashed"
+    ok "stashed live '$name' as last-used ($copied dirs)"
+}
+
+cmd_promote() {
+    local from="" name="" label=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -m|--message) label="${2:-}"; shift 2 ;;
+            *) if [[ -z "$from" ]]; then from="$1"; elif [[ -z "$name" ]]; then name="$1"; else err "unexpected: $1"; exit 2; fi; shift ;;
+        esac
+    done
+    [[ -n "$from" && -n "$name" ]] || { err "usage: rice promote <snapshot-dir> <name> [-m msg]"; exit 2; }
+    [[ "$name" =~ ^[a-zA-Z0-9_-]+$ ]] || { err "name must be [a-zA-Z0-9_-]+"; exit 2; }
+    [[ -f "${from}/manifest.txt" ]] || { err "not a rice snapshot: $from"; exit 1; }
+    from="$(realpath "$from")"
+    local dest="${ROOT}/${name}" stamp; stamp="$(ts)"
+    [[ "$from" == "$(realpath -m "$dest")" ]] && { ok "that is already the vault copy of '$name'"; return 0; }
+    local aside=""
+    if [[ -d "$dest" ]]; then
+        aside="${REPLACED}/${name}-${stamp}"
+        mv "$dest" "$aside"
+    fi
+    cp -a "$from" "$dest"
+    {
+        echo "saved=${stamp}"
+        echo "label=${label:-promoted from ${from##*/}}"
+        [[ -n "$aside" ]] && echo "superseded=${name}-${stamp}"
+    } > "${dest}/meta.txt"
+    printf '%s\tsave\t%s\t%s\n' "$stamp" "$name" "${label:-promoted from ${from##*/}}" >> "$SAVELOG"
+    [[ -n "$aside" ]] && printf '%s\tsuperseded\t%s\t%s\n' "$stamp" "$name" "${name}-${stamp}" >> "$SAVELOG"
+    ok "saved ${from##*/} into the vault as '$name'"
+    prune_history
+}
+
+cmd_vaultlist() {
+    local name="${1:-$(active_name)}" d id s
+    if [[ -f "${ROOT}/${name}/manifest.txt" ]]; then
+        printf 'CUR\t%s\t%s\t%s\n' "$name" \
+            "$(sed -n 's/^saved=//p' "${ROOT}/${name}/meta.txt" 2>/dev/null | head -n1 || true)" \
+            "$(sed -n 's/^label=//p' "${ROOT}/${name}/meta.txt" 2>/dev/null | head -n1 || true)"
+    fi
+    for d in "$REPLACED"/"${name}"-*/; do
+        [[ -d "$d" ]] || continue
+        id="$(basename "$d")"
+        s="$(sed -n 's/^saved=//p' "$d/meta.txt" 2>/dev/null | head -n1 || true)"
+        [[ -n "$s" ]] || s="${id: -15}"
+        printf 'OLD\t%s\t%s\t%s\n' "$id" "$s" "$(sed -n 's/^label=//p' "$d/meta.txt" 2>/dev/null | head -n1 || true)"
+    done | sort -t$'\t' -k3,3r
+}
+
+cmd_autolist() {
+    local d b k r s w
+    for d in "$LAST"/*/; do
+        d="${d%/}"; [[ -f "$d/manifest.txt" ]] || continue
+        b="${d##*/}"; k=LAST; r="$b"
+        [[ "$b" == *.crashed ]] && { k=CRASHED; r="${b%.crashed}"; }
+        s="$(sed -n 's/^saved=//p' "$d/meta.txt" 2>/dev/null | head -n1 || true)"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$k" "$d" "$r" "$s" ""
+    done
+    while IFS= read -r d; do
+        [[ -f "$d/manifest.txt" ]] || continue
+        b="${d##*/}"; s="${b:0:15}"; w="${b:16}"
+        r="$(sed -n 's/^rice=//p' "$d/meta.txt" 2>/dev/null | head -n1 || true)"
+        if [[ -z "$r" || "$r" == "(none)" ]]; then
+            case "$w" in
+                before-load-caelestia)   r=serpantinum ;;
+                before-load-serpantinum) r=caelestia ;;
+                *)                       r="" ;;
+            esac
+        fi
+        printf '%s\t%s\t%s\t%s\t%s\n' AUTO "$d" "$r" "$s" "$w"
+    done < <(find "$AUTOBACK" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -r)
+}
+
+cmd_load() {
+    local name="" use_last=0 from=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --last)   use_last=1; shift ;;
+            --from)   from="${2:-}"; shift 2 ;;
+            *)        [[ -z "$name" ]] && name="$1" || { err "unexpected: $1"; exit 2; }; shift ;;
+        esac
+    done
+    [[ -z "$name" ]] && { err "usage: rice load <name> [--last | --from <snapshot-dir>]"; exit 2; }
+    local src="${ROOT}/${name}" source="vault"
+    if [[ -n "$from" ]]; then
+        [[ -f "${from}/manifest.txt" ]] || { err "not a rice snapshot: $from"; exit 1; }
+        src="$(realpath "$from")"; source="$src"
+        [[ "$src" == "$(realpath -m "${ROOT}/${name}")" ]] && source="vault"
+    elif [[ "$use_last" -eq 1 && -f "${LAST}/${name}/manifest.txt" ]]; then
+        src="${LAST}/${name}"; source="last"
+    fi
     [[ -d "$src" ]] || { err "no such rice: $name (try \`rice list\`)"; exit 1; }
+    say "  source: ${source/$HOME/~}"
 
     local active; active="$(active_name)"
     if [[ "$active" == "$name" ]]; then
@@ -332,6 +393,7 @@ cmd_load() {
     done
 
     echo "$name" > "$ACTIVE_FILE"
+    printf '%s\t%s\n' "$name" "$source" > "$LOADED_FROM"
     ok "loaded '$name' ($installed dirs restored)"
     say ""
     say "  Old config preserved at: ${c_dim}${park/$HOME/~}${c_rst}"
@@ -345,7 +407,6 @@ cmd_load() {
 }
 
 cmd_rollback() {
-    # Most recent autobackup wins.
     local last; last="$(ls -1dt "$AUTOBACK"/*/ 2>/dev/null | head -1)"
     [[ -z "$last" ]] && { err "no autobackups to roll back to"; exit 1; }
     say "Rolling back from: ${last/$HOME/~}"
@@ -359,7 +420,6 @@ cmd_rollback() {
             cp -a "${last}/${rel}" "${HOME}/${rel}"
         fi
     done
-    # active name is unclear after rollback — clear it
     rm -f "$ACTIVE_FILE"
     ok "rolled back. Active rice unset (was '$last')."
     say "  Apply: ${c_dim}hyprctl reload; pkill -x qs; pkill -x quickshell; then relaunch your shell (dots-switch.sh does all of this)${c_rst}"
@@ -391,8 +451,6 @@ cmd_log() {
             *)  filter="$1"; shift ;;
         esac
     done
-    # Snapshots on disk are the truth; the log adds the labels. Listing from
-    # disk means entries still show up if the log is ever lost.
     local found=0
     say "${c_dim}rice history  (newest first)${c_rst}"
     while IFS= read -r dir; do
@@ -401,11 +459,7 @@ cmd_log() {
         id="$(basename "$dir")"
         rice="${id%-*-*}"
         [[ -n "$filter" && "$rice" != "$filter" ]] && continue
-        # meta.txt travels with the snapshot, so it always describes THAT
-        # state. The log is an audit trail, not the display source.
         label="$(sed -n 's/^label=//p' "$dir/meta.txt" 2>/dev/null)"
-        # The id carries the save time; mtime is the copied content's time and
-        # disagrees with it, which made the listing look wrong.
         local stamppart="${id##*-}" datepart
         datepart="${id%-*}"; datepart="${datepart##*-}"
         when="${datepart:0:4}-${datepart:4:2}-${datepart:6:2} ${stamppart:0:2}:${stamppart:2:2}"
@@ -413,12 +467,8 @@ cmd_log() {
             "$c_grn" "$id" "$c_rst" "$c_dim" "$when" "$c_rst" "${label:-—}"
         found=$((found+1))
         [[ "$found" -ge "$limit" ]] && break
-        # sort by the id, not mtime: the id encodes when the snapshot was
-        # taken, mtime is the copied content's time, and the two disagree --
-        # which made a list labelled "newest first" come out unordered.
     done < <(find "${REPLACED}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -r)
 
-    # current vault entries, so `log` shows what you would load right now
     say ""
     say "${c_dim}current saves${c_rst}"
     for d in "${ROOT}"/*/; do
@@ -446,7 +496,6 @@ cmd_restore() {
     local rice="${id%-*-*}"
     [[ -d "$snap/config" || -f "$snap/manifest.txt" ]] || warn "snapshot looks unusual — restoring anyway"
 
-    # Restoring is itself a save-over, so the thing being replaced is kept too.
     local dest="${ROOT}/${rice}" stamp; stamp="$(ts)"
     if [[ -d "$dest" ]]; then
         mv "$dest" "${REPLACED}/${rice}-${stamp}"
@@ -479,6 +528,10 @@ ${c_grn}rice${c_rst} — BITE-OS rice manager (safe config-swap)
   rice prune [-n N] [-y]     Trim history to the limit
   rice limit [N]             Show or set how many snapshots to keep
   rice load <name>           Swap to <name> (auto-backs-up current first)
+       [--last]              …from its last-used copy if there is one
+       [--from <dir>]        …from any snapshot dir (autobackup etc.)
+  rice stash <name>          Copy live state to _last/<name> (not the vault)
+  rice promote <dir> <name>  Save a snapshot dir into the vault as <name>
   rice rollback              Undo most recent load
   rice diff <name>           Compare current state to vault rice
   rice help                  This message
@@ -496,6 +549,10 @@ case "${1:-help}" in
     current|now)   shift; cmd_current   "$@" ;;
     save)          shift; cmd_save      "$@" ;;
     load|swap|use) shift; cmd_load      "$@" ;;
+    stash)         shift; cmd_stash     "$@" ;;
+    promote)       shift; cmd_promote   "$@" ;;
+    autolist)      shift; cmd_autolist  "$@" ;;
+    vaultlist)     shift; cmd_vaultlist "$@" ;;
     rollback|undo) shift; cmd_rollback  "$@" ;;
     diff)          shift; cmd_diff      "$@" ;;
     log|history)   shift; cmd_log       "$@" ;;

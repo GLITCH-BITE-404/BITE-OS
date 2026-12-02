@@ -1,12 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia Miroshnichenko).
-//  Desktop widget: a live `top` -- the processes eating your CPU right now,
-//  terminal style: name, a block bar coloured by load, CPU % and memory %.
-//
-//  Cost: one `top -b -n 1` every 2 s, and only while the widget is visible.
-//  Rows update in place, so nothing flickers or re-lays out between samples.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -40,7 +31,6 @@ Item {
     function tone(frac) { return frac >= 0.6 ? ThemeBackend.red : (frac >= 0.25 ? ThemeBackend.peach : root.cAccent); }
 
     TextMetrics { id: cell; font.family: root.mono; font.pixelSize: root.fs; text: "█" }
-    // columns left for the bar after "name(14) " and " 100.0%  12.3%"
     readonly property int barCells: Math.max(3, Math.floor((root.width - 2 * pad) / Math.max(1, cell.advanceWidth)) - 30)
     function bar(frac) {
         const n = Math.round(Math.max(0, Math.min(1, frac)) * root.barCells);
@@ -80,7 +70,6 @@ Item {
         border.color: Qt.alpha(root.cAccent, 0.35)
         clip: true
 
-        // static scanlines, painted once per resize
         Canvas {
             anchors.fill: parent
             opacity: 0.05

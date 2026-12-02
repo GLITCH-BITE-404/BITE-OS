@@ -4,20 +4,18 @@ import QtQuick.Controls
 import "../../"
 import "../../reusables"
 
-Popup {
+GuideModal {
     id: themeEditorPopup
-    parent: rootObj ? rootObj : undefined
-    x: parent && parent.width > 0 ? Math.max(0, Math.round((parent.width - width) / 2)) : 0
-    y: parent && parent.height > 0 ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
-    modal: true
-    dim: true
-    width: rootObj ? Math.min(rootObj.width - rootObj.s(32), rootObj.s(680)) : 680
-    padding: rootObj ? rootObj.s(20) : 20
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-    property var rootObj
+    title: themeEditorPopup.editingThemeName === ""
+        ? I18n.t("guide.theme_editor.title", "Create custom theme")
+        : I18n.t("guide.theme_editor.edit_title", "Edit custom theme")
+    preferredWidth: s(680)
+    padding: s(20)
+    cornerRadius: ThemeBackend.clampedBorderRadius
+    contentSpacing: s(16)
+
     property real tileWidth: 0
-
     property string editingThemeName: ""
     property var currentColors: ({})
 
@@ -30,16 +28,36 @@ Popup {
         "yellow", "peach", "maroon", "red", "mauve", "pink", "flamingo", "rosewater"
     ]
 
+    readonly property var colorTranslationKeys: ({
+        "surface0": "surf0",
+        "surface1": "surf1",
+        "surface2": "surf2",
+        "overlay0": "over0",
+        "overlay1": "over1",
+        "overlay2": "over2",
+        "subtext0": "sub0",
+        "subtext1": "sub1"
+    })
+
     signal saveRequested(var themeObj)
+
+    function colorLabel(key) {
+        let translationKey = colorTranslationKeys[key] || key;
+        return I18n.t("guide.theme_editor.colors." + translationKey, key);
+    }
 
     function openForNew() {
         editingThemeName = "";
         themeNameInput.text = "";
+
         let initial = {};
         for (let i = 0; i < colorKeys.length; i++) {
             let k = colorKeys[i];
-            initial[k] = ThemeBackend[k] ? ThemeBackend[k].toString() : "#000000";
+            initial[k] = ThemeBackend[k] !== undefined
+                ? ThemeBackend[k].toString()
+                : "#000000";
         }
+
         currentColors = initial;
         open();
         themeNameInput.forceInputFocus();
@@ -47,18 +65,25 @@ Popup {
 
     function openForEdit(themeObj) {
         if (!themeObj) return;
+
         editingThemeName = themeObj.name || "";
         themeNameInput.text = editingThemeName;
+
         let initial = {};
         let src = themeObj.colors || {};
+
         for (let i = 0; i < colorKeys.length; i++) {
             let k = colorKeys[i];
-            if (src[k]) {
+
+            if (src[k] !== undefined) {
                 initial[k] = src[k];
             } else {
-                initial[k] = ThemeBackend[k] ? ThemeBackend[k].toString() : "#000000";
+                initial[k] = ThemeBackend[k] !== undefined
+                    ? ThemeBackend[k].toString()
+                    : "#000000";
             }
         }
+
         currentColors = initial;
         open();
         themeNameInput.forceInputFocus();
@@ -66,167 +91,114 @@ Popup {
 
     function commitSave() {
         let name = themeNameInput.text.trim();
+
         if (!name) {
             themeNameInput.triggerShake();
             return;
         }
+
         let themeObj = {
             "name": name,
             "isCustom": true,
             "category": "user",
             "colors": currentColors
         };
+
         themeEditorPopup.saveRequested(themeObj);
         close();
     }
 
-    Connections {
-        target: themeEditorPopup.rootObj ? themeEditorPopup.rootObj : null
-        function onVisibleChanged() {
-            if (themeEditorPopup.rootObj && !themeEditorPopup.rootObj.visible) {
-                themeEditorPopup.close();
-            }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: themeEditorPopup.s(10)
+
+        Input {
+            id: themeNameInput
+            Layout.fillWidth: true
+            Layout.preferredHeight: themeEditorPopup.s(36)
+            placeholderText: I18n.t("guide.theme_editor.name_placeholder", "Theme name...")
+            baseColor: ThemeBackend.surface0
+            accentColor: ThemeBackend.mauve
+            textColor: ThemeBackend.text
+            subTextColor: ThemeBackend.subtext0
+            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+            cornerRadius: ThemeBackend.borderRadius
+            fontPixelSize: themeEditorPopup.s(12)
+            onAccepted: themeEditorPopup.commitSave()
+        }
+
+        IconButton {
+            size: themeEditorPopup.s(36)
+            Layout.preferredWidth: themeEditorPopup.s(36)
+            Layout.preferredHeight: themeEditorPopup.s(36)
+            cornerRadius: ThemeBackend.borderRadius
+            buttonIcon: "󰄬"
+            iconFontSize: themeEditorPopup.s(16)
+            accentColor: ThemeBackend.mauve
+            textColor: ThemeBackend.crust
+            onClicked: themeEditorPopup.commitSave()
         }
     }
 
-    Connections {
-        target: themeEditorPopup.parent && themeEditorPopup.parent !== themeEditorPopup.rootObj ? themeEditorPopup.parent : null
-        function onVisibleChanged() {
-            if (themeEditorPopup.parent && !themeEditorPopup.parent.visible) {
-                themeEditorPopup.close();
-            }
-        }
-    }
+    Flickable {
+        Layout.fillWidth: true
+        Layout.preferredHeight: themeEditorPopup.s(320)
+        contentHeight: colorsGrid.implicitHeight
+        contentWidth: width
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-    background: Rectangle {
-        radius: ThemeBackend.clampedBorderRadius
-        color: ThemeBackend.base
-        border.color: ThemeBackend.surface0
-        border.width: 1
-    }
-
-    contentItem: ColumnLayout {
-        spacing: rootObj ? rootObj.s(16) : 16
-
-        RowLayout {
-            Layout.fillWidth: true
-
-            Text {
-                text: themeEditorPopup.editingThemeName === "" ? I18n.t("guide.theme.editor.create_title", "Create Custom Theme") : I18n.t("guide.theme.editor.edit_title", "Edit Custom Theme")
-                color: ThemeBackend.text
-                font.family: ThemeBackend.fontFamily
-                font.pixelSize: rootObj ? rootObj.s(16) : 16
-                font.bold: true
-                Layout.fillWidth: true
-            }
-
-            IconButton {
-                size: rootObj ? rootObj.s(30) : 30
-                cornerRadius: rootObj ? rootObj.s(8) : 8
-                buttonIcon: "󰅖"
-                iconFontSize: rootObj ? rootObj.s(14) : 14
-                accentColor: ThemeBackend.surface0
-                textColor: ThemeBackend.text
-                onClicked: themeEditorPopup.close()
-            }
+        ScrollBar.vertical: StyledScrollBar {
+            policy: ScrollBar.AlwaysOff
+            rootObj: themeEditorPopup.rootObj
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: rootObj ? rootObj.s(10) : 10
+        GridLayout {
+            id: colorsGrid
+            width: parent.width - themeEditorPopup.s(8)
+            columns: 2
+            rowSpacing: themeEditorPopup.s(8)
+            columnSpacing: themeEditorPopup.s(12)
 
-            Input {
-                id: themeNameInput
-                Layout.fillWidth: true
-                Layout.preferredHeight: rootObj ? rootObj.s(36) : 36
-                placeholderText: I18n.t("guide.theme.editor.name_placeholder", "Theme Name...")
-                baseColor: ThemeBackend.surface0
-                accentColor: ThemeBackend.mauve
-                textColor: ThemeBackend.text
-                subTextColor: ThemeBackend.subtext0
-                borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                cornerRadius: ThemeBackend.borderRadius
-                fontPixelSize: rootObj ? rootObj.s(12) : 12
-                onAccepted: themeEditorPopup.commitSave()
-            }
+            Repeater {
+                model: themeEditorPopup.colorKeys
 
-            IconButton {
-                size: rootObj ? rootObj.s(36) : 36
-                Layout.preferredWidth: rootObj ? rootObj.s(36) : 36
-                Layout.preferredHeight: rootObj ? rootObj.s(36) : 36
-                cornerRadius: ThemeBackend.borderRadius
-                buttonIcon: "󰄬"
-                iconFontSize: rootObj ? rootObj.s(16) : 16
-                accentColor: ThemeBackend.mauve
-                textColor: ThemeBackend.crust
-                onClicked: themeEditorPopup.commitSave()
-            }
-        }
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    spacing: themeEditorPopup.s(8)
 
-        Flickable {
-            Layout.fillWidth: true
-            Layout.preferredHeight: rootObj ? rootObj.s(320) : 320
-            contentHeight: colorsGrid.implicitHeight
-            contentWidth: width
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
+                    Rectangle {
+                        Layout.preferredWidth: themeEditorPopup.s(28)
+                        Layout.preferredHeight: themeEditorPopup.s(28)
+                        radius: themeEditorPopup.s(6)
+                        color: themeEditorPopup.currentColors[modelData] || "#000000"
+                    }
 
-            ScrollBar.vertical: ScrollBar {
-                width: rootObj ? rootObj.s(4) : 4
-                policy: ScrollBar.AsNeeded
-                contentItem: Rectangle {
-                    radius: rootObj ? rootObj.s(2) : 2
-                    color: ThemeBackend.surface2
-                }
-            }
+                    Text {
+                        text: themeEditorPopup.colorLabel(modelData)
+                        color: ThemeBackend.text
+                        font.family: ThemeBackend.fontFamily
+                        font.pixelSize: themeEditorPopup.s(12)
+                        Layout.preferredWidth: themeEditorPopup.s(80)
+                        elide: Text.ElideRight
+                    }
 
-            GridLayout {
-                id: colorsGrid
-                width: parent.width - (rootObj ? rootObj.s(8) : 8)
-                columns: 2
-                rowSpacing: rootObj ? rootObj.s(8) : 8
-                columnSpacing: rootObj ? rootObj.s(12) : 12
-
-                Repeater {
-                    model: themeEditorPopup.colorKeys
-                    delegate: RowLayout {
+                    Input {
                         Layout.fillWidth: true
-                        spacing: rootObj ? rootObj.s(8) : 8
+                        Layout.preferredHeight: themeEditorPopup.s(28)
+                        text: themeEditorPopup.currentColors[modelData] || ""
+                        baseColor: ThemeBackend.surface0
+                        accentColor: ThemeBackend.mauve
+                        textColor: ThemeBackend.text
+                        subTextColor: ThemeBackend.subtext0
+                        borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                        cornerRadius: themeEditorPopup.s(6)
+                        fontPixelSize: themeEditorPopup.s(11)
 
-                        Rectangle {
-                            Layout.preferredWidth: rootObj ? rootObj.s(28) : 28
-                            Layout.preferredHeight: rootObj ? rootObj.s(28) : 28
-                            radius: rootObj ? rootObj.s(6) : 6
-                            color: themeEditorPopup.currentColors[modelData] || "#000000"
-                            border.width: 1
-                            border.color: Qt.alpha(ThemeBackend.surface2, 0.6)
-                        }
-
-                        Text {
-                            text: modelData
-                            color: ThemeBackend.text
-                            font.family: ThemeBackend.fontFamily
-                            font.pixelSize: rootObj ? rootObj.s(12) : 12
-                            Layout.preferredWidth: rootObj ? rootObj.s(80) : 80
-                            elide: Text.ElideRight
-                        }
-
-                        Input {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: rootObj ? rootObj.s(28) : 28
-                            text: themeEditorPopup.currentColors[modelData] || ""
-                            baseColor: ThemeBackend.surface0
-                            accentColor: ThemeBackend.mauve
-                            textColor: ThemeBackend.text
-                            subTextColor: ThemeBackend.subtext0
-                            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                            cornerRadius: rootObj ? rootObj.s(6) : 6
-                            fontPixelSize: rootObj ? rootObj.s(11) : 11
-                            onTextEdited: newText => {
-                                let c = themeEditorPopup.currentColors;
-                                c[modelData] = newText;
-                                themeEditorPopup.currentColors = c;
-                            }
+                        onTextEdited: newText => {
+                            let c = themeEditorPopup.currentColors;
+                            c[modelData] = newText;
+                            themeEditorPopup.currentColors = c;
                         }
                     }
                 }

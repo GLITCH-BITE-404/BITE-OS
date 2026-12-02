@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS — build the installable ISO
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# Takes the stock archiso `releng` profile, overlays the BITE-OS customisations
-# from iso/, merges the package lists, and runs mkarchiso.
-#
-# Prereqs:  sudo pacman -S archiso          (build tool)
-#           bash repo/build-repo.sh         (local [bite-os] repo must exist)
-#
-# Run:  sudo bash build-iso.sh
-# Output: out/bite-os-1.0-x86_64.iso
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 set -euo pipefail
 DISTRO="$(cd "$(dirname "$0")" && pwd)"
-# Build on real disk, NOT /tmp — /tmp is RAM-backed (tmpfs) and the ~10 GB
-# airootfs overflows it, causing "Write failed" extraction errors.
 PROFILE="$DISTRO/.build-profile"
 WORK="$DISTRO/.build-work"
 OUT="$DISTRO/out"
@@ -28,13 +14,9 @@ echo "==> Preparing profile from stock releng"
 rm -rf "$PROFILE" "$WORK"
 cp -r /usr/share/archiso/configs/releng "$PROFILE"
 
-# Merge package lists: releng's live-boot essentials + the BITE-OS set.
 cat "$PROFILE/packages.x86_64" "$DISTRO/iso/packages.x86_64" \
     | grep -vE '^\s*#|^\s*$' | sort -u > /tmp/bite-pkgs.txt
 
-# Drop releng-inherited packages that no longer resolve in our enabled repos.
-# Without this, a package Arch removes upstream aborts the whole build at
-# "target not found" with no way to override it from iso/packages.x86_64.
 if [ -f "$DISTRO/iso/packages.exclude" ]; then
     grep -vE '^\s*#|^\s*$' "$DISTRO/iso/packages.exclude" | sort -u > /tmp/bite-excl.txt
     if [ -s /tmp/bite-excl.txt ]; then

@@ -1,21 +1,13 @@
 #!/usr/bin/env bash
 
-# -----------------------------------------------------------------------------
-# GLOBAL VARS
-# -----------------------------------------------------------------------------
 SCRIPTS_DIR="$HOME/.config/hypr/scripts/quickshell"
 SHELL_QML_PATH="$SCRIPTS_DIR/Shell.qml"
 
-# -----------------------------------------------------------------------------
-# FAST PATH: WORKSPACE SWITCHING
-# Must be first — before any sourcing, caching, or pgrep.
-# -----------------------------------------------------------------------------
 ACTION="$1"
 TARGET="$2"
 SUBTARGET="$3"
 
 if [[ "$ACTION" =~ ^[0-9]+$ ]]; then
-    # Send IPC command directly to Main.qml via Quickshell's native IPC handler
     quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
 
     CMD="workspace $ACTION"
@@ -23,10 +15,6 @@ if [[ "$ACTION" =~ ^[0-9]+$ ]]; then
     hyprctl --batch "dispatch $CMD" >/dev/null 2>&1
     exit 0
 fi
-
-# -----------------------------------------------------------------------------
-# SLOW PATH: Everything below only runs for non-workspace actions
-# -----------------------------------------------------------------------------
 
 source "$(dirname "${BASH_SOURCE[0]}")/caching.sh"
 
@@ -49,19 +37,11 @@ NETWORK_MODE_FILE="$QS_NETWORK_CACHE/mode"
 
 MANIFEST="$THUMB_DIR/.manifest"
 
-# -----------------------------------------------------------------------------
-# ZOMBIE WATCHDOG
-# Only runs on slow path — not on every workspace switch
-# -----------------------------------------------------------------------------
-
 if ! pgrep -f "quickshell.*Shell.qml" >/dev/null; then
     quickshell -p "$SHELL_QML_PATH" >/dev/null 2>&1 &
     disown
 fi
 
-# -----------------------------------------------------------------------------
-# HELPERS
-# -----------------------------------------------------------------------------
 build_manifest() {
     find "$THUMB_DIR" -maxdepth 1 -type f ! -name '.source_dir' ! -name '.manifest' \
         -printf "%f\n" | sort > "$MANIFEST"
@@ -126,27 +106,18 @@ handle_wallpaper_prep() {
                 thumb="$THUMB_DIR/000_$filename"
                 [ -f "$THUMB_DIR/$filename" ] && rm -f "$THUMB_DIR/$filename"
                 if [ ! -f "$thumb" ]; then
-                    # Seek to a timestamp that actually exists. A hardcoded 5s
-                    # is past the end of short clips (a 5.03s WhatsApp video
-                    # yielded no frame), and the manifest used to be appended
-                    # even on failure — so the file was recorded as "done",
-                    # never retried, and stayed invisible in the picker forever.
                     dur=$(ffprobe -v error -show_entries format=duration \
                           -of default=nw=1:nk=1 "$img" 2>/dev/null)
                     seek=$(awk -v d="${dur:-0}" 'BEGIN{ s=(d>10)?5:((d>2)?d/2:0); printf "%.2f", s }')
                     ffmpeg -y -ss "$seek" -i "$img" -vframes 1 \
                         -threads 1 -f image2 -q:v 2 "$thumb" >/dev/null 2>&1
-                    # Last resort: very first frame.
                     [ -s "$thumb" ] || ffmpeg -y -i "$img" -vframes 1 \
                         -threads 1 -f image2 -q:v 2 "$thumb" >/dev/null 2>&1
-                    # Only mark done if a thumb really exists, else it never retries.
                     [ -s "$thumb" ] && echo "000_$filename" >> "$MANIFEST" || rm -f "$thumb"
                 fi
             else
                 thumb="$THUMB_DIR/$filename"
                 if [ ! -f "$thumb" ]; then
-                    # Same rule as videos: a failed convert must not be recorded
-                    # as done, or the image is invisible until the cache is wiped.
                     magick "$img" -resize x420 -quality 70 "$thumb" 2>/dev/null
                     [ -s "$thumb" ] && echo "$filename" >> "$MANIFEST" || rm -f "$thumb"
                 fi
@@ -164,9 +135,6 @@ handle_network_prep() {
     (nmcli device wifi rescan) >/dev/null 2>&1 &
 }
 
-# -----------------------------------------------------------------------------
-# IPC ROUTING
-# -----------------------------------------------------------------------------
 if [[ "$ACTION" == "close" ]]; then
     quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
     if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then

@@ -25,16 +25,16 @@ PanelWindow {
             item: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) ? menuContainer : null
         }
         Region {
-            item: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) && submenuRepeater.count > 0 && submenuRepeater.itemAt(0) ? submenuRepeater.itemAt(0) : null
+            item: submenuRepeater.count > 0 && submenuRepeater.itemAt(0) && submenuRepeater.itemAt(0).visible ? submenuRepeater.itemAt(0) : null
         }
         Region {
-            item: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) && submenuRepeater.count > 1 && submenuRepeater.itemAt(1) ? submenuRepeater.itemAt(1) : null
+            item: submenuRepeater.count > 1 && submenuRepeater.itemAt(1) && submenuRepeater.itemAt(1).visible ? submenuRepeater.itemAt(1) : null
         }
         Region {
-            item: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) && submenuRepeater.count > 2 && submenuRepeater.itemAt(2) ? submenuRepeater.itemAt(2) : null
+            item: submenuRepeater.count > 2 && submenuRepeater.itemAt(2) && submenuRepeater.itemAt(2).visible ? submenuRepeater.itemAt(2) : null
         }
         Region {
-            item: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) && submenuRepeater.count > 3 && submenuRepeater.itemAt(3) ? submenuRepeater.itemAt(3) : null
+            item: submenuRepeater.count > 3 && submenuRepeater.itemAt(3) && submenuRepeater.itemAt(3).visible ? submenuRepeater.itemAt(3) : null
         }
     }
 
@@ -47,6 +47,23 @@ PanelWindow {
 
     function s(val) { return (typeof Scaler !== "undefined") ? Scaler.s(val) : val; }
 
+    function resolveMenuIcon(icon) {
+        if (!icon) return "";
+        let ic = String(icon);
+        if (ic.startsWith("file://") || ic.startsWith("http://") || ic.startsWith("https://")) return ic;
+        if (ic.startsWith("image://") && !ic.startsWith("image://icon/")) return ic;
+        if (ic.startsWith("/")) return "file://" + ic;
+        let name = ic.startsWith("image://icon/") ? ic.substring("image://icon/".length) : ic;
+        name = name.replace(/\.(png|svg|xpm|ico)$/i, "");
+        let candidates = [name];
+        if (name.endsWith("-symbolic")) candidates.push(name.substring(0, name.length - "-symbolic".length));
+        for (let i = 0; i < candidates.length; i++) {
+            let resolved = Quickshell.iconPath(candidates[i], true);
+            if (resolved && resolved.length > 0) return resolved.startsWith("/") ? "file://" + resolved : resolved;
+        }
+        return "";
+    }
+
     property bool isVisible: TrayMenuController.isVisible
     property string activeItemId: TrayMenuController.activeItemId
     property real targetX: TrayMenuController.targetX
@@ -54,6 +71,32 @@ PanelWindow {
     property bool alignRight: TrayMenuController.alignRight
     property bool alignBottom: TrayMenuController.alignBottom
     property bool isSideBar: TrayMenuController.isSideBar
+
+    property bool snapPlacement: false
+    readonly property string placementKey: (TrayMenuController.screen ? TrayMenuController.screen.name : "") + "|" + alignRight + "|" + alignBottom + "|" + isSideBar
+    function releaseSnap() { snapPlacement = false; }
+    onPlacementKeyChanged: {
+        snapPlacement = true;
+        Qt.callLater(releaseSnap);
+    }
+
+    readonly property bool glidePlacement: isVisible && menuContainer.animProgress > 0.5 && !snapPlacement
+
+    Behavior on targetX {
+        enabled: trayMenuWindow.glidePlacement
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on targetY {
+        enabled: trayMenuWindow.glidePlacement
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+    }
 
     property int configRevision: 0
 
@@ -65,29 +108,15 @@ PanelWindow {
         }
     }
 
-    property string barStyle: {
-        let dummy = configRevision;
-        if (typeof Config === "undefined" || !Config.rawSettings || !Config.rawSettings.bar) return "modular";
-        let s = Config.rawSettings.bar.style;
-        if (typeof s === "string") return s;
-        if (s && typeof s === "object") {
-            if (s.fill || s.mode === "fill") return "fill";
-            if (s.solid || s.mode === "solid") return "solid";
-        }
-        return "modular";
-    }
+    readonly property string barStyle: SurfaceRegistry.barStyle
 
     onBarStyleChanged: {
-        TrayMenuController.hide();
+        if (mountedReady) TrayMenuController.hide();
     }
 
-    property bool isFill: barStyle === "fill"
-    property bool isSolid: barStyle === "solid" || barStyle === "fill"
-
-    property real barHeight: {
-        let dummy = configRevision;
-        return (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar && Config.rawSettings.bar.height) ? s(Config.rawSettings.bar.height) : s(40);
-    }
+    readonly property bool isFill: SurfaceRegistry.isFillBar
+    readonly property bool isSolid: SurfaceRegistry.isSolidBar || SurfaceRegistry.isFillBar
+    readonly property real barHeight: s(SurfaceRegistry.barRawHeight)
 
     property real cornerRadius: {
         let dummy = configRevision;
@@ -106,7 +135,33 @@ PanelWindow {
 
     property real menuMargin: isSolid ? 0 : s(20)
 
-    visible: isVisible || menuContainer.animProgress > 0.001
+    readonly property bool hasBarSpan: TrayMenuController.barSpanEnd > TrayMenuController.barSpanStart
+    readonly property real spanStart: hasBarSpan ? TrayMenuController.barSpanStart : 0
+    readonly property real spanEnd: hasBarSpan ? TrayMenuController.barSpanEnd : (isSideBar ? height : width)
+
+    function fitToBar(pos, len, lo, hi) {
+        let extent = hi + len + lo;
+        return SurfaceRegistry.fitToBar(pos, len, hasBarSpan ? spanStart : 0, hasBarSpan ? spanEnd : 0, extent, lo, barEndRadius, cornerRadius, isSolid);
+    }
+
+    property bool mountedReady: false
+    Component.onCompleted: {
+        Qt.callLater(function() {
+            trayMenuWindow.mountedReady = true;
+            if (trayMenuWindow.isVisible && !trayMenuWindow.activeItem) {
+                TrayMenuController.hide();
+            }
+        });
+    }
+
+    SpringProgress {
+        id: reveal
+        open: trayMenuWindow.mountedReady && trayMenuWindow.isVisible
+        openDuration: 520
+        closeDuration: 150
+    }
+
+    visible: reveal.active
 
     function closeMenu() {
         clearSubmenus();
@@ -144,7 +199,7 @@ PanelWindow {
 
     onActiveItemChanged: {
         clearSubmenus();
-        if (!activeItem && isVisible) {
+        if (mountedReady && !activeItem && isVisible) {
             TrayMenuController.hide();
         }
     }
@@ -153,7 +208,7 @@ PanelWindow {
         if (!isVisible) {
             clearSubmenus();
         } else if (!activeItem) {
-            TrayMenuController.hide();
+            Qt.callLater(TrayMenuController.hide);
         }
     }
 
@@ -166,22 +221,33 @@ PanelWindow {
 
     property real menuWidth: s(200)
     property real itemHeight: s(32)
-    property int menuCount: {
-        if (!menuOpener.children) return 0;
-        if (menuOpener.children.values) return menuOpener.children.values.length;
-        if (menuOpener.children.count !== undefined) return menuOpener.children.count;
-        if (menuOpener.children.length !== undefined) return menuOpener.children.length;
-        return 0;
+    property real separatorHeight: s(9)
+    property var menuEntries: (menuOpener.children && menuOpener.children.values) ? menuOpener.children.values : []
+
+    function isHiddenSeparator(entries, i) {
+        if (!entries[i] || !entries[i].isSeparator) return false;
+        return i === 0 || i === entries.length - 1 || (entries[i - 1] && entries[i - 1].isSeparator);
     }
 
-    property real rawHeight: (menuCount * itemHeight) + s(16)
+    function entryHeight(entries, i) {
+        if (!entries[i] || !entries[i].isSeparator) return itemHeight;
+        return isHiddenSeparator(entries, i) ? 0 : separatorHeight;
+    }
+
+    function entriesHeight(entries) {
+        let h = 0;
+        for (let i = 0; i < entries.length; i++) h += entryHeight(entries, i);
+        return h;
+    }
+
+    property real rawHeight: entriesHeight(menuEntries) + s(16)
     property real targetMenuHeight: Math.max(s(40), rawHeight)
     property real menuHeight: targetMenuHeight
 
     Behavior on menuHeight {
         enabled: trayMenuWindow.isVisible && menuContainer.animProgress > 0.95
         NumberAnimation {
-            duration: 220
+            duration: 250
             easing.type: Easing.OutCubic
         }
     }
@@ -201,7 +267,9 @@ PanelWindow {
             x = targetX - (w / 2);
         }
         let edgeBound = (isSolid && !isSideBar) ? (cornerRadius + s(4)) : s(8);
-        return Math.max(edgeBound, Math.min(trayMenuWindow.width - w - edgeBound, x));
+        x = Math.max(edgeBound, Math.min(trayMenuWindow.width - w - edgeBound, x));
+        if (!isSideBar) x = fitToBar(x, w, edgeBound, trayMenuWindow.width - w - edgeBound);
+        return Math.round(x);
     }
 
     property real clampedY: {
@@ -219,8 +287,36 @@ PanelWindow {
             }
         }
         let edgeBound = (isSolid && isSideBar) ? (cornerRadius + s(4)) : s(8);
-        return Math.max(edgeBound, Math.min(trayMenuWindow.height - h - edgeBound, y));
+        y = Math.max(edgeBound, Math.min(trayMenuWindow.height - h - edgeBound, y));
+        if (isSideBar) y = fitToBar(y, h, edgeBound, trayMenuWindow.height - h - edgeBound);
+        return Math.round(y);
     }
+
+    readonly property real barEndRadius: Math.min(isFill ? s(12) : ThemeBackend.borderRadius, barHeight / 2)
+    function surfaceRect(item, box) {
+        return SurfaceRegistry.itemSurfaceRect(item, box);
+    }
+
+    readonly property var surfaceGroups: {
+        const groups = [];
+        for (let i = 0; i < 5; i++) groups.push({ rects: [], opacity: 1 });
+        if (menuContainer.animProgress > 0.001) {
+            groups[0].rects.push(surfaceRect(menuContainer, menuBox));
+            groups[0].opacity = menuContainer.opacity;
+        }
+        let g = 0;
+        for (let i = 0; i < submenuRepeater.count; i++) {
+            const sub = submenuRepeater.itemAt(i);
+            if (!sub || !sub.visible) continue;
+            g = sub.attached ? g : i + 1;
+            groups[g].rects.push(surfaceRect(sub, sub.box));
+            if (g === i + 1) groups[g].opacity = sub.opacity;
+        }
+        return groups;
+    }
+
+    readonly property bool startOnBar: (isSideBar ? clampedY : clampedX) >= spanStart + barEndRadius - 1
+    readonly property bool endOnBar: (isSideBar ? clampedY + menuHeight : clampedX + menuWidth) <= spanEnd - barEndRadius + 1
 
     readonly property bool rootExpandRight: {
         if (isSideBar) {
@@ -231,7 +327,7 @@ PanelWindow {
 
     property var submenuStack: []
 
-    function openSubmenu(level, itemData, gx, gy, gw, gh) {
+    function openSubmenu(level, itemData, gx, gy, gw, gh, boxTop, boxBottom) {
         if (!itemData) return;
         let newStack = submenuStack.slice(0, level);
         newStack.push({
@@ -240,6 +336,8 @@ PanelWindow {
             "parentY": gy,
             "parentWidth": gw,
             "parentHeight": gh,
+            "boxTop": boxTop,
+            "boxBottom": boxBottom,
             "level": level
         });
         submenuStack = newStack;
@@ -259,18 +357,26 @@ PanelWindow {
         id: rootContainer
         anchors.fill: parent
 
+        Repeater {
+            model: 5
+
+            AttachedSurface {
+                required property int index
+                readonly property var group: trayMenuWindow.surfaceGroups[index]
+                rects: group.rects
+                visible: rects.length > 0
+                opacity: group.opacity
+                kind: "traymenu"
+                attachTo: index === 0 && trayMenuWindow.isSolid ? ["bar"] : []
+                publishShape: index === 0 && trayMenuWindow.isSolid
+                filletRadius: trayMenuWindow.cornerRadius
+            }
+        }
+
         Item {
             id: menuContainer
 
-            property real animProgress: trayMenuWindow.isVisible ? 1.0 : 0.0
-            Behavior on animProgress {
-                NumberAnimation {
-                    duration: trayMenuWindow.isVisible ? 280 : 220
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-            property real dynamicCornerRadius: trayMenuWindow.isSolid ? Math.max(0, Math.min(trayMenuWindow.cornerRadius, (trayMenuWindow.isSideBar ? width : height))) : 0
+            readonly property real animProgress: reveal.value
 
             x: {
                 if (trayMenuWindow.isSolid) {
@@ -320,7 +426,7 @@ PanelWindow {
                 return trayMenuWindow.menuHeight;
             }
 
-            opacity: animProgress
+            opacity: trayMenuWindow.isSolid ? ((trayMenuWindow.isVisible || animProgress > 0.001) ? 1.0 : 0.0) : Math.max(0.0, Math.min(1.0, animProgress * 1.5))
             scale: !trayMenuWindow.isSolid ? (0.92 + (0.08 * animProgress)) : 1.0
 
             transformOrigin: {
@@ -330,140 +436,17 @@ PanelWindow {
                 return trayMenuWindow.alignBottom ? Item.Bottom : Item.Top;
             }
 
-            ShaderEffect {
-                visible: trayMenuWindow.isSolid && menuContainer.dynamicCornerRadius > 0.5
-                x: {
-                    if (trayMenuWindow.isSideBar) {
-                        return trayMenuWindow.alignRight ? (parent.width - menuContainer.dynamicCornerRadius) : 0;
-                    }
-                    return -menuContainer.dynamicCornerRadius;
-                }
-                y: {
-                    if (trayMenuWindow.isSideBar) {
-                        return -menuContainer.dynamicCornerRadius;
-                    }
-                    return trayMenuWindow.alignBottom ? (parent.height - menuContainer.dynamicCornerRadius) : 0;
-                }
-                width: menuContainer.dynamicCornerRadius
-                height: menuContainer.dynamicCornerRadius
-                property vector2d itemSize: Qt.vector2d(width, height)
-                property real cornerIndex: {
-                    if (trayMenuWindow.isSideBar) {
-                        return trayMenuWindow.alignRight ? 3.0 : 2.0;
-                    }
-                    return trayMenuWindow.alignBottom ? 3.0 : 1.0;
-                }
-                property color color: ThemeBackend.base
-                fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-            }
-
-            ShaderEffect {
-                visible: trayMenuWindow.isSolid && menuContainer.dynamicCornerRadius > 0.5
-                x: {
-                    if (trayMenuWindow.isSideBar) {
-                        return trayMenuWindow.alignRight ? (parent.width - menuContainer.dynamicCornerRadius) : 0;
-                    }
-                    return parent.width;
-                }
-                y: {
-                    if (trayMenuWindow.isSideBar) {
-                        return parent.height;
-                    }
-                    return trayMenuWindow.alignBottom ? (parent.height - menuContainer.dynamicCornerRadius) : 0;
-                }
-                width: menuContainer.dynamicCornerRadius
-                height: menuContainer.dynamicCornerRadius
-                property vector2d itemSize: Qt.vector2d(width, height)
-                property real cornerIndex: {
-                    if (trayMenuWindow.isSideBar) {
-                        return trayMenuWindow.alignRight ? 1.0 : 0.0;
-                    }
-                    return trayMenuWindow.alignBottom ? 2.0 : 0.0;
-                }
-                property color color: ThemeBackend.base
-                fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-            }
-
             Rectangle {
                 id: menuBox
                 anchors.fill: parent
-                color: ThemeBackend.base
+                color: "transparent"
                 radius: trayMenuWindow.cornerRadius
-                border.width: 0
-                border.color: "transparent"
+                readonly property bool flatCorners: trayMenuWindow.isSolid
+                topLeftRadius: (flatCorners && trayMenuWindow.startOnBar && (trayMenuWindow.isSideBar ? !trayMenuWindow.alignRight : !trayMenuWindow.alignBottom)) ? 0 : trayMenuWindow.cornerRadius
+                topRightRadius: (flatCorners && (trayMenuWindow.isSideBar ? trayMenuWindow.startOnBar && trayMenuWindow.alignRight : trayMenuWindow.endOnBar && !trayMenuWindow.alignBottom)) ? 0 : trayMenuWindow.cornerRadius
+                bottomLeftRadius: (flatCorners && (trayMenuWindow.isSideBar ? trayMenuWindow.endOnBar && !trayMenuWindow.alignRight : trayMenuWindow.startOnBar && trayMenuWindow.alignBottom)) ? 0 : trayMenuWindow.cornerRadius
+                bottomRightRadius: (flatCorners && trayMenuWindow.endOnBar && (trayMenuWindow.isSideBar ? trayMenuWindow.alignRight : trayMenuWindow.alignBottom)) ? 0 : trayMenuWindow.cornerRadius
                 clip: true
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && !trayMenuWindow.isSideBar && !trayMenuWindow.alignBottom && menuContainer.dynamicCornerRadius > 0.5
-                    x: 0
-                    y: 0
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && !trayMenuWindow.isSideBar && !trayMenuWindow.alignBottom && menuContainer.dynamicCornerRadius > 0.5
-                    x: parent.width - menuContainer.dynamicCornerRadius
-                    y: 0
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && !trayMenuWindow.isSideBar && trayMenuWindow.alignBottom && menuContainer.dynamicCornerRadius > 0.5
-                    x: 0
-                    y: parent.height - menuContainer.dynamicCornerRadius
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && !trayMenuWindow.isSideBar && trayMenuWindow.alignBottom && menuContainer.dynamicCornerRadius > 0.5
-                    x: parent.width - menuContainer.dynamicCornerRadius
-                    y: parent.height - menuContainer.dynamicCornerRadius
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && trayMenuWindow.isSideBar && !trayMenuWindow.alignRight && menuContainer.dynamicCornerRadius > 0.5
-                    x: 0
-                    y: 0
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && trayMenuWindow.isSideBar && !trayMenuWindow.alignRight && menuContainer.dynamicCornerRadius > 0.5
-                    x: 0
-                    y: parent.height - menuContainer.dynamicCornerRadius
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && trayMenuWindow.isSideBar && trayMenuWindow.alignRight && menuContainer.dynamicCornerRadius > 0.5
-                    x: parent.width - menuContainer.dynamicCornerRadius
-                    y: 0
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
-
-                Rectangle {
-                    visible: trayMenuWindow.isSolid && trayMenuWindow.isSideBar && trayMenuWindow.alignRight && menuContainer.dynamicCornerRadius > 0.5
-                    x: parent.width - menuContainer.dynamicCornerRadius
-                    y: parent.height - menuContainer.dynamicCornerRadius
-                    width: menuContainer.dynamicCornerRadius
-                    height: menuContainer.dynamicCornerRadius
-                    color: ThemeBackend.base
-                }
 
                 HoverHandler {
                     id: menuHoverHandler
@@ -491,11 +474,38 @@ PanelWindow {
                     spacing: 0
                     cacheBuffer: 3000
                     interactive: contentHeight > height
+                    property Item hoverItem: null
+
+                    GlassLens {
+                        id: rootHoverLens
+                        z: -1
+                        targetX: menuList.hoverItem ? menuList.hoverItem.x : 0
+                        targetY: menuList.hoverItem ? menuList.hoverItem.y : 0
+                        targetWidth: menuList.hoverItem ? menuList.hoverItem.width : 0
+                        targetHeight: menuList.hoverItem ? menuList.hoverItem.height : 0
+                        radius: trayMenuWindow.s(4)
+                        tintColor: ThemeBackend.surface0
+                        tintAmount: 0.3
+                        shadow: 0
+                        restPress: 0.2
+                        magnify: trayMenuWindow.s(3)
+                        press: menuList.hoverItem && menuList.hoverItem.pressed ? 0.8 : 0
+                    }
 
                     delegate: Item {
                         id: rootItemDelegate
                         width: menuList.width
-                        height: trayMenuWindow.itemHeight
+                        height: trayMenuWindow.entryHeight(trayMenuWindow.menuEntries, index)
+                        readonly property bool pressed: itemMouse.pressed
+                        readonly property bool lensWanted: itemMouse.containsMouse
+
+                        onLensWantedChanged: {
+                            if (lensWanted) menuList.hoverItem = rootItemDelegate;
+                            else if (menuList.hoverItem === rootItemDelegate) menuList.hoverItem = null;
+                        }
+                        Component.onDestruction: {
+                            if (menuList.hoverItem === rootItemDelegate) menuList.hoverItem = null;
+                        }
 
                         property bool isSep: modelData ? modelData.isSeparator : false
                         property bool hasChildren: modelData ? (modelData.hasChildren === true) : false
@@ -504,19 +514,30 @@ PanelWindow {
                             anchors.fill: parent
                             visible: !rootItemDelegate.isSep
                             radius: trayMenuWindow.s(4)
-                            color: itemMouse.containsMouse ? ThemeBackend.surface0 : "transparent"
+                            color: (rootHoverGlass.active || rootHoverLens.glassActive) ? "transparent" : (itemMouse.containsMouse ? ThemeBackend.surface0 : "transparent")
                             opacity: (modelData && modelData.enabled) ? 1.0 : 0.4
+
+                            GlassFill {
+                                id: rootHoverGlass
+                                anchors.fill: parent
+                                radius: parent.radius
+                                allowed: itemMouse.containsMouse && !rootHoverLens.glassActive
+                                tintColor: ThemeBackend.surface0
+                                tintAmount: 0.3
+                                press: itemMouse.pressed ? 0.8 : 0.2
+                            }
 
                             Image {
                                 id: itemIcon
                                 anchors.left: parent.left
                                 anchors.leftMargin: trayMenuWindow.s(8)
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: (modelData && modelData.icon && modelData.icon !== "") ? trayMenuWindow.s(16) : 0
+                                width: source !== "" ? trayMenuWindow.s(16) : 0
                                 height: trayMenuWindow.s(16)
-                                source: (modelData && modelData.icon) ? modelData.icon : ""
+                                source: modelData ? trayMenuWindow.resolveMenuIcon(modelData.icon) : ""
                                 sourceSize: Qt.size(trayMenuWindow.s(16), trayMenuWindow.s(16))
-                                visible: width > 0
+                                fillMode: Image.PreserveAspectFit
+                                visible: width > 0 && status === Image.Ready
                             }
 
                             Text {
@@ -556,7 +577,7 @@ PanelWindow {
                                     TrayMenuController.menuHovered = true;
                                     if (rootItemDelegate.hasChildren) {
                                         let pos = rootItemDelegate.mapToItem(rootContainer, 0, 0);
-                                        trayMenuWindow.openSubmenu(0, modelData, menuContainer.x, pos.y, menuContainer.width, rootItemDelegate.height);
+                                        trayMenuWindow.openSubmenu(0, modelData, menuContainer.x, pos.y, menuContainer.width, rootItemDelegate.height, trayMenuWindow.clampedY, trayMenuWindow.clampedY + trayMenuWindow.menuHeight);
                                     } else {
                                         trayMenuWindow.closeSubmenusFrom(0);
                                     }
@@ -570,7 +591,7 @@ PanelWindow {
                                         trayMenuWindow.closeMenu();
                                     } else if (modelData && modelData.hasChildren) {
                                         let pos = rootItemDelegate.mapToItem(rootContainer, 0, 0);
-                                        trayMenuWindow.openSubmenu(0, modelData, menuContainer.x, pos.y, menuContainer.width, rootItemDelegate.height);
+                                        trayMenuWindow.openSubmenu(0, modelData, menuContainer.x, pos.y, menuContainer.width, rootItemDelegate.height, trayMenuWindow.clampedY, trayMenuWindow.clampedY + trayMenuWindow.menuHeight);
                                     }
                                 }
                             }
@@ -581,7 +602,7 @@ PanelWindow {
                             height: 1
                             color: ThemeBackend.surface0
                             anchors.centerIn: parent
-                            visible: rootItemDelegate.isSep
+                            visible: rootItemDelegate.isSep && rootItemDelegate.height > 0
                         }
                     }
                 }
@@ -590,12 +611,16 @@ PanelWindow {
 
         Repeater {
             id: submenuRepeater
-            model: trayMenuWindow.submenuStack.length
+            model: 4
 
             Item {
                 id: submenuPopout
                 property int stackIndex: index
-                property var stackData: (trayMenuWindow.submenuStack && trayMenuWindow.submenuStack.length > index) ? trayMenuWindow.submenuStack[index] : null
+                readonly property Item box: subMenuBox
+                readonly property bool active: trayMenuWindow.submenuStack.length > index
+                readonly property var liveData: active ? trayMenuWindow.submenuStack[index] : null
+                property var stackData: null
+                onLiveDataChanged: if (liveData) stackData = liveData
 
                 property real parentItemX: stackData ? stackData.parentX : 0
                 property real parentItemY: stackData ? stackData.parentY : 0
@@ -603,6 +628,10 @@ PanelWindow {
                 property real parentItemHeight: stackData ? stackData.parentHeight : trayMenuWindow.itemHeight
 
                 property real subCornerRadius: trayMenuWindow.cornerRadius
+                property real parentBoxTop: (stackData && stackData.boxTop !== undefined) ? stackData.boxTop : parentItemY
+                property real parentBoxBottom: (stackData && stackData.boxBottom !== undefined) ? stackData.boxBottom : (parentItemY + parentItemHeight)
+                readonly property bool attached: subCornerRadius > 0.5 && subMenuTargetHeight <= parentBoxBottom - parentBoxTop - 2 * subCornerRadius
+                readonly property real detachGap: trayMenuWindow.s(6)
 
                 readonly property bool shouldExpandRight: {
                     if (trayMenuWindow.isSideBar) {
@@ -633,115 +662,78 @@ PanelWindow {
                     menu: (submenuPopout.stackData && submenuPopout.stackData.menu) ? (submenuPopout.stackData.menu.menu || submenuPopout.stackData.menu) : null
                 }
 
-                property int subMenuCount: {
-                    if (!subMenuOpener.children) return 0;
-                    if (subMenuOpener.children.values) return subMenuOpener.children.values.length;
-                    if (subMenuOpener.children.count !== undefined) return subMenuOpener.children.count;
-                    if (subMenuOpener.children.length !== undefined) return subMenuOpener.children.length;
-                    return 0;
-                }
+                property var subMenuEntries: (subMenuOpener.children && subMenuOpener.children.values) ? subMenuOpener.children.values : []
 
-                property real subMenuRawHeight: (subMenuCount * trayMenuWindow.itemHeight) + trayMenuWindow.s(16)
+                property real subMenuRawHeight: trayMenuWindow.entriesHeight(subMenuEntries) + trayMenuWindow.s(16)
                 property real subMenuTargetHeight: Math.max(trayMenuWindow.s(40), subMenuRawHeight)
                 property real subMenuHeight: subMenuTargetHeight
+                readonly property bool settled: active && popoutProgress > 0.95
 
-                width: trayMenuWindow.menuWidth
-                height: subMenuHeight
-
-                property real popoutProgress: (trayMenuWindow.isVisible && menuContainer.animProgress > 0.001) ? 1.0 : 0.0
-                Behavior on popoutProgress {
+                Behavior on subMenuHeight {
+                    enabled: submenuPopout.settled
                     NumberAnimation {
-                        duration: (trayMenuWindow.isVisible && menuContainer.animProgress > 0.001) ? 220 : 160
+                        duration: 160
                         easing.type: Easing.OutCubic
                     }
                 }
 
-                visible: (trayMenuWindow.isVisible || menuContainer.animProgress > 0.001) && popoutProgress > 0.001
+                readonly property real fullWidth: trayMenuWindow.menuWidth
+                width: fullWidth * popoutProgress
+                height: subMenuHeight
 
-                x: {
-                    let base = expandRight ? (parentItemX + parentItemWidth) : (parentItemX - width);
-                    let slide = trayMenuWindow.s(10) * (1.0 - popoutProgress);
-                    return expandRight ? (base - slide) : (base + slide);
+                readonly property bool shown: active && trayMenuWindow.isVisible
+                property real popoutProgress: shown ? 1.0 : 0.0
+                Behavior on popoutProgress {
+                    NumberAnimation {
+                        duration: submenuPopout.shown ? 170 : 120
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                onPopoutProgressChanged: if (popoutProgress <= 0.001 && !active) stackData = null
+
+                visible: popoutProgress > 0.001
+
+                readonly property real restX: {
+                    let gap = attached ? 0 : detachGap;
+                    return Math.round(expandRight ? (parentItemX + parentItemWidth + gap) : (parentItemX - fullWidth - gap));
                 }
 
-                y: {
-                    let h = height;
+                readonly property real restY: {
                     let target = parentItemY - trayMenuWindow.s(8);
-                    return Math.max(trayMenuWindow.s(8), Math.min(trayMenuWindow.height - h - trayMenuWindow.s(8), target));
+                    if (attached) {
+                        return Math.round(Math.max(parentBoxTop + subCornerRadius, Math.min(parentBoxBottom - subCornerRadius - subMenuTargetHeight, target)));
+                    }
+                    return Math.round(Math.max(trayMenuWindow.s(8), Math.min(trayMenuWindow.height - subMenuTargetHeight - trayMenuWindow.s(8), target)));
+                }
+
+                x: {
+                    let slide = attached ? 0 : detachGap * (1.0 - popoutProgress);
+                    return expandRight ? (restX - slide) : (restX + slide + fullWidth - width);
+                }
+
+                y: restY
+
+                Behavior on y {
+                    enabled: submenuPopout.settled
+                    NumberAnimation {
+                        duration: 160
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
                 opacity: popoutProgress * menuContainer.animProgress
-                scale: 0.94 + (0.06 * popoutProgress)
-                transformOrigin: expandRight ? Item.Left : Item.Right
-
-                ShaderEffect {
-                    visible: submenuPopout.subCornerRadius > 0.5
-                    x: submenuPopout.expandRight ? 0 : (parent.width - submenuPopout.subCornerRadius)
-                    y: -submenuPopout.subCornerRadius
-                    width: submenuPopout.subCornerRadius
-                    height: submenuPopout.subCornerRadius
-                    property vector2d itemSize: Qt.vector2d(width, height)
-                    property real cornerIndex: submenuPopout.expandRight ? 2.0 : 3.0
-                    property color color: ThemeBackend.base
-                    fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-                }
-
-                ShaderEffect {
-                    visible: submenuPopout.subCornerRadius > 0.5
-                    x: submenuPopout.expandRight ? 0 : (parent.width - submenuPopout.subCornerRadius)
-                    y: parent.height
-                    width: submenuPopout.subCornerRadius
-                    height: submenuPopout.subCornerRadius
-                    property vector2d itemSize: Qt.vector2d(width, height)
-                    property real cornerIndex: submenuPopout.expandRight ? 0.0 : 1.0
-                    property color color: ThemeBackend.base
-                    fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/ui/corner_cutout.frag.qsb"
-                }
 
                 Rectangle {
                     id: subMenuBox
                     anchors.fill: parent
-                    color: ThemeBackend.base
+                    enabled: submenuPopout.active
+                    color: "transparent"
                     radius: trayMenuWindow.cornerRadius
-                    border.width: 0
-                    border.color: "transparent"
+                    topLeftRadius: (submenuPopout.attached && submenuPopout.expandRight) ? 0 : trayMenuWindow.cornerRadius
+                    bottomLeftRadius: (submenuPopout.attached && submenuPopout.expandRight) ? 0 : trayMenuWindow.cornerRadius
+                    topRightRadius: (submenuPopout.attached && !submenuPopout.expandRight) ? 0 : trayMenuWindow.cornerRadius
+                    bottomRightRadius: (submenuPopout.attached && !submenuPopout.expandRight) ? 0 : trayMenuWindow.cornerRadius
                     clip: true
-
-                    Rectangle {
-                        visible: submenuPopout.expandRight && submenuPopout.subCornerRadius > 0.5
-                        x: 0
-                        y: 0
-                        width: submenuPopout.subCornerRadius
-                        height: submenuPopout.subCornerRadius
-                        color: ThemeBackend.base
-                    }
-
-                    Rectangle {
-                        visible: submenuPopout.expandRight && submenuPopout.subCornerRadius > 0.5
-                        x: 0
-                        y: parent.height - submenuPopout.subCornerRadius
-                        width: submenuPopout.subCornerRadius
-                        height: submenuPopout.subCornerRadius
-                        color: ThemeBackend.base
-                    }
-
-                    Rectangle {
-                        visible: !submenuPopout.expandRight && submenuPopout.subCornerRadius > 0.5
-                        x: parent.width - submenuPopout.subCornerRadius
-                        y: 0
-                        width: submenuPopout.subCornerRadius
-                        height: submenuPopout.subCornerRadius
-                        color: ThemeBackend.base
-                    }
-
-                    Rectangle {
-                        visible: !submenuPopout.expandRight && submenuPopout.subCornerRadius > 0.5
-                        x: parent.width - submenuPopout.subCornerRadius
-                        y: parent.height - submenuPopout.subCornerRadius
-                        width: submenuPopout.subCornerRadius
-                        height: submenuPopout.subCornerRadius
-                        color: ThemeBackend.base
-                    }
 
                     HoverHandler {
                         id: subHoverHandler
@@ -762,18 +754,47 @@ PanelWindow {
 
                     ListView {
                         id: subListView
-                        anchors.fill: parent
-                        anchors.margins: trayMenuWindow.s(8)
+                        x: trayMenuWindow.s(8) - (submenuPopout.expandRight ? 0 : submenuPopout.fullWidth - submenuPopout.width)
+                        y: trayMenuWindow.s(8)
+                        width: submenuPopout.fullWidth - trayMenuWindow.s(16)
+                        height: parent.height - trayMenuWindow.s(16)
                         model: subMenuOpener.children
                         clip: true
                         spacing: 0
                         cacheBuffer: 3000
                         interactive: contentHeight > height
+                        property Item hoverItem: null
+
+                        GlassLens {
+                            id: subHoverLens
+                            z: -1
+                            targetX: subListView.hoverItem ? subListView.hoverItem.x : 0
+                            targetY: subListView.hoverItem ? subListView.hoverItem.y : 0
+                            targetWidth: subListView.hoverItem ? subListView.hoverItem.width : 0
+                            targetHeight: subListView.hoverItem ? subListView.hoverItem.height : 0
+                            radius: trayMenuWindow.s(4)
+                            tintColor: ThemeBackend.surface0
+                            tintAmount: 0.3
+                            shadow: 0
+                            restPress: 0.2
+                            magnify: trayMenuWindow.s(3)
+                            press: subListView.hoverItem && subListView.hoverItem.pressed ? 0.8 : 0
+                        }
 
                         delegate: Item {
                             id: subItemDelegate
                             width: subListView.width
-                            height: trayMenuWindow.itemHeight
+                            height: trayMenuWindow.entryHeight(submenuPopout.subMenuEntries, index)
+                            readonly property bool pressed: subItemMouse.pressed
+                            readonly property bool lensWanted: subItemMouse.containsMouse
+
+                            onLensWantedChanged: {
+                                if (lensWanted) subListView.hoverItem = subItemDelegate;
+                                else if (subListView.hoverItem === subItemDelegate) subListView.hoverItem = null;
+                            }
+                            Component.onDestruction: {
+                                if (subListView.hoverItem === subItemDelegate) subListView.hoverItem = null;
+                            }
 
                             property bool isSep: modelData ? modelData.isSeparator : false
                             property bool hasChildren: modelData ? (modelData.hasChildren === true) : false
@@ -782,19 +803,30 @@ PanelWindow {
                                 anchors.fill: parent
                                 visible: !subItemDelegate.isSep
                                 radius: trayMenuWindow.s(4)
-                                color: subItemMouse.containsMouse ? ThemeBackend.surface0 : "transparent"
+                                color: (subHoverGlass.active || subHoverLens.glassActive) ? "transparent" : (subItemMouse.containsMouse ? ThemeBackend.surface0 : "transparent")
                                 opacity: (modelData && modelData.enabled) ? 1.0 : 0.4
+
+                                GlassFill {
+                                    id: subHoverGlass
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    allowed: subItemMouse.containsMouse && !subHoverLens.glassActive
+                                    tintColor: ThemeBackend.surface0
+                                    tintAmount: 0.3
+                                    press: subItemMouse.pressed ? 0.8 : 0.2
+                                }
 
                                 Image {
                                     id: subItemIcon
                                     anchors.left: parent.left
                                     anchors.leftMargin: trayMenuWindow.s(8)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: (modelData && modelData.icon && modelData.icon !== "") ? trayMenuWindow.s(16) : 0
+                                    width: source !== "" ? trayMenuWindow.s(16) : 0
                                     height: trayMenuWindow.s(16)
-                                    source: (modelData && modelData.icon) ? modelData.icon : ""
+                                    source: modelData ? trayMenuWindow.resolveMenuIcon(modelData.icon) : ""
                                     sourceSize: Qt.size(trayMenuWindow.s(16), trayMenuWindow.s(16))
-                                    visible: width > 0
+                                    fillMode: Image.PreserveAspectFit
+                                    visible: width > 0 && status === Image.Ready
                                 }
 
                                 Text {
@@ -834,7 +866,7 @@ PanelWindow {
                                         TrayMenuController.menuHovered = true;
                                         if (subItemDelegate.hasChildren) {
                                             let pos = subItemDelegate.mapToItem(rootContainer, 0, 0);
-                                            trayMenuWindow.openSubmenu(submenuPopout.stackIndex + 1, modelData, submenuPopout.x, pos.y, submenuPopout.width, subItemDelegate.height);
+                                            trayMenuWindow.openSubmenu(submenuPopout.stackIndex + 1, modelData, submenuPopout.restX, pos.y, submenuPopout.fullWidth, subItemDelegate.height, submenuPopout.restY, submenuPopout.restY + submenuPopout.subMenuTargetHeight);
                                         } else {
                                             trayMenuWindow.closeSubmenusFrom(submenuPopout.stackIndex + 1);
                                         }
@@ -848,7 +880,7 @@ PanelWindow {
                                             trayMenuWindow.closeMenu();
                                         } else if (modelData && modelData.hasChildren) {
                                             let pos = subItemDelegate.mapToItem(rootContainer, 0, 0);
-                                            trayMenuWindow.openSubmenu(submenuPopout.stackIndex + 1, modelData, submenuPopout.x, pos.y, submenuPopout.width, subItemDelegate.height);
+                                            trayMenuWindow.openSubmenu(submenuPopout.stackIndex + 1, modelData, submenuPopout.restX, pos.y, submenuPopout.fullWidth, subItemDelegate.height, submenuPopout.restY, submenuPopout.restY + submenuPopout.subMenuTargetHeight);
                                         }
                                     }
                                 }
@@ -859,7 +891,7 @@ PanelWindow {
                                 height: 1
                                 color: ThemeBackend.surface0
                                 anchors.centerIn: parent
-                                visible: subItemDelegate.isSep
+                                visible: subItemDelegate.isSep && subItemDelegate.height > 0
                             }
                         }
                     }

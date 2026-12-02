@@ -1,9 +1,4 @@
 #!/usr/bin/env fish
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# BITE-OS Glitch Mode HUD — hollywood DEDSEC trace output (black bg, amber text).
 
 function header
     printf '\033[2J\033[H'
@@ -38,7 +33,6 @@ header
 while true
     set --local idx (random 1 (count $lines))
     set --local line $lines[$idx]
-    # Default: bright amber/yellow (hollywood)
     set --local color "\033[1;33m"
     if string match -qr '^\[!\]' -- $line
         set color "\033[1;31m"

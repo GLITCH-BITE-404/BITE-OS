@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# fetch-bundled-toys — the toys live in their own repo (BITE-OS-toys), not here.
-# The bite-os package bundles a few of them (pkg/bite-os/payload/toys/) so they
-# work offline on a fresh install. This fills that folder from the toys repo's
-# catalog: latest version of each bundled toy, sha256-checked, unpacked.
-#
-# Only runs when the folder is missing (a fresh clone) — a local dev copy is
-# never overwritten. --force refetches anyway.
-#   tools/fetch-bundled-toys.sh [--force]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DEST="${BITE_TOYS_DEST:-$HERE/../pkg/bite-os/payload/toys}"

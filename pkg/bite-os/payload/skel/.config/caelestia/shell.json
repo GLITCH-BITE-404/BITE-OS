@@ -48,7 +48,6 @@
     "wallpaperDir": "~/Pictures/Wallpapers"
   },
   "services": {
-    "lyricsBackend": "Auto",
-    "showLyrics": false
+    "lyricsBackend": "Auto"
   }
 }

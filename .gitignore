@@ -46,3 +46,6 @@ src/toys/
 pkg/bite-os/payload/toys/
 tools/bitewrite-tests/
 tools/test-bitewrite.sh
+
+pkg/*/quickshell/
+repo/build-*.log

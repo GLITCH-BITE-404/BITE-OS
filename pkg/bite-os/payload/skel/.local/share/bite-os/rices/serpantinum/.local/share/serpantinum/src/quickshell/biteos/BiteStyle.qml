@@ -1,6 +1,3 @@
-// BITE-OS: style settings for BITE-OS's own touches (popup VFX, notification
-// effects, lock layer). Stored in ~/.config/serpantinum/bite-style.json,
-// edited from the BITE-OS settings tab; missing file = defaults.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -10,17 +7,13 @@ import Quickshell.Services.UPower
 Singleton {
     id: root
 
-    // "off" | "subtle" | "loud"
     property string glitch: "subtle"
     property bool lockLayer: true
-    // per-effect styles (each picker in the BITE-OS Style tab)
     property string popupFx: "blast"      // blast | scan | hex
     property string popupAnim: "default"  // default | drop | zoom | flip | unfold | swing (PopupMotion)
     property string notifFx: "bite"       // bite | slice | static | pixel
     property string lockStyle: "dedsec"   // dedsec | matrix   (lockLayer = on/off)
     property string unlockFx: "unzip"     // unzip | crt
-    // calm mode: on power saver, decorative desktop widgets (matrix rain,
-    // visualizer) freeze into a still frame so popups stay smooth
     property bool calmSaver: true
     readonly property bool powerSaver: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool calm: calmSaver && powerSaver

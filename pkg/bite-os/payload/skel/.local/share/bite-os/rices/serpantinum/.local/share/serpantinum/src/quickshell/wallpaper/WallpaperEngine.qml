@@ -3,11 +3,96 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
-import QtMultimedia
 import "../"
 
 ShellRoot {
     id: globalRoot
+
+    WallpaperCarousel {}
+
+    Variants {
+        id: overviewRoot
+        model: Compositor.hasOverviewBackdrop ? Quickshell.screens : []
+
+        delegate: Component {
+            PanelWindow {
+                id: overviewWindow
+
+                required property var modelData
+                screen: modelData
+
+                WlrLayershell.namespace: "wallpaper-overview"
+                WlrLayershell.layer: WlrLayer.Background
+
+                focusable: false
+                exclusionMode: ExclusionMode.Ignore
+                color: "#0a0a0f"
+
+                anchors { top: true; bottom: true; left: true; right: true }
+
+                readonly property string screenName: screen && screen.name ? screen.name : ""
+                readonly property var engine: Wallpaper.engines[screenName] || null
+                readonly property bool hasWallpaper: engine !== null && engine.currentWallpaperPath !== ""
+                readonly property real screenWidth: screen && screen.width > 0 ? screen.width : width
+                readonly property real screenHeight: screen && screen.height > 0 ? screen.height : height
+                readonly property size textureSize: Qt.size(Math.max(1, Math.round(screenWidth / 4)), Math.max(1, Math.round(screenHeight / 4)))
+                readonly property string wallpaperSource: {
+                    if (!engine) return "";
+                    if (engine.activeLayer === 0) {
+                        if (engine.isVideoA) return engine.snapReadyA ? "file://" + engine.layerSnapshotPathA + "?rev=" + engine.snapRevA : "";
+                        return engine.pathA !== "" ? "file://" + engine.pathA : "";
+                    }
+                    if (engine.isVideoB) return engine.snapReadyB ? "file://" + engine.layerSnapshotPathB + "?rev=" + engine.snapRevB : "";
+                    return engine.pathB !== "" ? "file://" + engine.pathB : "";
+                }
+
+                property string displayedSource: ""
+
+                onWallpaperSourceChanged: {
+                    if (wallpaperSource !== "") displayedSource = wallpaperSource;
+                    else if (!hasWallpaper) displayedSource = "";
+                }
+
+                onHasWallpaperChanged: {
+                    if (!hasWallpaper) displayedSource = "";
+                }
+
+                Component.onCompleted: {
+                    if (wallpaperSource !== "") displayedSource = wallpaperSource;
+                }
+
+                Image {
+                    id: overviewImage
+                    anchors.fill: parent
+                    anchors.margins: -64
+                    visible: false
+                    source: overviewWindow.displayedSource
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    sourceSize: overviewWindow.textureSize
+                }
+
+                MultiEffect {
+                    anchors.fill: overviewImage
+                    source: overviewImage
+                    autoPaddingEnabled: false
+                    blurEnabled: true
+                    blurMax: 64
+                    blur: 1.0
+                    visible: overviewWindow.displayedSource !== ""
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                    opacity: 0.38
+                    visible: overviewWindow.displayedSource !== ""
+                }
+            }
+        }
+    }
 
     Variants {
         id: root
@@ -31,7 +116,6 @@ ShellRoot {
 
                 readonly property string wpCacheDir: Caching.getCacheDir("wallpaper")
                 readonly property string wpStatePath: wpCacheDir + "/current_" + barWindow.screen.name
-                readonly property string wpCopyDir: wpCacheDir + "/copy_" + barWindow.screen.name
                 readonly property string wpSnapshotPath: wpCacheDir + "/current_wallpaper.png"
                 readonly property string wpMonitorSnapshotPath: wpCacheDir + "/current_wallpaper_" + barWindow.screen.name + ".png"
 
@@ -43,19 +127,35 @@ ShellRoot {
                 property string pathB: ""
                 property bool isVideoB: false
                 property bool playbackPaused: false
+                property bool snapReadyA: false
+                property bool snapReadyB: false
+                property int snapRevA: 0
+                property int snapRevB: 0
+                readonly property string layerSnapshotPathA: wpCacheDir + "/layer_" + barWindow.screen.name + "_a.png"
+                readonly property string layerSnapshotPathB: wpCacheDir + "/layer_" + barWindow.screen.name + "_b.png"
 
-                readonly property int fadeDuration: 1000
-                readonly property int maskDuration: 1600
+                property int activeDuration: 1000
+                property var pendingChange: null
+                property bool capturingFrame: false
+                property bool frozenActive: false
+                readonly property bool transitionBusy: transitionAnim.running || videoWarmUpTimer.running || capturingFrame
                 property real transitionProgress: 1.0
                 property bool isPreloading: false
                 property int activeTransitionType: 0
                 property bool wipeIsVertical: false
                 property int swipeDirection: 0
+                property real hexSize: 80.0
                 property real transitionOriginX: 0.5
                 property real transitionOriginY: 0.5
+                property real transitionSeed: 0.0
                 property bool isInitialLoad: true
 
-                Component.onCompleted: restorePoller.running = true
+                Component.onCompleted: {
+                    restorePoller.running = true;
+                    Wallpaper.registerEngine(barWindow.screen ? barWindow.screen.name : "", barWindow);
+                }
+
+                Component.onDestruction: Wallpaper.unregisterEngine(barWindow.screen ? barWindow.screen.name : "", barWindow)
 
                 onCurrentWallpaperPathChanged: {
                     if (barWindow.screen && barWindow.screen.name) {
@@ -149,6 +249,44 @@ ShellRoot {
                 }
 
                 Process {
+                    id: layerSnapshotA
+                    running: false
+                    property string targetPath: ""
+                    command: [
+                        "bash", "-c",
+                        "ffmpeg -y -hide_banner -loglevel error -ss 00:00:01 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
+                        "_",
+                        targetPath,
+                        barWindow.layerSnapshotPathA
+                    ]
+                    onExited: exitCode => {
+                        if (exitCode === 0) {
+                            barWindow.snapReadyA = true;
+                            barWindow.snapRevA++;
+                        }
+                    }
+                }
+
+                Process {
+                    id: layerSnapshotB
+                    running: false
+                    property string targetPath: ""
+                    command: [
+                        "bash", "-c",
+                        "ffmpeg -y -hide_banner -loglevel error -ss 00:00:01 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
+                        "_",
+                        targetPath,
+                        barWindow.layerSnapshotPathB
+                    ]
+                    onExited: exitCode => {
+                        if (exitCode === 0) {
+                            barWindow.snapReadyB = true;
+                            barWindow.snapRevB++;
+                        }
+                    }
+                }
+
+                Process {
                     id: videoSnapshotProcess
                     running: false
                     property string targetPath: ""
@@ -165,6 +303,15 @@ ShellRoot {
                             Matugen.generate(barWindow.wpSnapshotPath);
                         }
                     }
+                }
+
+                function snapshotLayer(slot, path) {
+                    let proc = slot === 0 ? layerSnapshotA : layerSnapshotB;
+                    if (slot === 0) barWindow.snapReadyA = false;
+                    else barWindow.snapReadyB = false;
+                    proc.targetPath = path;
+                    proc.running = false;
+                    proc.running = true;
                 }
 
                 function isVideo(p) {
@@ -211,12 +358,58 @@ ShellRoot {
                     transitionAnim.restart();
                 }
 
+                function clearOutgoingLayer() {
+                    if (barWindow.activeLayer === 0) {
+                        barWindow.stopB();
+                        barWindow.pathB = "";
+                        barWindow.isVideoB = false;
+                    } else {
+                        barWindow.stopA();
+                        barWindow.pathA = "";
+                        barWindow.isVideoA = false;
+                    }
+                }
+
+                function completeTransition() {
+                    barWindow.clearOutgoingLayer();
+                    barWindow.frozenActive = false;
+                }
+
+                function applyFrozenFrame() {
+                    captureWait.stop();
+                    transitionAnim.stop();
+                    videoWarmUpTimer.stop();
+                    barWindow.capturingFrame = false;
+                    barWindow.frozenActive = true;
+                    let next = barWindow.pendingChange;
+                    barWindow.pendingChange = null;
+                    if (!next) return;
+                    barWindow.changeWallpaper(next.path, next.ttype);
+                    barWindow.clearOutgoingLayer();
+                }
+
+                function interruptWith(path, ttype) {
+                    if (typeof DesktopMenuController !== "undefined" && DesktopMenuController.isMenuShuffle) {
+                        let isTargetScreen = !DesktopMenuController.screen || !DesktopMenuController.screen.name || (barWindow.screen && DesktopMenuController.screen.name === barWindow.screen.name);
+                        if (isTargetScreen) {
+                            ttype = { type: 2, originX: DesktopMenuController.menuOriginX, originY: DesktopMenuController.menuOriginY };
+                        }
+                    }
+                    barWindow.pendingChange = { path: path, ttype: ttype };
+                    if (barWindow.capturingFrame) return;
+                    barWindow.capturingFrame = true;
+                    frozenFrame.scheduleUpdate();
+                    captureWait.frames = 0;
+                    captureWait.restart();
+                }
+
                 function _loadNew(path, force) {
                     if (!path) return;
                     if (!force && path === barWindow.currentWallpaperPath) return;
 
                     let cleanPath = String(path).trim();
                     let vid = barWindow.isVideo(cleanPath);
+                    if (vid) barWindow.snapshotLayer(barWindow.activeLayer === 1 ? 0 : 1, cleanPath);
 
                     let slash = cleanPath.lastIndexOf("/");
                     let filename = cleanPath.substring(slash + 1);
@@ -275,8 +468,10 @@ ShellRoot {
 
                 function changeWallpaper(path, ttype) {
                     if (!path) return;
-
-                    let isInterrupted = transitionAnim.running && barWindow.transitionProgress > 0.1 && barWindow.transitionProgress < 0.85;
+                    if (barWindow.transitionBusy) {
+                        barWindow.interruptWith(path, ttype);
+                        return;
+                    }
 
                     barWindow.isInitialLoad = false;
 
@@ -312,20 +507,20 @@ ShellRoot {
                         }
                     }
 
-                    if (isInterrupted) {
-                        barWindow.activeTransitionType = 0;
-                    } else if (chosenType >= 0) {
-                        barWindow.activeTransitionType = chosenType;
-                    } else {
-                        barWindow.activeTransitionType = Math.floor(Math.random() * 4);
-                    }
-
-                    barWindow.wipeIsVertical = Math.random() < 0.5;
-                    barWindow.swipeDirection = Math.floor(Math.random() * 8);
+                    let fx = Wallpaper.resolveTransition(chosenType);
+                    barWindow.activeTransitionType = fx.type;
+                    barWindow.activeDuration = fx.duration;
+                    barWindow.wipeIsVertical = fx.vertical;
+                    barWindow.swipeDirection = fx.direction;
+                    barWindow.hexSize = fx.hexSize;
+                    barWindow.transitionSeed = Math.random() * 100.0;
 
                     if (fromMenu && customOriginX >= 0 && customOriginY >= 0) {
                         barWindow.transitionOriginX = customOriginX;
                         barWindow.transitionOriginY = customOriginY;
+                    } else if (fx.centered) {
+                        barWindow.transitionOriginX = 0.5;
+                        barWindow.transitionOriginY = 0.5;
                     } else {
                         barWindow.transitionOriginX = 0.15 + Math.random() * 0.70;
                         barWindow.transitionOriginY = 0.15 + Math.random() * 0.70;
@@ -338,20 +533,15 @@ ShellRoot {
                     let cleanPath = String(path).trim();
                     let slash = cleanPath.lastIndexOf("/");
                     let origName = cleanPath.substring(slash + 1);
-                    let dot = cleanPath.lastIndexOf(".");
-                    let ext = (dot !== -1 && dot > slash) ? cleanPath.substring(dot) : "";
-                    let dest = wpCopyDir + "/wallpaper" + ext;
                     let histFile = wpCacheDir + "/history.txt";
                     let vid = barWindow.isVideo(cleanPath);
                     let snapshotPath = barWindow.wpSnapshotPath;
                     let monSnapshotPath = barWindow.wpMonitorSnapshotPath;
                     Quickshell.execDetached(["bash", "-c",
-                        "mkdir -p '" + wpCopyDir + "'" +
-                        " && printf '%s' '" + cleanPath + "' > '" + wpStatePath + "'" +
-                        " && printf '%s' '" + origName + "' > '" + wpStatePath + "_name'" +
-                        " && cp -f '" + cleanPath + "' '" + dest + "'" +
-                        (vid ? "" : " && cp -f '" + cleanPath + "' '" + snapshotPath + "' && cp -f '" + cleanPath + "' '" + monSnapshotPath + "'") +
-                        " && ( HIST='" + histFile + "'; if [ -f \"$HIST\" ]; then grep -v -F -x '" + origName + "' \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\n' '" + origName + "' | cat - \"$HIST.tmp\" > \"$HIST\"; rm -f \"$HIST.tmp\"; else printf '%s\n' '" + origName + "' > \"$HIST\"; fi )"
+                        "mkdir -p \"$1\" && rm -rf \"$1\"/copy_* && printf '%s' \"$2\" > \"$3\" && printf '%s' \"$4\" > \"${3}_name\" && [ -f \"$2\" ]" +
+                        " && if [ \"$8\" != 1 ]; then cp -f \"$2\" \"$5\" && cp -f \"$2\" \"$6\"; fi" +
+                        " && ( HIST=\"$7\"; if [ -f \"$HIST\" ]; then grep -v -F -x -- \"$4\" \"$HIST\" > \"$HIST.tmp\" 2>/dev/null || true; printf '%s\\n' \"$4\" | cat - \"$HIST.tmp\" > \"$HIST\"; rm -f \"$HIST.tmp\"; else printf '%s\\n' \"$4\" > \"$HIST\"; fi )",
+                        "_", wpCacheDir, cleanPath, wpStatePath, origName, snapshotPath, monSnapshotPath, histFile, vid ? "1" : "0"
                     ]);
 
                     if (vid) {
@@ -398,92 +588,52 @@ ShellRoot {
                     property: "transitionProgress"
                     from: 0.0
                     to: 1.0
-                    duration: barWindow.activeTransitionType === 0 ? barWindow.fadeDuration : barWindow.maskDuration
+                    duration: barWindow.activeDuration
                     easing.type: Easing.InOutCubic
+                    onFinished: barWindow.completeTransition()
+                }
 
-                    onFinished: {
-                        if (barWindow.activeLayer === 0) {
-                            barWindow.stopB();
-                            barWindow.pathB = "";
-                            barWindow.isVideoB = false;
-                        } else {
-                            barWindow.stopA();
-                            barWindow.pathA = "";
-                            barWindow.isVideoA = false;
-                        }
+                FrameAnimation {
+                    id: captureWait
+                    property int frames: 0
+                    onTriggered: {
+                        captureWait.frames++;
+                        if (captureWait.frames >= 60) barWindow.applyFrozenFrame();
                     }
                 }
 
-                Component {
-                    id: videoLayerCompA
-                    Item {
-                        anchors.fill: parent
-                        function play() { playerA.play(); }
-                        function stop() { playerA.stop(); }
-
-                        MediaPlayer {
-                            id: playerA
-                            source: barWindow.isVideoA && barWindow.pathA ? "file://" + barWindow.pathA : ""
-                            videoOutput: videoOutputA
-                            loops: MediaPlayer.Infinite
-                            onMediaStatusChanged: {
-                                if ((mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) && barWindow.activeLayer === 0 && barWindow.isVideoA && !barWindow.playbackPaused) {
-                                    playerA.play();
-                                }
-                            }
-                        }
-
-                        VideoOutput {
-                            id: videoOutputA
-                            anchors.fill: parent
-                            fillMode: VideoOutput.PreserveAspectCrop
-                        }
-                    }
-                }
-
-                Component {
-                    id: videoLayerCompB
-                    Item {
-                        anchors.fill: parent
-                        function play() { playerB.play(); }
-                        function stop() { playerB.stop(); }
-
-                        MediaPlayer {
-                            id: playerB
-                            source: barWindow.isVideoB && barWindow.pathB ? "file://" + barWindow.pathB : ""
-                            videoOutput: videoOutputB
-                            loops: MediaPlayer.Infinite
-                            onMediaStatusChanged: {
-                                if ((mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) && barWindow.activeLayer === 1 && barWindow.isVideoB && !barWindow.playbackPaused) {
-                                    playerB.play();
-                                }
-                            }
-                        }
-
-                        VideoOutput {
-                            id: videoOutputB
-                            anchors.fill: parent
-                            fillMode: VideoOutput.PreserveAspectCrop
-                        }
-                    }
-                }
 
                 Item {
                     id: scene
                     anchors.fill: parent
                     clip: true
 
+                    ShaderEffectSource {
+                        id: frozenFrame
+                        anchors.fill: parent
+                        z: 0
+                        sourceItem: (barWindow.capturingFrame || barWindow.frozenActive) ? scene : null
+                        live: false
+                        recursive: true
+                        hideSource: false
+                        visible: barWindow.capturingFrame || barWindow.frozenActive
+                        onScheduledUpdateCompleted: {
+                            if (barWindow.capturingFrame) barWindow.applyFrozenFrame();
+                        }
+                    }
+
                     ShaderEffect {
                         id: transitionShaderA
                         anchors.fill: parent
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: layerA.layer.enabled
 
                         property vector2d itemSize: Qt.vector2d(width, height)
                         property real progress: barWindow.transitionProgress
                         property real transitionType: barWindow.activeTransitionType
                         property vector2d origin: Qt.vector2d(barWindow.transitionOriginX, barWindow.transitionOriginY)
-                        property vector4d params: Qt.vector4d(barWindow.wipeIsVertical ? 1.0 : 0.0, barWindow.swipeDirection, 0.0, 0.0)
+                        property vector4d params: Qt.vector4d(barWindow.activeTransitionType === 8 ? barWindow.hexSize : (barWindow.wipeIsVertical ? 1.0 : 0.0), barWindow.swipeDirection, barWindow.transitionSeed, 0.0)
+                        property color tint: "transparent"
 
                         fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/transitions/wallpaper_transition.frag.qsb"
                     }
@@ -497,7 +647,7 @@ ShellRoot {
                         readonly property real p: barWindow.transitionProgress
 
                         z: isIncoming ? 2 : 1
-                        visible: isIncoming || p < 1.0
+                        visible: isIncoming || (p < 1.0 && !barWindow.frozenActive)
 
                         opacity: {
                             if (barWindow.isPreloading && isIncoming) return 0.0;
@@ -530,7 +680,7 @@ ShellRoot {
                             anchors.fill: parent
                             active: barWindow.isVideoA && barWindow.pathA !== ""
                             asynchronous: false
-                            sourceComponent: videoLayerCompA
+                            source: active ? Qt.resolvedUrl("WallpaperVideoLayer.qml") : ""
                             visible: barWindow.isVideoA
                             onLoaded: {
                                 if (item && barWindow.activeLayer === 0 && barWindow.isVideoA && !barWindow.playbackPaused) {
@@ -538,19 +688,34 @@ ShellRoot {
                                 }
                             }
                         }
+
+                        Binding {
+                            target: videoLoaderA.item
+                            property: "videoPath"
+                            value: barWindow.isVideoA ? barWindow.pathA : ""
+                            when: videoLoaderA.item !== null
+                        }
+
+                        Binding {
+                            target: videoLoaderA.item
+                            property: "shouldAutoPlay"
+                            value: barWindow.activeLayer === 0 && barWindow.isVideoA && !barWindow.playbackPaused
+                            when: videoLoaderA.item !== null
+                        }
                     }
 
                     ShaderEffect {
                         id: transitionShaderB
                         anchors.fill: parent
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: layerB.layer.enabled
 
                         property vector2d itemSize: Qt.vector2d(width, height)
                         property real progress: barWindow.transitionProgress
                         property real transitionType: barWindow.activeTransitionType
                         property vector2d origin: Qt.vector2d(barWindow.transitionOriginX, barWindow.transitionOriginY)
-                        property vector4d params: Qt.vector4d(barWindow.wipeIsVertical ? 1.0 : 0.0, barWindow.swipeDirection, 0.0, 0.0)
+                        property vector4d params: Qt.vector4d(barWindow.activeTransitionType === 8 ? barWindow.hexSize : (barWindow.wipeIsVertical ? 1.0 : 0.0), barWindow.swipeDirection, barWindow.transitionSeed, 0.0)
+                        property color tint: "transparent"
 
                         fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/transitions/wallpaper_transition.frag.qsb"
                     }
@@ -564,7 +729,7 @@ ShellRoot {
                         readonly property real p: barWindow.transitionProgress
 
                         z: isIncoming ? 2 : 1
-                        visible: isIncoming || p < 1.0
+                        visible: isIncoming || (p < 1.0 && !barWindow.frozenActive)
 
                         opacity: {
                             if (barWindow.isPreloading && isIncoming) return 0.0;
@@ -597,7 +762,7 @@ ShellRoot {
                             anchors.fill: parent
                             active: barWindow.isVideoB && barWindow.pathB !== ""
                             asynchronous: false
-                            sourceComponent: videoLayerCompB
+                            source: active ? Qt.resolvedUrl("WallpaperVideoLayer.qml") : ""
                             visible: barWindow.isVideoB
                             onLoaded: {
                                 if (item && barWindow.activeLayer === 1 && barWindow.isVideoB && !barWindow.playbackPaused) {
@@ -605,6 +770,36 @@ ShellRoot {
                                 }
                             }
                         }
+
+                        Binding {
+                            target: videoLoaderB.item
+                            property: "videoPath"
+                            value: barWindow.isVideoB ? barWindow.pathB : ""
+                            when: videoLoaderB.item !== null
+                        }
+
+                        Binding {
+                            target: videoLoaderB.item
+                            property: "shouldAutoPlay"
+                            value: barWindow.activeLayer === 1 && barWindow.isVideoB && !barWindow.playbackPaused
+                            when: videoLoaderB.item !== null
+                        }
+                    }
+
+                    ShaderEffect {
+                        id: paintGlow
+                        anchors.fill: parent
+                        z: 3
+                        visible: (barWindow.activeTransitionType === 4 || barWindow.activeTransitionType === 9) && !barWindow.isPreloading && barWindow.transitionProgress < 1.0
+
+                        property vector2d itemSize: Qt.vector2d(width, height)
+                        property real progress: barWindow.transitionProgress
+                        property real transitionType: barWindow.activeTransitionType
+                        property vector2d origin: Qt.vector2d(barWindow.transitionOriginX, barWindow.transitionOriginY)
+                        property vector4d params: Qt.vector4d(barWindow.activeTransitionType === 8 ? barWindow.hexSize : (barWindow.wipeIsVertical ? 1.0 : 0.0), barWindow.swipeDirection, barWindow.transitionSeed, 1.0)
+                        property color tint: ThemeBackend.mauve
+
+                        fragmentShader: "file://" + Caching.serpantinumDir + "/assets/shaders/transitions/wallpaper_transition.frag.qsb"
                     }
                 }
 

@@ -8,15 +8,10 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../"
 import "../reusables"
+import "../bar/faces/christmas"
 
-Item {
+HostedPanel {
     id: window
-    visible: false
-    focus: true
-
-    function s(val) {
-        return Scaler.s(val);
-    }
 
     function gotoTab(tabName) {
         if (!tabName) return;
@@ -25,8 +20,6 @@ Item {
         else if (t === "input" || t === "inputs" || t === "source" || t === "sources") window.activeTab = "inputs";
         else if (t === "app" || t === "apps" || t === "stream" || t === "streams") window.activeTab = "apps";
     }
-
-    property var exitCallback: null
 
     function startExit(onFinished) {
         introAnim.stop();
@@ -42,19 +35,12 @@ Item {
         introAnim.restart();
     }
 
-    Timer {
-        id: focusTimer
-        interval: 50
-        repeat: false
-        onTriggered: window.forceActiveFocus()
-    }
-
     onVisibleChanged: {
         if (visible) {
-            forceActiveFocus();
-            focusTimer.restart();
+            window.scheduleFocus();
             resetAndPlayIntro();
         } else {
+            window.stopFocusTimer();
             introAnim.stop();
             exitAnim.stop();
             introMain = 0;
@@ -65,8 +51,7 @@ Item {
 
     Component.onCompleted: {
         if (visible) {
-            forceActiveFocus();
-            focusTimer.restart();
+            window.scheduleFocus();
             resetAndPlayIntro();
         }
     }
@@ -98,18 +83,30 @@ Item {
         return ThemeBackend.green;
     }
 
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: window.visible
+    readonly property color festiveTabColor: {
+        if (activeTab === "outputs") return Festive.green;
+        if (activeTab === "inputs") return Festive.blue;
+        return Festive.gold;
+    }
+
+    readonly property color displayTabColor: Festive.decorations ? festiveTabColor : tabColor
+    readonly property color festiveTabInk: activeTab === "outputs" ? Festive.cream : Qt.darker(festiveTabColor, 3.8)
+    readonly property color displayMuteColor: Festive.decorations ? Festive.red : ThemeBackend.red
+
+    readonly property string activeOutputName: Audio.activeOutputName
+
+    readonly property string activeInputName: {
+        const source = Audio.defaultSource;
+        return source && source.name ? source.name : "";
     }
 
     readonly property PwNode activeNode: {
         if (window.activeTab === "inputs") {
-            return Audio.defaultSource || (Audio.inputs.length > 0 ? Audio.inputs[0] : null);
+            return Audio.effectiveSource;
         } else if (window.activeTab === "apps") {
             return Audio.apps.length > 0 ? Audio.apps[0] : null;
         } else {
-            return Audio.defaultSink || (Audio.outputs.length > 0 ? Audio.outputs[0] : null);
+            return Audio.effectiveSink;
         }
     }
 
@@ -150,7 +147,7 @@ Item {
             NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 200 }
+            PauseAnimation { duration: 250 }
             NumberAnimation { target: window; property: "introContent"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutExpo }
         }
     }
@@ -166,17 +163,11 @@ Item {
             }
             SequentialAnimation {
                 PauseAnimation { duration: 50 }
-                NumberAnimation { target: window; property: "introMain"; to: 0.0; duration: 180; easing.type: Easing.InQuart }
+                NumberAnimation { target: window; property: "introMain"; to: 0.0; duration: 150; easing.type: Easing.InQuart }
             }
         }
         ScriptAction {
-            script: {
-                if (window.exitCallback) {
-                    let cb = window.exitCallback;
-                    window.exitCallback = null;
-                    cb();
-                }
-            }
+            script: window.finishExit()
         }
     }
 
@@ -189,29 +180,31 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: ThemeBackend.borderRadius
-            color: ThemeBackend.base
-            border.color: ThemeBackend.surface0
-            border.width: 1
+            color: Qt.alpha(ThemeBackend.base, ThemeBackend.elementOpacity)
             clip: true
 
-            Rectangle {
-                width: parent.width * 0.8; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.cos(window.globalOrbitAngle * 2) * window.s(120)
-                y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(80)
-                opacity: 0.06
-                color: window.tabColor
-                Behavior on color { ColorAnimation { duration: 800 } }
+            WallpaperBlur {
+                z: -1
+                anchors.fill: parent
+                topLeftRadius: parent.topLeftRadius
+                topRightRadius: parent.topRightRadius
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: parent.bottomRightRadius
             }
-            Rectangle {
-                width: parent.width * 0.9; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.sin(window.globalOrbitAngle * 1.5) * window.s(-120)
-                y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-80)
-                opacity: 0.04
-                color: Qt.lighter(window.tabColor, 1.3)
-                Behavior on color { ColorAnimation { duration: 800 } }
+
+            Loader {
+                z: 0
+                anchors.fill: parent
+                active: Festive.decorations
+                sourceComponent: Component {
+                    VolumeChristmasUnder {
+                        popup: window
+                    }
+                }
             }
 
             ColumnLayout {
+                z: 1
                 anchors.fill: parent
                 anchors.margins: window.s(18)
                 spacing: window.s(15)
@@ -226,13 +219,34 @@ Item {
                         Layout.preferredWidth: window.s(110)
                         Layout.preferredHeight: window.s(110)
 
+                        Loader {
+                            z: -1
+                            anchors.centerIn: parent
+                            active: Festive.decorations
+                            sourceComponent: Component {
+                                VolumeControlGlow {
+                                    targetWidth: centralCore.width
+                                    targetHeight: centralCore.height
+                                    padX: window.s(36)
+                                    padY: window.s(36)
+                                    tintColor: window.activeMute
+                                        ? Festive.red
+                                        : Qt.tint(window.festiveTabColor, Qt.rgba(Festive.gold.r, Festive.gold.g, Festive.gold.b, 0.2))
+                                    active: !window.activeMute && window.activeVol > 0
+                                    running: window.visible
+                                    peakAlpha: 0.32
+                                    midAlpha: 0.14
+                                }
+                            }
+                        }
+
                         Rectangle {
                             anchors.centerIn: parent
                             width: parent.width + window.s(6)
                             height: width
                             radius: ThemeBackend.borderRadius
                             color: "transparent"
-                            border.color: window.activeMute ? ThemeBackend.red : window.tabColor
+                            border.color: window.activeMute ? window.displayMuteColor : window.displayTabColor
                             border.width: window.s(1.5)
                             z: -2
 
@@ -258,10 +272,10 @@ Item {
                             width: parent.width + window.s(10)
                             height: width
                             radius: ThemeBackend.borderRadius
-                            color: window.activeMute ? ThemeBackend.red : window.tabColor
-                            opacity: window.activeMute ? 0.15 : 0.06
+                            color: window.activeMute ? window.displayMuteColor : window.displayTabColor
+                            opacity: coreGlass.active ? 0.0 : (window.activeMute ? 0.15 : 0.06)
                             z: -1
-                            Behavior on color { ColorAnimation { duration: 300 } }
+                            Behavior on color { ColorAnimation { duration: 250 } }
 
                             SequentialAnimation on scale {
                                 loops: Animation.Infinite; running: window.visible
@@ -273,6 +287,7 @@ Item {
                         MultiEffect {
                             source: centralCore
                             anchors.fill: centralCore
+                            visible: !coreGlass.active
                             shadowEnabled: true
                             shadowColor: "#000000"
                             shadowOpacity: 0.5
@@ -285,11 +300,22 @@ Item {
                             id: centralCore
                             anchors.fill: parent
                             radius: ThemeBackend.borderRadius
-                            color: ThemeBackend.base
-                            border.color: window.activeMute ? ThemeBackend.red : Qt.lighter(window.tabColor, 1.1)
-                            border.width: 2
-                            clip: true
-                            Behavior on border.color { ColorAnimation { duration: 300 } }
+                            color: coreGlass.active ? "transparent" : (Festive.decorations ? Qt.tint(ThemeBackend.base, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.10)) : ThemeBackend.base)
+                            border.color: window.activeMute ? window.displayMuteColor : Qt.lighter(window.displayTabColor, 1.1)
+                            border.width: (coreGlass.active || Festive.decorations) ? 0 : 2
+                            clip: !coreGlass.active
+                            Behavior on border.color { ColorAnimation { duration: 250 } }
+
+                            GlassFill {
+                                id: coreGlass
+                                anchors.fill: parent
+                                radius: parent.radius
+                                tintColor: ThemeBackend.surface0
+                                tintAmount: 0.3
+                                shadow: 1
+                                press: coreMa.containsMouse ? 0.25 : 0
+                                Behavior on press { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                            }
 
                             FluidWave {
                                 id: orbWave
@@ -312,9 +338,27 @@ Item {
                                 waveAmp: fillLevel < 0.99 ? (window.s(6) * Math.sin(fillLevel * Math.PI)) : 0
                                 phase: wavePhase
                                 vertical: 1.0
-                                color1: window.activeMute ? Qt.lighter(ThemeBackend.red, 1.15) : Qt.lighter(window.tabColor, 1.15)
-                                color2: window.activeMute ? ThemeBackend.red : window.tabColor
-                                visible: window.activeVol > 0
+                                color1: window.activeMute ? Qt.lighter(window.displayMuteColor, 1.15) : Qt.lighter(window.displayTabColor, 1.15)
+                                color2: window.activeMute ? window.displayMuteColor : window.displayTabColor
+                                visible: window.activeVol > 0 && !coreGlass.active
+                            }
+
+                            LiquidFill {
+                                anchors.centerIn: parent
+                                width: parent.height
+                                height: parent.width
+                                rotation: -90
+                                radius: centralCore.radius
+                                fillLevel: orbWave.fillLevel
+                                waveAmp: orbWave.waveAmp
+                                phase: orbWave.wavePhase
+                                color1: orbWave.color1
+                                color2: orbWave.color2
+                                bodyAlpha: 0.4
+                                visible: coreGlass.active && window.activeVol > 0
+                                property real lift: (orbWave.fillLevel > 0.001 && orbWave.fillLevel < 0.999) ? 1.0 : 0.0
+                                Behavior on lift { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                                scale: 1.0 + 0.07 * lift
                             }
 
                             Text {
@@ -328,9 +372,9 @@ Item {
                                 font.family: ThemeBackend.fontFamily
                                 font.weight: Font.Black
                                 font.pixelSize: window.s(26)
-                                color: window.activeMute ? ThemeBackend.red : ThemeBackend.text
+                                color: window.activeMute ? window.displayMuteColor : ThemeBackend.text
                                 text: window.activeMute ? I18n.t("volumepopup.mute") : window.activeVol + "%"
-                                Behavior on color { ColorAnimation { duration: 200 } }
+                                Behavior on color { ColorAnimation { duration: 250 } }
                             }
 
                             Item {
@@ -360,7 +404,7 @@ Item {
                                     font.family: ThemeBackend.fontFamily
                                     font.weight: Font.Black
                                     font.pixelSize: window.s(26)
-                                    color: ThemeBackend.crust
+                                    color: coreGlass.active ? ThemeBackend.text : (Festive.decorations ? (window.activeMute ? Festive.cream : window.festiveTabInk) : ThemeBackend.crust)
                                     text: window.activeMute ? I18n.t("volumepopup.mute") : window.activeVol + "%"
                                 }
                             }
@@ -379,10 +423,22 @@ Item {
                                     if (!window.activeNode) return;
                                     let delta = wheel.angleDelta.y > 0 ? 5 : -5;
                                     let newVol = Math.max(0, Math.min(100, window.activeVol + delta));
-                                    if (newVol > 0 && window.activeMute) {
-                                        Audio.toggleMute(window.activeNode);
-                                    }
-                                    Audio.setVolume(window.activeNode, newVol);
+                                    Audio.setVolumeAndUnmute(window.activeNode, newVol, false);
+                                }
+                            }
+                        }
+
+                        Loader {
+                            z: 5
+                            anchors.fill: parent
+                            active: Festive.decorations
+                            sourceComponent: Component {
+                                VolumeCoreChristmasDecor {
+                                    popup: window
+                                    muted: window.activeMute
+                                    hovered: coreMa.containsMouse
+                                    volume: window.activeVol
+                                    cornerRadius: centralCore.radius
                                 }
                             }
                         }
@@ -424,30 +480,86 @@ Item {
                                 onClicked: Audio.toggleMute(window.activeNode)
                             }
 
-                            Draggable {
+                            Item {
+                                id: mainSliderSlot
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: window.s(16)
                                 Layout.alignment: Qt.AlignVCenter
-                                from: 0.0
-                                to: 100.0
-                                value: window.activeVol
-                                backgroundColor: ThemeBackend.surface1
-                                accentColor: window.activeMute ? ThemeBackend.surface2 : window.tabColor
-                                gradColor1: window.activeMute ? ThemeBackend.surface2 : window.tabColor
-                                gradColor2: window.activeMute ? ThemeBackend.surface2 : Qt.lighter(window.tabColor, 1.05)
-                                gradColor3: window.activeMute ? ThemeBackend.surface2 : Qt.lighter(window.tabColor, 1.10)
-                                cornerRadius: window.s(5)
-                                handleSize: window.s(18)
+                                implicitWidth: mainVolSlider.implicitWidth
+                                implicitHeight: mainVolSlider.implicitHeight
+                                readonly property real cu: height > 0 ? height / 16 : 1
 
-                                handleColor: window.activeMute ? ThemeBackend.overlay0 : Qt.lighter(window.tabColor, 1.15)
-                                handleHoverColor: window.activeMute ? ThemeBackend.subtext0 : Qt.lighter(window.tabColor, 1.5)
-                                handleDragColor: window.activeMute ? ThemeBackend.text : Qt.lighter(window.tabColor, 1.45)
-                                handleBorderColor: Qt.rgba(0, 0, 0, 0.2)
+                                Loader {
+                                    anchors.centerIn: mainVolSlider
+                                    active: Festive.decorations
+                                    sourceComponent: Component {
+                                        VolumeControlGlow {
+                                            targetWidth: mainVolSlider.width
+                                            targetHeight: mainVolSlider.height
+                                            padX: 26 * mainSliderSlot.cu
+                                            padY: 22 * mainSliderSlot.cu
+                                            tintColor: window.activeMute
+                                                ? Festive.red
+                                                : Qt.tint(Festive.green, Qt.rgba(Festive.gold.r, Festive.gold.g, Festive.gold.b, 0.25))
+                                            active: !window.activeMute && window.activeVol > 0
+                                            running: window.visible
+                                            peakAlpha: 0.36
+                                            midAlpha: 0.16
+                                        }
+                                    }
+                                }
 
-                                onMoved: (val) => {
-                                    let pct = Math.max(0, Math.min(100, Math.round(val)));
-                                    if (pct > 0 && window.activeMute) Audio.toggleMute(window.activeNode);
-                                    Audio.setVolume(window.activeNode, pct);
+                                Draggable {
+                                    id: mainVolSlider
+                                    anchors.fill: parent
+                                    from: 0.0
+                                    to: 100.0
+                                    value: window.activeVol
+                                    backgroundColor: Festive.decorations ? Qt.darker(Festive.red, 1.85) : ThemeBackend.surface1
+                                    accentColor: window.activeMute
+                                        ? (Festive.decorations ? Qt.darker(Festive.red, 1.45) : ThemeBackend.surface2)
+                                        : (Festive.decorations ? Festive.green : window.tabColor)
+                                    gradColor1: window.activeMute
+                                        ? (Festive.decorations ? Qt.darker(Festive.red, 1.45) : ThemeBackend.surface2)
+                                        : (Festive.decorations ? Festive.green : window.tabColor)
+                                    gradColor2: window.activeMute
+                                        ? (Festive.decorations ? Qt.darker(Festive.red, 1.35) : ThemeBackend.surface2)
+                                        : (Festive.decorations ? Qt.lighter(Festive.green, 1.08) : Qt.lighter(window.tabColor, 1.05))
+                                    gradColor3: window.activeMute
+                                        ? (Festive.decorations ? Qt.darker(Festive.red, 1.25) : ThemeBackend.surface2)
+                                        : (Festive.decorations ? Qt.lighter(Festive.green, 1.15) : Qt.lighter(window.tabColor, 1.10))
+                                    cornerRadius: window.s(5)
+                                    handleSize: window.s(18)
+
+                                    handleColor: window.activeMute
+                                        ? (Festive.decorations ? Festive.snowShade : ThemeBackend.overlay0)
+                                        : (Festive.decorations ? Festive.cream : Qt.lighter(window.tabColor, 1.15))
+                                    handleHoverColor: window.activeMute
+                                        ? (Festive.decorations ? Festive.snow : ThemeBackend.subtext0)
+                                        : (Festive.decorations ? Festive.snow : Qt.lighter(window.tabColor, 1.5))
+                                    handleDragColor: window.activeMute
+                                        ? (Festive.decorations ? Festive.snow : ThemeBackend.text)
+                                        : (Festive.decorations ? Festive.gold : Qt.lighter(window.tabColor, 1.45))
+                                    handleBorderColor: Qt.rgba(0, 0, 0, 0.2)
+
+                                    onMoved: (val) => {
+                                        let pct = Math.max(0, Math.min(100, Math.round(val)));
+                                        Audio.setVolumeAndUnmute(window.activeNode, pct, false);
+                                    }
+                                }
+
+                                Loader {
+                                    anchors.fill: mainVolSlider
+                                    active: Festive.decorations
+                                    sourceComponent: Component {
+                                        VolumeSliderChristmasDecor {
+                                            popup: window
+                                            slider: mainVolSlider
+                                            stripeColor: Festive.red
+                                            creamColor: Festive.cream
+                                            muted: window.activeMute
+                                        }
+                                    }
                                 }
                             }
 
@@ -463,25 +575,77 @@ Item {
                     }
                 }
 
-                Switch {
-                    id: tabSwitch
+                Item {
+                    id: tabSwitchSlot
                     Layout.fillWidth: true
                     Layout.preferredHeight: window.s(38)
-                    options: [I18n.t("volumepopup.tabs.outputs"), I18n.t("volumepopup.tabs.inputs"), I18n.t("volumepopup.tabs.streams")]
-                    currentIndex: 0
-                    cornerRadius: ThemeBackend.borderRadius
-                    baseColor: ThemeBackend.surface0
-                    accentColor: window.tabColor
-                    textColor: ThemeBackend.subtext0
-                    activeTextColor: ThemeBackend.crust
-                    fontPixelSize: window.s(12)
+                    implicitWidth: tabSwitch.implicitWidth
+                    implicitHeight: tabSwitch.implicitHeight
                     opacity: introHeader
                     transform: Translate { y: window.s(15) * (1.0 - introHeader) }
+                    readonly property real cu: height > 0 ? height / 38 : 1
 
-                    onValueChanged: function(index, value) {
-                        if (index === 0) window.activeTab = "outputs";
-                        else if (index === 1) window.activeTab = "inputs";
-                        else window.activeTab = "apps";
+                    Loader {
+                        anchors.centerIn: tabSwitch
+                        active: Festive.decorations
+                        sourceComponent: Component {
+                            VolumeControlGlow {
+                                targetWidth: tabSwitch.width
+                                targetHeight: tabSwitch.height
+                                padX: 34 * tabSwitchSlot.cu
+                                padY: 24 * tabSwitchSlot.cu
+                                tintColor: Qt.tint(window.festiveTabColor, Qt.rgba(Festive.gold.r, Festive.gold.g, Festive.gold.b, 0.2))
+                                active: true
+                                running: window.visible
+                                peakAlpha: 0.30
+                                midAlpha: 0.13
+                            }
+                        }
+                    }
+
+                    Switch {
+                        id: tabSwitch
+                        anchors.fill: parent
+                        options: [I18n.t("volumepopup.tabs.outputs"), I18n.t("volumepopup.tabs.inputs"), I18n.t("volumepopup.tabs.streams")]
+                        currentIndex: 0
+                        cornerRadius: ThemeBackend.borderRadius
+                        baseColor: Festive.decorations
+                            ? Qt.tint(ThemeBackend.surface0, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.14))
+                            : ThemeBackend.surface0
+                        accentColor: window.displayTabColor
+                        textColor: ThemeBackend.subtext0
+                        activeTextColor: Festive.decorations ? window.festiveTabInk : ThemeBackend.crust
+                        fontPixelSize: window.s(12)
+
+                        onValueChanged: function(index, value) {
+                            if (index === 0) window.activeTab = "outputs";
+                            else if (index === 1) window.activeTab = "inputs";
+                            else window.activeTab = "apps";
+                        }
+                    }
+
+                    Loader {
+                        anchors.fill: tabSwitch
+                        active: Festive.decorations
+                        sourceComponent: Component {
+                            FestivePillDecor {
+                                radius: tabSwitch.cornerRadius
+                                u: tabSwitchSlot.cu
+                                compact: false
+                                active: true
+                                running: window.visible
+                                mirrored: I18n.rtl
+                                seed: 37
+                                bulbColor: window.festiveTabColor
+                                bulbPeriod: 1250
+                                idleRing: 0.42
+                                activeRing: 0.62
+                                showHolly: true
+                                showGarland: false
+                                showHat: false
+                                showSparkle: false
+                            }
+                        }
                     }
                 }
 
@@ -493,6 +657,9 @@ Item {
 
                     ListView {
                         id: contentList
+                        readonly property string tab: window.activeTab
+                        readonly property string outputName: window.activeOutputName
+                        readonly property string inputName: window.activeInputName
                         anchors.fill: parent
                         spacing: window.s(10)
                         clip: true
@@ -514,7 +681,7 @@ Item {
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 spacing: window.s(8)
-                                Text { Layout.alignment: Qt.AlignHCenter; font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(28); color: ThemeBackend.surface2; text: "󰖁" }
+                                Text { Layout.alignment: Qt.AlignHCenter; font.family: ThemeBackend.iconFont; font.pixelSize: window.s(28); color: ThemeBackend.surface2; text: "󰖁" }
                                 Text { Layout.alignment: Qt.AlignHCenter; font.family: ThemeBackend.fontFamily; font.pixelSize: window.s(13); color: ThemeBackend.overlay0; text: I18n.t("volumepopup.no_active_streams") }
                             }
                         }
@@ -524,10 +691,10 @@ Item {
                             width: contentList.width
 
                             readonly property PwNode node: modelData
-                            readonly property bool isActiveNode: window.activeTab === "outputs" ? (node === Audio.defaultSink) : (window.activeTab === "inputs" ? (node === Audio.defaultSource) : false)
+                            readonly property bool isActiveNode: !!ListView.view && (ListView.view.tab === "outputs" ? (!!node && node.name === ListView.view.outputName) : (ListView.view.tab === "inputs" ? (!!node && node.name === ListView.view.inputName) : false))
                             readonly property int nodeVol: node && node.audio ? Math.round(node.audio.volume * 100) : 0
                             readonly property bool nodeMute: node && node.audio ? node.audio.muted : false
-                            readonly property string nodeDesc: window.activeTab === "apps" ? Audio.getNodeAppName(node) : Audio.getNodeName(node)
+                            readonly property string nodeDesc: !!ListView.view && ListView.view.tab === "apps" ? Audio.getNodeAppName(node) : Audio.getNodeName(node)
                             readonly property string nodeNameStr: Audio.getNodeSubDesc(node)
 
                             property bool isLoaded: false
@@ -567,11 +734,25 @@ Item {
 
                             property bool isHovered: cardMa.containsMouse && !isActiveNode
 
-                            color: isActiveNode ? window.tabColor : (isHovered ? ThemeBackend.surface1 : ThemeBackend.surface0)
-                            border.color: isActiveNode ? window.tabColor : ThemeBackend.surface1
-                            border.width: isActiveNode ? 2 : 1
-                            Behavior on border.color { ColorAnimation { duration: 300 } }
-                            Behavior on color { ColorAnimation { duration: 300 } }
+                            color: delegateGlass.active
+                                ? "transparent"
+                                : (isActiveNode
+                                    ? window.displayTabColor
+                                    : (Festive.decorations
+                                        ? Qt.tint(isHovered ? ThemeBackend.surface1 : ThemeBackend.surface0, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, isHovered ? 0.12 : 0.08))
+                                        : (isHovered ? ThemeBackend.surface1 : ThemeBackend.surface0)))
+                            Behavior on color { ColorAnimation { duration: 250 } }
+
+                            GlassFill {
+                                id: delegateGlass
+                                anchors.fill: parent
+                                radius: parent.radius
+                                tintColor: delegateRoot.isActiveNode ? window.displayTabColor : ThemeBackend.surface0
+                                tintAmount: delegateRoot.isActiveNode ? 0.55 : 0.3
+                                press: delegateRoot.isHovered ? 0.25 : 0
+                                Behavior on press { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                                Behavior on tintAmount { NumberAnimation { duration: 250 } }
+                            }
 
                             MouseArea {
                                 id: cardMa
@@ -599,9 +780,9 @@ Item {
                                     spacing: window.s(10)
 
                                     Text {
-                                        font.family: "Iosevka Nerd Font"; font.pixelSize: window.s(18)
-                                        color: isActiveNode ? ThemeBackend.crust : ThemeBackend.text
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        font.family: ThemeBackend.iconFont; font.pixelSize: window.s(18)
+                                        color: isActiveNode && !delegateGlass.active ? (Festive.decorations ? window.festiveTabInk : ThemeBackend.crust) : ThemeBackend.text
+                                        Behavior on color { ColorAnimation { duration: 250 } }
                                         text: {
                                             if (window.activeTab === "inputs") return "󰍬";
                                             if (window.activeTab === "apps") return "󰎆";
@@ -616,13 +797,13 @@ Item {
                                         Text {
                                             Layout.fillWidth: true; elide: Text.ElideRight
                                             font.family: ThemeBackend.fontFamily; font.weight: Font.Bold; font.pixelSize: window.s(13)
-                                            color: isActiveNode ? ThemeBackend.crust : ThemeBackend.text
+                                            color: isActiveNode && !delegateGlass.active ? (Festive.decorations ? window.festiveTabInk : ThemeBackend.crust) : ThemeBackend.text
                                             text: delegateRoot.nodeDesc
                                         }
                                         Text {
                                             Layout.fillWidth: true; elide: Text.ElideRight
                                             font.family: ThemeBackend.fontFamily; font.pixelSize: window.s(10.5)
-                                            color: isActiveNode ? Qt.darker(ThemeBackend.crust, 1.5) : ThemeBackend.subtext0
+                                            color: isActiveNode && !delegateGlass.active ? (Festive.decorations ? Qt.alpha(window.festiveTabInk, 0.82) : Qt.darker(ThemeBackend.crust, 1.5)) : ThemeBackend.subtext0
                                             text: isActiveNode ? I18n.t("volumepopup.active_default") : delegateRoot.nodeNameStr
                                         }
                                     }
@@ -634,7 +815,7 @@ Item {
                                     spacing: window.s(10)
                                     visible: !isActiveNode
                                     opacity: isActiveNode ? 0.0 : 1.0
-                                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                                    Behavior on opacity { NumberAnimation { duration: 250 } }
 
                                     IconButton {
                                         Layout.alignment: Qt.AlignVCenter
@@ -655,22 +836,21 @@ Item {
                                         to: 100.0
                                         value: delegateRoot.nodeVol
                                         backgroundColor: ThemeBackend.surface1
-                                        accentColor: delegateRoot.nodeMute ? ThemeBackend.surface2 : window.tabColor
-                                        gradColor1: delegateRoot.nodeMute ? ThemeBackend.surface2 : window.tabColor
-                                        gradColor2: delegateRoot.nodeMute ? ThemeBackend.surface2 : Qt.lighter(window.tabColor, 1.05)
-                                        gradColor3: delegateRoot.nodeMute ? ThemeBackend.surface2 : Qt.lighter(window.tabColor, 1.10)
+                                        accentColor: delegateRoot.nodeMute ? ThemeBackend.surface2 : window.displayTabColor
+                                        gradColor1: delegateRoot.nodeMute ? ThemeBackend.surface2 : window.displayTabColor
+                                        gradColor2: delegateRoot.nodeMute ? ThemeBackend.surface2 : Qt.lighter(window.displayTabColor, 1.05)
+                                        gradColor3: delegateRoot.nodeMute ? ThemeBackend.surface2 : Qt.lighter(window.displayTabColor, 1.10)
                                         cornerRadius: window.s(5)
                                         handleSize: window.s(18)
 
-                                        handleColor: delegateRoot.nodeMute ? ThemeBackend.overlay0 : Qt.lighter(window.tabColor, 1.15)
-                                        handleHoverColor: delegateRoot.nodeMute ? ThemeBackend.subtext0 : Qt.lighter(window.tabColor, 1.5)
-                                        handleDragColor: delegateRoot.nodeMute ? ThemeBackend.text : Qt.lighter(window.tabColor, 1.45)
+                                        handleColor: delegateRoot.nodeMute ? ThemeBackend.overlay0 : Qt.lighter(window.displayTabColor, 1.15)
+                                        handleHoverColor: delegateRoot.nodeMute ? ThemeBackend.subtext0 : Qt.lighter(window.displayTabColor, 1.5)
+                                        handleDragColor: delegateRoot.nodeMute ? ThemeBackend.text : Qt.lighter(window.displayTabColor, 1.45)
                                         handleBorderColor: Qt.rgba(0, 0, 0, 0.2)
 
                                         onMoved: (val) => {
                                             let pct = Math.max(0, Math.min(100, Math.round(val)));
-                                            if (pct > 0 && delegateRoot.nodeMute) Audio.toggleMute(delegateRoot.node);
-                                            Audio.setVolume(delegateRoot.node, pct);
+                                            Audio.setVolumeAndUnmute(delegateRoot.node, pct, false);
                                         }
                                     }
 
@@ -684,7 +864,43 @@ Item {
                                     }
                                 }
                             }
+
+                            Loader {
+                                z: 5
+                                anchors.fill: parent
+                                active: Festive.decorations && delegateRoot.isActiveNode
+                                sourceComponent: Component {
+                                    FestivePillDecor {
+                                        radius: delegateRoot.radius
+                                        u: window.s(0.95)
+                                        compact: true
+                                        active: true
+                                        running: window.visible
+                                        mirrored: I18n.rtl
+                                        seed: 53
+                                        bulbColor: Festive.gold
+                                        bulbPeriod: 1350
+                                        idleRing: 0.4
+                                        activeRing: 0.55
+                                        showHolly: false
+                                        showGarland: false
+                                        showHat: false
+                                        showSparkle: true
+                                    }
+                                }
+                            }
                         }
+                    }
+                }
+            }
+
+            Loader {
+                z: 20
+                anchors.fill: parent
+                active: Festive.decorations
+                sourceComponent: Component {
+                    VolumeChristmasOver {
+                        popup: window
                     }
                 }
             }

@@ -17,8 +17,6 @@ StyledRect {
         return base + brief.anchors.topMargin;
     }
     radius: Tokens.rounding.extraExtraLarge
-    // BITE-OS: fixed alpha + hairline border so the lock panels stay
-    // readable in leaf mode (transparency off, no blur backing)
     color: Qt.alpha(Colours.palette.m3surfaceContainer, Colours.transparency.enabled ? 0.55 : 0.92)
     border.width: 1
     border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.40)

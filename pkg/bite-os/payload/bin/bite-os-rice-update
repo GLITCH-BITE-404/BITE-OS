@@ -1,30 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS — rice updater  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# The bite-os package ships the rices, widgets and scripts into /etc/skel,
-# which only ever reaches NEW user accounts. This brings a new release into an
-# EXISTING home without clobbering anything the user made. One rule:
-#
-#   only update files the user never touched.
-#
-#   your copy matches a version BITE-OS shipped before  -> update it (backed up)
-#   your copy is different (you edited it)               -> keep it, report it
-#   new file in this release                             -> add it
-#   file BITE-OS shipped before but you deleted          -> stay deleted
-#   nothing is ever removed
-#
-# Safety rails:
-#   * live rice dirs (~/.config/hypr, quickshell, ...) are only touched when
-#     your active rice is the rice /etc/skel ships as active -- a serpantinum
-#     update must never land on a live caelestia setup. The vault copies under
-#     ~/.local/share/bite-os/rices/<rice>/ are always handled by the same rule.
-#   * never writes through a symlink (e.g. dirs linked into ~/caelestia)
-#   * refuses to run as root
-#
-#   bite-os-rice-update [--dry-run]
-# Test overrides: BITE_SKEL (default /etc/skel), BITE_HASHES_PAST.
 
 set -uo pipefail
 
@@ -43,7 +17,6 @@ BACKUP="$HOME/.local/share/bite-os/update-backups/$TS"
 LOGDIR="$HOME/.local/state/bite-os"; mkdir -p "$LOGDIR"
 LOG="$LOGDIR/rice-update-$TS.log"
 
-# the rice tool's managed dirs (keep in sync with ~/.config/glitch/bin/rice)
 MANAGED=(.config/hypr .config/quickshell .config/caelestia .config/foot .config/matugen
          .config/rofi .config/cava .config/serpantinum .local/share/serpantinum .local/state/serpantinum)
 
@@ -58,16 +31,11 @@ is_managed_live() {
     return 1
 }
 
-# every (hash, path) BITE-OS ever shipped -> "you never touched this" test
 declare -A SHIPPED
 if [ -f "$PAST" ]; then
     while IFS=$'\t' read -r h p; do SHIPPED["$h	$p"]=1; done < "$PAST"
 fi
 
-# "You deleted it" is judged from what THIS home had at the last run, never
-# from history: a path some release shipped is not proof this user ever got it
-# (a 1.1-23 home never had files first shipped in 1.1-27, and skipping those
-# broke the settings popup). First run: missing files are simply added.
 SEEN_FILE="$LOGDIR/rice-update-seen.txt"
 declare -A SEEN
 first_run=true
@@ -77,15 +45,8 @@ if [ -f "$SEEN_FILE" ]; then
 fi
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-# Unreadable files (e.g. mode 600 in /etc/skel) can't be copied by a normal
-# user anyway -- leave them out rather than let one abort the whole batch.
 ( cd "$SKEL" && find . -type f -readable -printf '%P\n' | LC_ALL=C sort ) > "$TMP/list"
 unreadable="$(cd "$SKEL" && find . -type f ! -readable | wc -l)"
-# Fail SAFE: a failed or partial batch would misalign every hash with every
-# path below, so abort with nothing changed instead.
-# Absolute paths + --no-filters: inside some git checkout, relative
-# --stdin-paths resolve from the repo top and .gitattributes could alter the
-# hash; neither may ever change a fingerprint.
 if ! sed "s|^|$SKEL/|" "$TMP/list" | git hash-object --no-filters --stdin-paths > "$TMP/new" \
    || [ "$(wc -l < "$TMP/new")" -ne "$(wc -l < "$TMP/list")" ]; then
     echo "bite-os-rice-update: could not fingerprint $SKEL — nothing was changed"
@@ -104,7 +65,6 @@ while IFS=$'\t' read -r nh p; do
         notlive=$((notlive + 1)); echo "not-live-rice  $p" >> "$LOG"; continue
     fi
     dst="$HOME/$p"
-    # never write through a symlinked file or directory
     parent="$(dirname "$dst")"
     if [ -L "$dst" ] || { [ -e "$parent" ] && [ "$(realpath -m "$parent")" != "$(realpath -ms "$parent")" ]; }; then
         linked=$((linked + 1)); echo "symlinked      $p" >> "$LOG"; continue
@@ -129,8 +89,6 @@ while IFS=$'\t' read -r nh p; do
     fi
 done < <(paste "$TMP/new" "$TMP/list")
 
-# remember which shipped files this home has now, so a later run can tell a
-# deliberate delete from a file the user simply never received
 if ! $DRY; then
     while IFS= read -r p; do [ -e "$HOME/$p" ] && printf '%s\n' "$p"; done < "$TMP/list" > "$SEEN_FILE.tmp" \
         && mv -f "$SEEN_FILE.tmp" "$SEEN_FILE"

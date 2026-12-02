@@ -3,88 +3,34 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import Quickshell.Networking
 import "../../../reusables"
 import "../../../"
+import "../../"
+import "../christmas"
 
-Item {
+BarPillFaceBase {
     id: root
 
-    property var module: null
-    property var widget: module
+    readonly property color moduleAccent: themeAccent("wifi")
 
-    readonly property var activeTarget: widget || module
-    readonly property bool isCompact: activeTarget ? activeTarget.isCompact : false
-    readonly property var barWindow: activeTarget ? activeTarget.barWindow : null
-    readonly property bool isPreview: activeTarget ? Boolean(activeTarget.isPreview) : false
+    property string wifiStyle: String(readSetting("wifiStyle", "wifi.style", "button"))
+    property bool showIcon: Boolean(readSetting("wifiShowIcon", "wifi.showIcon", true))
+    property bool showName: Boolean(readSetting("wifiShowName", "wifi.showName", true))
 
-    function s(val) {
-        if (barWindow && typeof barWindow.s === "function") return barWindow.s(val);
-        if (activeTarget && typeof activeTarget.s === "function") return activeTarget.s(val);
-        if (typeof Scaler !== "undefined" && typeof Scaler.s === "function") return Math.round(Scaler.s(val));
-        return val;
-    }
+    pillStyle: wifiStyle
+    pillSourceComponent: root.isVertical ? sideButtonComponent : topButtonComponent
 
-    property int configRevision: 0
-
-    Connections {
-        target: (typeof Config !== "undefined") ? Config : null
-        function onSettingsLoaded() { root.configRevision++; }
-        function onRawSettingsChanged() { root.configRevision++; }
-    }
-
-    property string wifiStyle: {
-        if (widget && widget !== root && widget.wifiStyle !== undefined) return widget.wifiStyle;
-        if (module && module.wifiStyle !== undefined) return module.wifiStyle;
-        let dummy = configRevision;
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
-            let bs = Config.rawSettings.bar;
-            if (bs.wifiStyle) return bs.wifiStyle;
-            if (bs.wifi && bs.wifi.style) return bs.wifi.style;
-        }
-        return "button";
-    }
-
-    property bool showIcon: {
-        if (widget && widget !== root && widget.wifiShowIcon !== undefined) return widget.wifiShowIcon;
-        if (widget && widget !== root && widget.showIcon !== undefined) return widget.showIcon;
-        if (module && module.wifiShowIcon !== undefined) return module.wifiShowIcon;
-        if (module && module.showIcon !== undefined) return module.showIcon;
-        let dummy = configRevision;
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
-            let bs = Config.rawSettings.bar;
-            if (bs.wifiShowIcon !== undefined) return Boolean(bs.wifiShowIcon);
-            if (bs.wifi && bs.wifi.showIcon !== undefined) return Boolean(bs.wifi.showIcon);
-        }
-        return true;
-    }
-
-    property bool showName: {
-        if (widget && widget !== root && widget.wifiShowName !== undefined) return widget.wifiShowName;
-        if (widget && widget !== root && widget.showName !== undefined) return widget.showName;
-        if (module && module.wifiShowName !== undefined) return module.wifiShowName;
-        if (module && module.showName !== undefined) return module.showName;
-        let dummy = configRevision;
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
-            let bs = Config.rawSettings.bar;
-            if (bs.wifiShowName !== undefined) return Boolean(bs.wifiShowName);
-            if (bs.wifi && bs.wifi.showName !== undefined) return Boolean(bs.wifi.showName);
-        }
-        return true;
-    }
-
-    property bool isDesktop: false
+    readonly property bool isDesktop: !SystemInfo.hasBatSupply
     property string ethStatus: "Ethernet"
     property string wifiStatus: isPreview ? "Enabled" : "Off"
     property string wifiIcon: isPreview ? "󰤨" : "󰤮"
     property string wifiSsid: isPreview ? "Home-WiFi" : ""
     property bool isWifiOn: isPreview ? true : Networking.wifiEnabled
     property bool showEthernet: !isPreview && (ethStatus === "Connected" || (isDesktop && !isWifiOn))
-    property bool showLayout: (!barWindow || isPreview) ? true : ((!module || module.moduleActive) && barWindow.isStartupReady && barWindow.isDataReady)
-    property alias wifiPill: wifiPill
+    readonly property var wifiPill: pillLoader.item
 
     property var ethDevice: null
     property var wifiDevice: null
@@ -97,23 +43,9 @@ Item {
     Connections {
         target: module || null
         function onModuleActiveChanged() {
-            if (module && !module.moduleActive) {
-                chassisDetector.running = false;
-            } else {
-                chassisDetector.running = true;
+            if (!module || module.moduleActive) {
                 root.findDevices();
                 root.updateNetworkData();
-            }
-        }
-    }
-
-    Process {
-        id: chassisDetector
-        running: !module || module.moduleActive
-        command: ["bash", "-c", "if ls /sys/class/power_supply/BAT* 1> /dev/null 2>&1; then echo 'laptop'; else echo 'desktop'; fi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.isDesktop = (this.text.trim() === "desktop");
             }
         }
     }
@@ -130,15 +62,24 @@ Item {
         if (!Networking || !Networking.devices) return;
         let devs = Networking.devices.values || Networking.devices;
         let count = devs.length !== undefined ? devs.length : (devs.count !== undefined ? devs.count : 0);
+        let bestEth = null;
+        let bestRank = -1;
+        let wifi = null;
         for (let i = 0; i < count; i++) {
             let d = devs[i] !== undefined ? devs[i] : (devs.get ? devs.get(i) : null);
             if (!d) continue;
-            if (!root.ethDevice && isEthDevice(d)) {
-                root.ethDevice = d;
-            } else if (!root.wifiDevice && isWifiDevice(d)) {
-                root.wifiDevice = d;
+            if (isEthDevice(d)) {
+                let rank = d.connected ? 2 : (d.hasLink ? 1 : 0);
+                if (rank > bestRank) {
+                    bestEth = d;
+                    bestRank = rank;
+                }
+            } else if (!wifi && isWifiDevice(d)) {
+                wifi = d;
             }
         }
+        if (root.wifiDevice !== wifi) root.wifiDevice = wifi;
+        if (root.ethDevice !== bestEth) root.ethDevice = bestEth;
     }
 
     function getWifiNetworksList() {
@@ -262,7 +203,7 @@ Item {
                 property var device: modelData
                 Component.onCompleted: {
                     if (device && device.type === DeviceType.Wired) {
-                        root.ethDevice = device;
+                        root.findDevices();
                     } else if (device && device.type === DeviceType.Wifi) {
                         root.wifiDevice = device;
                     }
@@ -301,74 +242,45 @@ Item {
     property string effectiveName: root.showEthernet ? root.ethStatus : ((root.isWifiOn ? (root.wifiSsid !== "" ? root.wifiSsid : "On") : "Off"))
     readonly property bool isActive: root.showEthernet ? (root.ethStatus === "Connected") : root.isWifiOn
 
-    property real targetWidth: {
-        if (module && !module.moduleActive) return 0;
-        if (root.wifiStyle === "text") {
-            return (textRow.implicitWidth > 0) ? (textRow.implicitWidth + s(root.isCompact ? 16 : 20)) : 0;
-        }
-        return (sysLayout.implicitWidth > 0) ? (sysLayout.implicitWidth + s(root.isCompact ? 8 : 10)) : 0;
-    }
-    property bool isFaceVisible: showLayout && targetWidth > 0
+    onTextClicked: root.togglePanel("network", "wifi")
 
-    implicitWidth: targetWidth
-    implicitHeight: parent ? parent.height : 0
-
-    transform: Translate {
-        x: root.showLayout ? 0 : s(60)
-        Behavior on x { NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
-    }
-
-    MouseArea {
-        id: textMouseArea
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        enabled: root.wifiStyle === "text" && !root.isPreview
-        onClicked: Quickshell.execDetached(["bash", "-c", Caching.serpantinumDir + "/scripts/qs_manager.sh toggle network wifi"])
-    }
-
-    Row {
-        id: textRow
-        visible: root.wifiStyle === "text"
-        anchors.centerIn: parent
-        spacing: s(root.isCompact ? 5 : 6)
-        opacity: root.showLayout ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+    Item {
+        visible: root.showIcon
+        width: root.isVertical ? textIcon.implicitWidth : s(root.isCompact ? 18 : 20)
+        height: root.isVertical ? textIcon.implicitHeight : width
 
         Text {
-            visible: root.showIcon
+            id: textIcon
+            anchors.centerIn: parent
             text: root.effectiveIcon
             font.family: ThemeBackend.iconFont
             font.pixelSize: s(root.isCompact ? 14 : 15)
-            color: textMouseArea.containsMouse ? Qt.lighter(ThemeBackend.blue, 1.15) : (root.isActive ? ThemeBackend.blue : ThemeBackend.subtext0)
-            anchors.verticalCenter: parent.verticalCenter
-            Behavior on color { ColorAnimation { duration: 150 } }
-        }
-
-        Text {
-            visible: root.showName
-            text: root.effectiveName
-            font.family: ThemeBackend.fontFamily
-            font.pixelSize: s(root.isCompact ? 11 : 12)
-            font.bold: true
-            color: textMouseArea.containsMouse ? Qt.lighter(ThemeBackend.text, 1.15) : ThemeBackend.text
-            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: root.textMouseArea.containsMouse ? Qt.lighter(root.moduleAccent, 1.15) : (root.isActive ? root.moduleAccent : ThemeBackend.subtext0)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
     }
 
-    Row {
-        id: sysLayout
-        visible: root.wifiStyle !== "text"
-        anchors.centerIn: parent
-        property int pillHeight: s(root.isCompact ? 28 : 30)
+    Text {
+        visible: root.showName
+        text: root.isVertical ? (root.effectiveName.length > 6 ? (root.effectiveName.substring(0, 5) + "…") : root.effectiveName) : root.effectiveName
+        font.family: ThemeBackend.fontFamily
+        font.pixelSize: root.isVertical ? s(root.isCompact ? 9 : 10) : s(root.isCompact ? 11 : 12)
+        font.bold: true
+        color: root.textMouseArea.containsMouse ? Qt.lighter(ThemeBackend.text, 1.15) : ThemeBackend.text
+        Behavior on color { ColorAnimation { duration: 150 } }
+    }
+
+    Component {
+        id: topButtonComponent
 
         ClickButton {
             id: wifiPill
             property bool initAnimTrigger: root.showLayout
             property bool isActive: root.isActive
 
-            height: sysLayout.pillHeight
+            height: s(root.isCompact ? 28 : 30)
             maxWidth: s(root.isCompact ? 156 : 160)
             cornerRadius: Math.max(0, ThemeBackend.borderRadius - s(2))
             horizontalPadding: s(root.isCompact ? 10 : 12)
@@ -376,7 +288,7 @@ Item {
             iconFontSize: s(root.isCompact ? 14 : 15)
             buttonText: root.showName ? root.effectiveName : ""
             textFontSize: s(root.isCompact ? 11 : 12)
-            accentColor: isActive ? (root.isCompact ? Qt.lighter(ThemeBackend.blue, 1.08) : ThemeBackend.blue) : (root.isCompact ? Qt.lighter(ThemeBackend.surface0, 1.18) : ThemeBackend.surface0)
+            accentColor: root.festiveFill(isActive ? (root.isCompact ? Qt.lighter(root.moduleAccent, 1.08) : root.moduleAccent) : (root.isCompact ? Qt.lighter(ThemeBackend.surface0, 1.18) : ThemeBackend.surface0), isActive)
             textColor: isActive ? ThemeBackend.base : (root.isCompact ? Qt.lighter(ThemeBackend.text, 1.05) : ThemeBackend.text)
 
             property real targetWidth: (root.showIcon || root.showName) ? implicitWidth : 0
@@ -385,9 +297,60 @@ Item {
 
             opacity: initAnimTrigger ? 1.0 : 0.0
             transform: Translate { y: wifiPill.initAnimTrigger ? 0 : s(15); Behavior on y { NumberAnimation { duration: 620; easing.type: Easing.OutQuint } } }
-            Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
 
-            onClicked: if (!root.isPreview) Quickshell.execDetached(["bash", "-c", Caching.serpantinumDir + "/scripts/qs_manager.sh toggle network wifi"])
+            onClicked: root.togglePanel("network", "wifi")
+
+            Loader {
+                anchors.fill: parent
+                active: root.isChristmasStyle
+                sourceComponent: FestivePillDecor {
+                    radius: wifiPill.cornerRadius
+                    u: root.s(1)
+                    compact: root.isCompact
+                    hovered: wifiPill.isHoveredOrHighlighted
+                    active: wifiPill.isActive
+                    running: root.isFaceVisible
+                    mirrored: I18n.rtl
+                    seed: 11
+                    bulbColor: Festive.blue
+                }
+            }
+        }
+    }
+
+    Component {
+        id: sideButtonComponent
+
+        ClickButton {
+            id: wifiSide
+            width: s(root.isCompact ? 28 : 30)
+            height: (root.showIcon || root.showName) ? s(root.isCompact ? 28 : 30) : 0
+            cornerRadius: Math.max(0, ThemeBackend.borderRadius - s(2))
+            horizontalPadding: 0
+            buttonIcon: root.showIcon ? root.effectiveIcon : ""
+            iconFontSize: s(root.isCompact ? 14 : 15)
+            buttonText: (!root.showIcon && root.showName) ? (root.effectiveName.length > 3 ? root.effectiveName.substring(0, 3) : root.effectiveName) : ""
+            textFontSize: s(root.isCompact ? 9 : 10)
+            accentColor: root.festiveFill(root.isActive ? (root.isCompact ? Qt.lighter(root.moduleAccent, 1.08) : root.moduleAccent) : (root.isCompact ? Qt.lighter(ThemeBackend.surface0, 1.18) : ThemeBackend.surface0), root.isActive)
+            textColor: root.isActive ? ThemeBackend.base : (root.isCompact ? Qt.lighter(ThemeBackend.text, 1.05) : ThemeBackend.text)
+            onClicked: root.togglePanel("network", "wifi")
+
+            Loader {
+                anchors.fill: parent
+                active: root.isChristmasStyle
+                sourceComponent: FestivePillDecor {
+                    radius: wifiSide.cornerRadius
+                    u: root.s(1)
+                    compact: root.isCompact
+                    hovered: wifiSide.isHoveredOrHighlighted
+                    active: root.isActive
+                    running: root.isFaceVisible
+                    mirrored: I18n.rtl
+                    seed: 11
+                    bulbColor: Festive.blue
+                }
+            }
         }
     }
 }

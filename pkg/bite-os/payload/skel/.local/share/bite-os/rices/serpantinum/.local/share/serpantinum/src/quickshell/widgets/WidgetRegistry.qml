@@ -1,12 +1,12 @@
 pragma Singleton
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import "../"
-import "../reusables"
 
 QtObject {
     id: registry
+
+    readonly property string defaultType: "time"
 
     readonly property var standardKeys: [
         "id", "wId", "type", "wType", "variant", "wVariant",
@@ -30,263 +30,63 @@ QtObject {
         return out;
     }
 
-    property var componentCache: ({})
-
-    property Component defaultToolbarButtonComponent: Component {
-        ColumnLayout {
-            id: itemCol
-            property var typeData: null
-            property var redactor: null
-
-            spacing: Scaler.s(6)
-            Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: Scaler.s(52)
-
-            IconButton {
-                size: Scaler.s(48)
-                iconOffsetX: (itemCol.typeData && itemCol.typeData.iconOffsetX !== undefined) ? Scaler.s(itemCol.typeData.iconOffsetX) : 0
-                cornerRadius: ThemeBackend.borderRadius
-                buttonIcon: (itemCol.typeData && itemCol.typeData.icon) ? itemCol.typeData.icon : ""
-                iconFontSize: Scaler.s(22)
-                accentColor: ThemeBackend.surface0
-                textColor: ThemeBackend.text
-                Layout.alignment: Qt.AlignHCenter
-
-                onClicked: {
-                    if (itemCol.redactor && itemCol.typeData) {
-                        itemCol.redactor.addWidget(itemCol.typeData.id);
-                    }
-                }
-            }
-
-            Text {
-                text: (itemCol.typeData && itemCol.typeData.name) ? itemCol.typeData.name : (itemCol.typeData ? itemCol.typeData.id : "")
-                font.family: ThemeBackend.fontFamily
-                font.pixelSize: Scaler.s(11)
-                font.bold: true
-                color: ThemeBackend.subtext0
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Scaler.s(52)
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                Layout.bottomMargin: Scaler.s(2)
-            }
-        }
-    }
-
-    property Component lyricsLinesSelectorComponent: Component {
-        Item {
-            id: settingRoot
-            property var typeData: null
-            property var settingData: null
-            property var redactor: null
-            property var widget: null
-            property var widgetData: null
-            property var item: null
-
-            readonly property var targetWidget: {
-                if (settingRoot.widget) return settingRoot.widget;
-                if (settingRoot.widgetData) return settingRoot.widgetData;
-                if (settingRoot.item) return settingRoot.item;
-                if (settingRoot.redactor) {
-                    if (settingRoot.redactor.selectedWidget) return settingRoot.redactor.selectedWidget;
-                    if (settingRoot.redactor.currentWidget) return settingRoot.redactor.currentWidget;
-                    if (settingRoot.redactor.activeWidget) return settingRoot.redactor.activeWidget;
-                    if (settingRoot.redactor.widget) return settingRoot.redactor.widget;
-                }
-                if (typeof Config !== "undefined" && Config.selectedWidget) return Config.selectedWidget;
-                return null;
-            }
-
-            readonly property bool isApplicable: {
-                let w = settingRoot.targetWidget;
-                if (!w) return true;
-                let v = w.variant || (settingRoot.typeData ? settingRoot.typeData.variant : "");
-                return !v || v === "simpleLyrics";
-            }
-
-            visible: isApplicable
-            implicitWidth: selector.implicitWidth
-            implicitHeight: selector.implicitHeight
-
-            function syncValue() {
-                let w = settingRoot.targetWidget;
-                if (!w) return;
-                let cur = (w.lyricsLines !== undefined) ? w.lyricsLines : 1;
-                if (selector.value !== cur) {
-                    selector.setValue(cur);
-                }
-            }
-
-            Component.onCompleted: syncValue()
-            onTargetWidgetChanged: syncValue()
-
-            Connections {
-                target: settingRoot.targetWidget
-                ignoreUnknownSignals: true
-                function onLyricsLinesChanged() {
-                    settingRoot.syncValue();
-                }
-            }
-
-            NumberSelector {
-                id: selector
-                anchors.centerIn: parent
-                implicitWidth: Scaler.s(120)
-                implicitHeight: Scaler.s(32)
-                from: 0
-                to: 4
-                stepSize: 1
-                decimals: 0
-                value: {
-                    let w = settingRoot.targetWidget;
-                    return (w && w.lyricsLines !== undefined) ? w.lyricsLines : 1;
-                }
-                specialZeroText: "0"
-                fontFamily: (typeof ThemeBackend !== "undefined" && ThemeBackend.fontFamily) ? ThemeBackend.fontFamily : "JetBrains Mono"
-                accentColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.mauve) ? ThemeBackend.mauve : "#cba6f7"
-                baseColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.surface0) ? ThemeBackend.surface0 : "#313244"
-                buttonColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.surface1) ? ThemeBackend.surface1 : "#45475a"
-                textColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.text) ? ThemeBackend.text : "#cdd6f4"
-                buttonTextColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.subtext1) ? ThemeBackend.subtext1 : "#bac2de"
-                cornerRadius: (typeof ThemeBackend !== "undefined" && ThemeBackend.borderRadius !== undefined) ? ThemeBackend.borderRadius : 10
-
-                onTriggered: {
-                    let w = settingRoot.targetWidget;
-                    let val = Math.round(selector.value);
-                    if (w) {
-                        w.lyricsLines = val;
-                        if (typeof w.linesBehind !== "undefined") w.linesBehind = val;
-                        if (typeof w.linesAfter !== "undefined") w.linesAfter = val;
-                    }
-                    if (settingRoot.redactor) {
-                        if (typeof settingRoot.redactor.setWidgetProperty === "function") {
-                            settingRoot.redactor.setWidgetProperty("lyricsLines", val);
-                        } else if (typeof settingRoot.redactor.updateWidgetProperty === "function") {
-                            settingRoot.redactor.updateWidgetProperty(w, "lyricsLines", val);
-                        } else if (typeof settingRoot.redactor.saveConfig === "function") {
-                            settingRoot.redactor.saveConfig();
-                        } else if (typeof settingRoot.redactor.save === "function") {
-                            settingRoot.redactor.save();
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    property Component lyricsAlignmentSelectorComponent: Component {
-        Item {
-            id: settingRoot
-            property var typeData: null
-            property var settingData: null
-            property var redactor: null
-            property var widget: null
-            property var widgetData: null
-            property var item: null
-
-            readonly property var targetWidget: {
-                if (settingRoot.widget) return settingRoot.widget;
-                if (settingRoot.widgetData) return settingRoot.widgetData;
-                if (settingRoot.item) return settingRoot.item;
-                if (settingRoot.redactor) {
-                    if (settingRoot.redactor.selectedWidget) return settingRoot.redactor.selectedWidget;
-                    if (settingRoot.redactor.currentWidget) return settingRoot.redactor.currentWidget;
-                    if (settingRoot.redactor.activeWidget) return settingRoot.redactor.activeWidget;
-                    if (settingRoot.redactor.widget) return settingRoot.redactor.widget;
-                }
-                if (typeof Config !== "undefined" && Config.selectedWidget) return Config.selectedWidget;
-                return null;
-            }
-
-            readonly property bool isApplicable: {
-                let w = settingRoot.targetWidget;
-                if (!w) return true;
-                let v = w.variant || (settingRoot.typeData ? settingRoot.typeData.variant : "");
-                return !v || v === "lyrics" || v === "simpleLyrics";
-            }
-
-            visible: isApplicable
-            implicitWidth: alignSwitch.implicitWidth
-            implicitHeight: alignSwitch.implicitHeight
-
-            readonly property var alignOptions: [
-                { id: "left", label: typeof I18n !== "undefined" ? I18n.t("widgets.align.left", "Left") : "Left" },
-                { id: "center", label: typeof I18n !== "undefined" ? I18n.t("widgets.align.center", "Center") : "Center" },
-                { id: "right", label: typeof I18n !== "undefined" ? I18n.t("widgets.align.right", "Right") : "Right" }
+    readonly property var usageCircleSettings: [
+        {
+            id: "sineWave",
+            type: "segmented",
+            property: "sineWave",
+            row: "top",
+            variants: ["circle"],
+            defaultValue: true,
+            width: 140,
+            height: 34,
+            options: [
+                { value: true, label: I18n.t("widgets.style.wave", "Wave") },
+                { value: false, label: I18n.t("widgets.style.circle", "Circle") }
             ]
-
-            function syncValue() {
-                let w = settingRoot.targetWidget;
-                if (!w) return;
-                let cur = (w.lyricsAlignment !== undefined && w.lyricsAlignment !== "") ? w.lyricsAlignment : ((w.alignment !== undefined && w.alignment !== "") ? w.alignment : "left");
-                for (let i = 0; i < alignOptions.length; i++) {
-                    if (alignOptions[i].id === cur) {
-                        if (alignSwitch.currentIndex !== i) {
-                            alignSwitch.currentIndex = i;
-                        }
-                        break;
-                    }
-                }
-            }
-
-            Component.onCompleted: syncValue()
-            onTargetWidgetChanged: syncValue()
-
-            Connections {
-                target: settingRoot.targetWidget
-                ignoreUnknownSignals: true
-                function onLyricsAlignmentChanged() {
-                    settingRoot.syncValue();
-                }
-                function onAlignmentChanged() {
-                    settingRoot.syncValue();
-                }
-            }
-
-            Switch {
-                id: alignSwitch
-                anchors.centerIn: parent
-                implicitHeight: Scaler.s(32)
-                implicitWidth: Scaler.s(160)
-                accentColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.mauve) ? ThemeBackend.mauve : "#cba6f7"
-                baseColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.surface0) ? ThemeBackend.surface0 : "#313244"
-                textColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.text) ? ThemeBackend.text : "#cdd6f4"
-                activeTextColor: (typeof ThemeBackend !== "undefined" && ThemeBackend.crust) ? ThemeBackend.crust : "#11111b"
-                cornerRadius: (typeof ThemeBackend !== "undefined" && ThemeBackend.borderRadius !== undefined) ? ThemeBackend.borderRadius : 10
-                fontPixelSize: Scaler.s(11)
-                options: alignOptions.map(o => o.label || o.id)
-
-                onToggled: (idx) => {
-                    if (idx < 0 || idx >= alignOptions.length) return;
-                    let val = alignOptions[idx].id;
-                    let w = settingRoot.targetWidget;
-                    if (w) {
-                        w.lyricsAlignment = val;
-                        if (typeof w.alignment !== "undefined") w.alignment = val;
-                    }
-                    if (settingRoot.redactor) {
-                        if (typeof settingRoot.redactor.setWidgetProperty === "function") {
-                            settingRoot.redactor.setWidgetProperty("lyricsAlignment", val);
-                        } else if (typeof settingRoot.redactor.updateWidgetProperty === "function") {
-                            settingRoot.redactor.updateWidgetProperty(w, "lyricsAlignment", val);
-                        } else if (typeof settingRoot.redactor.saveConfig === "function") {
-                            settingRoot.redactor.saveConfig();
-                        } else if (typeof settingRoot.redactor.save === "function") {
-                            settingRoot.redactor.save();
-                        }
-                    }
-                }
-            }
+        },
+        {
+            id: "lineThickness",
+            type: "number",
+            property: "lineThickness",
+            row: "bottom",
+            variants: ["circle"],
+            defaultValue: 8,
+            min: 3,
+            max: 16,
+            step: 0.5,
+            decimals: 1
         }
-    }
+    ]
 
-    property var types: ({
+    readonly property var usageGraphSettings: registry.usageCircleSettings.concat([
+        {
+            id: "updatesPerMinute",
+            type: "dropdown",
+            property: "updatesPerMinute",
+            row: "bottom",
+            variants: ["graph"],
+            defaultValue: 30,
+            width: 110,
+            matchNearest: true,
+            suffix: I18n.t("widgets.settings.perMinute", "/min"),
+            options: [6, 10, 12, 15, 20, 30, 60]
+        }
+    ])
+
+    readonly property var categories: [
+        { id: "time", icon: String.fromCodePoint(0xF0150), name: I18n.t("widgets.redactor.category.time", "Time and text") },
+        { id: "media", icon: String.fromCodePoint(0xF075A), name: I18n.t("widgets.redactor.category.media", "Media") },
+        { id: "system", icon: String.fromCodePoint(0xF061A), name: I18n.t("widgets.redactor.category.system", "System") },
+        { id: "info", icon: String.fromCodePoint(0xF02FD), name: I18n.t("widgets.redactor.category.info", "Info") },
+        { id: "biteos", icon: String.fromCodePoint(0xF018D), name: "BITE-OS" }
+    ]
+
+    readonly property var types: ({
         "visualizer": {
             name: I18n.t("widgets.types.visualizer"),
             icon: String.fromCodePoint(0xF147D),
-            iconOffsetX: -2,
+            category: "media",
             defaultWidth: Math.round((Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0].width : 1920) / 2),
             defaultHeight: 180,
             defaultVariant: "bars",
@@ -306,11 +106,56 @@ QtObject {
                 }
             ]
         },
+        "snake": {
+            name: I18n.t("widgets.types.snake", "Snake"),
+            icon: String.fromCodePoint(0xF150E),
+            category: "media",
+            defaultWidth: Math.round((Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0].width : 1920) / 2),
+            defaultHeight: Math.round((Quickshell.screens && Quickshell.screens.length > 0 ? Quickshell.screens[0].height : 1080) / 2),
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/snake/SnakeFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") }
+            },
+            additionalSettings: [
+                {
+                    id: "fillScreen",
+                    icon: String.fromCodePoint(0xF004C),
+                    iconFontSize: 16,
+                    action: "fillScreen",
+                    row: "top",
+                    accentColor: "surface0",
+                    textColor: "mauve"
+                },
+                {
+                    id: "snakeLength",
+                    type: "number",
+                    property: "snakeLength",
+                    row: "bottom",
+                    defaultValue: 48,
+                    min: 16,
+                    max: 96,
+                    step: 4,
+                    decimals: 0
+                },
+                {
+                    id: "snakeSpeed",
+                    type: "number",
+                    property: "snakeSpeed",
+                    row: "bottom",
+                    defaultValue: 1,
+                    min: 0.25,
+                    max: 3,
+                    step: 0.25,
+                    decimals: 2,
+                    suffix: "×"
+                }
+            ]
+        },
         "time": {
             name: I18n.t("widgets.types.clock"),
             icon: String.fromCodePoint(0xF0954),
+            category: "time",
             defaultWidth: 250,
-            iconOffsetX: 0,
             defaultHeight: 120,
             defaultVariant: "digital",
             variants: {
@@ -319,12 +164,15 @@ QtObject {
                 "minimal":        { file: "faces/clock/ClockFaceMinimal.qml",        icon: "3", label: I18n.t("widgets.variants.minimal") },
                 "material":       { file: "faces/clock/ClockFaceMaterial.qml",       icon: "4", label: I18n.t("widgets.variants.material") },
                 "materialAnalog": { file: "faces/clock/ClockFaceMaterialAnalog.qml", icon: "5", label: I18n.t("widgets.variants.materialAnalog") },
-                "lumen":          { file: "faces/clock/ClockFaceMaterialLumen.qml",  icon: "6", label: I18n.t("widgets.variants.lumen") }
+                "lumen":          { file: "faces/clock/ClockFaceMaterialLumen.qml",  icon: "6", label: I18n.t("widgets.variants.lumen") },
+                "lockscreen":     { file: "faces/clock/ClockFaceLockscreen.qml",     icon: "7", label: I18n.t("widgets.variants.lockscreen", "Lockscreen") },
+                "stretched":      { file: "faces/clock/ClockFaceStretched.qml",      icon: "8", label: I18n.t("widgets.variants.stretched", "Stretched") }
             }
         },
         "music": {
             name: I18n.t("widgets.types.music"),
             icon: String.fromCodePoint(0xF0388),
+            category: "media",
             defaultWidth: 340,
             defaultHeight: 120,
             defaultVariant: "full",
@@ -332,47 +180,68 @@ QtObject {
                 "full":         { file: "faces/music/MusicFace.qml",             icon: "1", label: I18n.t("widgets.variants.full") },
                 "round":        { file: "faces/music/MusicFaceRound.qml",        icon: "2", label: I18n.t("widgets.variants.round") },
                 "lyrics":       { file: "faces/music/MusicFaceLyrics.qml",       icon: "3", label: I18n.t("widgets.variants.lyrics") },
-                "simpleLyrics": { file: "faces/music/MusicFaceLyricsSimple.qml", icon: "4", label: typeof I18n !== "undefined" ? I18n.t("widgets.variants.simpleLyrics", "Simple Lyrics") : "Simple Lyrics" }
+                "simpleLyrics": { file: "faces/music/MusicFaceLyricsSimple.qml", icon: "4", label: I18n.t("widgets.variants.simpleLyrics", "Simple lyrics") }
             },
             additionalSettings: [
                 {
                     id: "lyricsLines",
-                    name: typeof I18n !== "undefined" ? I18n.t("widgets.settings.lyricsLines", "Lines") : "Lines",
-                    icon: String.fromCodePoint(0xF0388),
-                    iconFontSize: 16,
-                    action: "lyricsLines",
-                    type: "custom",
-                    row: "top",
-                    variant: "simpleLyrics",
-                    variants: ["simpleLyrics"],
+                    type: "number",
                     property: "lyricsLines",
-                    from: 0,
-                    to: 4,
-                    stepSize: 1,
-                    accentColor: "surface0",
-                    textColor: "mauve",
-                    component: registry.lyricsLinesSelectorComponent
+                    row: "top",
+                    variants: ["simpleLyrics"],
+                    defaultValue: 1,
+                    min: 0,
+                    max: 4,
+                    step: 1,
+                    decimals: 0,
+                    specialZeroText: "0",
+                    mirrorProperties: ["linesBehind", "linesAfter"]
                 },
                 {
                     id: "lyricsAlignment",
-                    name: typeof I18n !== "undefined" ? I18n.t("widgets.settings.lyricsAlignment", "Alignment") : "Alignment",
-                    icon: String.fromCodePoint(0xF0765),
-                    iconFontSize: 16,
-                    action: "lyricsAlignment",
-                    type: "custom",
+                    type: "segmented",
+                    property: "lyricsAlignment",
                     row: "top",
                     variants: ["lyrics", "simpleLyrics"],
-                    property: "lyricsAlignment",
-                    accentColor: "surface0",
-                    textColor: "mauve",
-                    component: registry.lyricsAlignmentSelectorComponent
+                    defaultValue: "left",
+                    width: 160,
+                    height: 32,
+                    mirrorProperties: ["alignment"],
+                    options: [
+                        { value: "left", label: I18n.t("widgets.align.left", "Left") },
+                        { value: "center", label: I18n.t("widgets.align.center", "Center") },
+                        { value: "right", label: I18n.t("widgets.align.right", "Right") }
+                    ]
+                },
+                {
+                    id: "hideText",
+                    type: "toggle",
+                    property: "hideText",
+                    label: I18n.t("widgets.settings.hideText", "Hide text"),
+                    row: "bottom",
+                    variants: ["simpleLyrics"],
+                    defaultValue: false
+                },
+                {
+                    id: "continuous",
+                    type: "segmented",
+                    property: "continuous",
+                    row: "top",
+                    variants: ["round"],
+                    defaultValue: false,
+                    width: 190,
+                    height: 34,
+                    options: [
+                        { value: false, label: I18n.t("widgets.variants.bars", "Bars") },
+                        { value: true, label: I18n.t("widgets.variants.continuous", "Continuous") }
+                    ]
                 }
             ]
         },
         "weather": {
             name: I18n.t("widgets.types.weather"),
             icon: String.fromCodePoint(0xF0590),
-            iconOffsetX: 0,
+            category: "info",
             defaultWidth: 250,
             defaultHeight: 120,
             defaultVariant: "compact",
@@ -385,15 +254,16 @@ QtObject {
         "image": {
             name: I18n.t("widgets.types.image"),
             icon: String.fromCodePoint(0xF02E9),
-            iconOffsetX: -1,
+            category: "media",
             defaultWidth: 300,
             defaultHeight: 200,
             defaultVariant: "rect",
             requiresFilePicker: true,
+            picker: { kind: "image", property: "imagePath" },
             variants: {
                 "rect":    { file: "faces/image/ImageFaceRect.qml",    icon: "1", label: I18n.t("widgets.variants.rect") },
                 "rounded": { file: "faces/image/ImageFaceRounded.qml", icon: "2", label: I18n.t("widgets.variants.rounded") },
-                "round":   { file: "faces/image/ImageFaceRound.qml",   icon: "3", label: I18n.t("widgets.variants.round") }
+                "round":   { file: "faces/image/ImageFaceRound.qml",   icon: "3", label: I18n.t("widgets.variants.round"), circleMask: true }
             },
             additionalSettings: [
                 {
@@ -410,7 +280,7 @@ QtObject {
         "user": {
             name: I18n.t("widgets.types.user"),
             icon: String.fromCodePoint(0xF0004),
-            iconOffsetX: 0,
+            category: "system",
             defaultWidth: 260,
             defaultHeight: 140,
             defaultVariant: "default",
@@ -421,74 +291,142 @@ QtObject {
         "cpu": {
             name: I18n.t("quickactions.systemusage.cpu"),
             icon: String.fromCodePoint(0xF035B),
-            iconOffsetX: 0,
+            category: "system",
             defaultWidth: 180,
             defaultHeight: 130,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/usage/CpuFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
-            }
+                "default": { file: "faces/usage/UsageFaceBase.qml",       props: { metric: "cpu" }, icon: "1", label: I18n.t("widgets.variants.default") },
+                "circle":  { file: "faces/usage/UsageFaceCircleBase.qml", props: { metric: "cpu" }, icon: "2", label: I18n.t("widgets.variants.circle", "Circle") },
+                "graph":   { file: "faces/usage/UsageFaceGraphBase.qml",  props: { metric: "cpu" }, icon: "3", label: I18n.t("widgets.variants.graph", "Graph") }
+            },
+            additionalSettings: registry.usageGraphSettings
         },
         "ram": {
             name: I18n.t("quickactions.systemusage.ram"),
             icon: String.fromCodePoint(0xF035C),
-            iconOffsetX: 0,
+            category: "system",
             defaultWidth: 180,
             defaultHeight: 130,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/usage/RamFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
-            }
+                "default": { file: "faces/usage/UsageFaceBase.qml",       props: { metric: "ram" }, icon: "1", label: I18n.t("widgets.variants.default") },
+                "circle":  { file: "faces/usage/UsageFaceCircleBase.qml", props: { metric: "ram" }, icon: "2", label: I18n.t("widgets.variants.circle", "Circle") },
+                "graph":   { file: "faces/usage/UsageFaceGraphBase.qml",  props: { metric: "ram" }, icon: "3", label: I18n.t("widgets.variants.graph", "Graph") }
+            },
+            additionalSettings: registry.usageGraphSettings
         },
         "temp": {
             name: I18n.t("quickactions.systemusage.temp"),
             icon: String.fromCodePoint(0xF050F),
-            iconOffsetX: 0,
+            category: "system",
             defaultWidth: 180,
             defaultHeight: 130,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/usage/TempFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
-            }
+                "default": { file: "faces/usage/UsageFaceBase.qml",       props: { metric: "temp" }, icon: "1", label: I18n.t("widgets.variants.default") },
+                "circle":  { file: "faces/usage/UsageFaceCircleBase.qml", props: { metric: "temp" }, icon: "2", label: I18n.t("widgets.variants.circle", "Circle") },
+                "graph":   { file: "faces/usage/UsageFaceGraphBase.qml",  props: { metric: "temp" }, icon: "3", label: I18n.t("widgets.variants.graph", "Graph") }
+            },
+            additionalSettings: registry.usageGraphSettings
         },
         "disk": {
             name: I18n.t("quickactions.systemusage.disk"),
             icon: String.fromCodePoint(0xF02CA),
-            iconOffsetX: 0,
+            category: "system",
             defaultWidth: 180,
             defaultHeight: 130,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/usage/DiskFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
-            }
+                "default": { file: "faces/usage/UsageFaceBase.qml",       props: { metric: "disk" }, icon: "1", label: I18n.t("widgets.variants.default") },
+                "circle":  { file: "faces/usage/UsageFaceCircleBase.qml", props: { metric: "disk" }, icon: "2", label: I18n.t("widgets.variants.circle", "Circle") }
+            },
+            additionalSettings: registry.usageCircleSettings
         },
         "battery": {
             name: I18n.t("widgets.types.battery"),
             icon: String.fromCodePoint(0xF0079),
-            iconOffsetX: 1,
+            category: "system",
             defaultWidth: 260,
             defaultHeight: 90,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/battery/BatteryFace.qml", icon: "1", label: I18n.t("widgets.variants.default") }
-            }
+                "default": { file: "faces/battery/BatteryFace.qml", icon: "1", label: I18n.t("widgets.variants.default") },
+                "circle":  { file: "faces/battery/BatteryFaceCircle.qml", icon: "2", label: I18n.t("widgets.variants.circle", "Circle") }
+            },
+            additionalSettings: registry.usageCircleSettings
         },
         "github": {
-            name: typeof I18n !== "undefined" ? I18n.t("widgets.types.github", "GitHub") : "GitHub",
+            name: I18n.t("widgets.types.github", "GitHub"),
             icon: String.fromCodePoint(0xF02A4),
-            iconOffsetX: -1,
+            category: "info",
             defaultWidth: 540,
             defaultHeight: 180,
             defaultVariant: "default",
             variants: {
-                "default": { file: "faces/github/GithubFace.qml", icon: "1", label: typeof I18n !== "undefined" ? I18n.t("widgets.variants.default", "Default") : "Default" }
+                "default": { file: "faces/github/GithubFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") }
             }
         },
-        // ── BITE-OS modification: our own widget faces (plain names: I18n.t
-        // has no fallback, and these would otherwise need 10 language files)
+        "notes": {
+            name: I18n.t("widgets.types.notes", "Notes"),
+            icon: String.fromCodePoint(0xF039E),
+            category: "time",
+            defaultWidth: 300,
+            defaultHeight: 280,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/notes/NotesFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") }
+            }
+        },
+        "timer": {
+            name: I18n.t("quickactions.tabs.timer", "Timer"),
+            icon: String.fromCodePoint(0xF051B),
+            category: "time",
+            defaultWidth: 360,
+            defaultHeight: 280,
+            defaultVariant: "timer",
+            variants: {
+                "timer":     { file: "faces/timer/TimerFace.qml", props: { fixedMode: 0 }, icon: "1", label: I18n.t("quickactions.timer.tabs.timer", "Timer") },
+                "stopwatch": { file: "faces/timer/TimerFace.qml", props: { fixedMode: 1 }, icon: "2", label: I18n.t("quickactions.timer.tabs.stopwatch", "Stopwatch") },
+                "pomodoro":  { file: "faces/timer/TimerFace.qml", props: { fixedMode: 2 }, icon: "3", label: I18n.t("quickactions.timer.tabs.pomodoro", "Pomodoro") }
+            }
+        },
+        "text": {
+            name: I18n.t("widgets.types.text", "Text"),
+            icon: String.fromCodePoint(0xF0284),
+            category: "time",
+            defaultWidth: 320,
+            defaultHeight: 90,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/text/TextFace.qml", icon: "1", label: I18n.t("widgets.variants.default", "Default") }
+            },
+            additionalSettings: [
+                {
+                    id: "textContent",
+                    type: "text",
+                    property: "textContent",
+                    placeholder: I18n.t("widgets.text.placeholder", "Enter text"),
+                    row: "bottom",
+                    defaultValue: "",
+                    width: 240
+                },
+                {
+                    id: "fontFamily",
+                    type: "font",
+                    property: "fontFamily",
+                    placeholder: I18n.t("guide.theme.font.select"),
+                    defaultLabel: I18n.t("widgets.variants.default", "Default"),
+                    row: "top",
+                    defaultValue: "",
+                    width: 200
+                }
+            ]
+        },
         "dedsec": {
             name: "Dedsec monitor",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF018D),
             iconOffsetX: 0,
             defaultWidth: 380,
@@ -503,6 +441,7 @@ QtObject {
         "matrix": {
             name: "Matrix rain",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF0628),
             iconOffsetX: 0,
             defaultWidth: 320,
@@ -517,6 +456,7 @@ QtObject {
         "rice": {
             name: "Rice switcher",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF03D8),
             iconOffsetX: 0,
             defaultWidth: 300,
@@ -530,6 +470,7 @@ QtObject {
         "ricesaves": {
             name: "Rice saves",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF02DA),
             iconOffsetX: 0,
             defaultWidth: 300,
@@ -542,6 +483,7 @@ QtObject {
         "widgetsaves": {
             name: "Widget layouts",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF0570),
             iconOffsetX: 0,
             defaultWidth: 320,
@@ -554,6 +496,7 @@ QtObject {
         "workspacemap": {
             name: "Workspace map",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF0A07),
             iconOffsetX: 0,
             defaultWidth: 420,
@@ -566,6 +509,7 @@ QtObject {
         "proctop": {
             name: "Process top",
             biteos: true,
+            category: "biteos",
             icon: String.fromCodePoint(0xF0128),
             iconOffsetX: 0,
             defaultWidth: 400,
@@ -760,50 +704,30 @@ QtObject {
         };
     }
 
-    function registerType(typeId, def) {
-        if (!typeId || !def) return;
-        let updated = Object.assign({}, types);
-        updated[typeId] = def;
-        types = updated;
-    }
-
-    function unregisterType(typeId) {
-        if (!types[typeId]) return;
-        let updated = Object.assign({}, types);
-        delete updated[typeId];
-        types = updated;
-    }
-
-    function toolbarComponent(type) {
+    function _variantEntry(type, variant) {
         let t = types[type];
-        if (t && t.toolbarComponent) {
-            return t.toolbarComponent;
-        }
-        return defaultToolbarButtonComponent;
+        if (!t || !t.variants) return null;
+        return t.variants[variant] || t.variants[t.defaultVariant] || null;
     }
 
     function faceFile(type, variant) {
-        let t = types[type];
-        if (!t) return "";
-        let v = t.variants[variant] || t.variants[t.defaultVariant];
+        let v = _variantEntry(type, variant);
         return v ? Qt.resolvedUrl(v.file) : "";
     }
 
-    function faceComponent(type, variant) {
+    function variantProps(type, variant) {
+        let v = _variantEntry(type, variant);
+        return (v && v.props) ? v.props : null;
+    }
+
+    function variantCircleMask(type, variant) {
+        let v = _variantEntry(type, variant);
+        return !!(v && v.circleMask);
+    }
+
+    function pickerFor(type) {
         let t = types[type];
-        if (!t) return null;
-        let vKey = (variant && t.variants && t.variants[variant]) ? variant : t.defaultVariant;
-        let cacheKey = type + "_" + vKey;
-        if (componentCache[cacheKey]) {
-            return componentCache[cacheKey];
-        }
-        let fileUrl = faceFile(type, vKey);
-        if (!fileUrl) return null;
-        let comp = Qt.createComponent(fileUrl);
-        if (comp) {
-            componentCache[cacheKey] = comp;
-        }
-        return comp;
+        return (t && t.picker) ? t.picker : null;
     }
 
     function variantList(type) {

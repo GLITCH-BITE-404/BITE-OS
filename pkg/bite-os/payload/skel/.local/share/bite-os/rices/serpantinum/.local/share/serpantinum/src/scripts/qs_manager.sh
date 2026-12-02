@@ -26,16 +26,13 @@ log_widget_launch() {
     local target="$1"
     [[ -z "$target" ]] && return
 
-    local rank_script="$SCRIPT_DIR/../quickshell/launcher/app_rank.py"
-    [[ -f "$rank_script" ]] || rank_script="$HOME/.config/quickshell/launcher/app_rank.py"
-
     local app_name="$target"
     if command -v t &>/dev/null; then
         case "$target" in
             wallpaper) app_name="$(t "widgets.wallpaper.name")" ;;
             network) app_name="$(t "widgets.network.name")" ;;
             volume) app_name="$(t "widgets.volume.name")" ;;
-            guide) app_name="$(t "widgets.guide.name")" ;;
+            settings) app_name="$(t "widgets.guide.name")" ;;
             calendar) app_name="$(t "widgets.calendar.name")" ;;
             music) app_name="$(t "widgets.music.name")" ;;
             notifications) app_name="$(t "widgets.notifications.name")" ;;
@@ -43,10 +40,10 @@ log_widget_launch() {
         esac
     fi
 
-    if [[ -f "$rank_script" ]]; then
-        python3 "$rank_script" --log-launch --name "$target" >/dev/null 2>&1 &
+    if command -v serpantinum-core &>/dev/null; then
+        serpantinum-core launcher log "$target" >/dev/null 2>&1 &
         if [[ -n "$app_name" && "$app_name" != "$target" && "$app_name" != "widgets."* ]]; then
-            python3 "$rank_script" --log-launch --name "$app_name" >/dev/null 2>&1 &
+            serpantinum-core launcher log "$app_name" >/dev/null 2>&1 &
         fi
     fi
 }
@@ -85,6 +82,18 @@ if [[ "$ACTION" =~ ^[0-9]+$ ]]; then
         else
             niri msg action focus-workspace "$ACTION" >/dev/null 2>&1 &
         fi
+    elif [[ "$DE" == *"mango"* ]] || [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
+        if [[ "$TARGET" == "move" ]]; then
+            { mmsg dispatch "tag,$ACTION" && mmsg dispatch "view,$ACTION"; } >/dev/null 2>&1 &
+        else
+            mmsg dispatch "view,$ACTION" >/dev/null 2>&1 &
+        fi
+    elif [[ "$DE" == *"umbriel"* ]] || [[ -n "${UMBRIEL_SOCKET:-}" ]]; then
+        if [[ "$TARGET" == "move" ]]; then
+            { umbriel msg window-move-to-workspace "$ACTION" 2>/dev/null || umbriel msg "window-move-to-workspace:$ACTION"; } >/dev/null 2>&1 &
+        else
+            { umbriel msg workspace-switch "$ACTION" 2>/dev/null || umbriel msg "workspace-switch:$ACTION"; } >/dev/null 2>&1 &
+        fi
     elif [[ "$DE" == *"sway"* ]] || [[ -n "${SWAYSOCK:-}" ]]; then
         if [[ "$TARGET" == "move" ]]; then
             swaymsg move container to workspace number "$ACTION" >/dev/null 2>&1 &
@@ -93,9 +102,9 @@ if [[ "$ACTION" =~ ^[0-9]+$ ]]; then
         fi
     else
         if [[ "$TARGET" == "move" ]]; then
-            hyprctl dispatch movetoworkspace "$ACTION" >/dev/null 2>&1 || hyprctl dispatch 'hl.dsp.window.move({ workspace = "'"$ACTION"'" })' >/dev/null 2>&1 &
+            { [ "$(hyprctl dispatch movetoworkspace "$ACTION" 2>/dev/null)" = ok ] || hyprctl dispatch 'hl.dsp.window.move({ workspace = "'"$ACTION"'" })' >/dev/null 2>&1; } &
         else
-            hyprctl dispatch workspace "$ACTION" >/dev/null 2>&1 || hyprctl dispatch 'hl.dsp.focus({ workspace = "'"$ACTION"'" })' >/dev/null 2>&1 &
+            { [ "$(hyprctl dispatch workspace "$ACTION" 2>/dev/null)" = ok ] || hyprctl dispatch 'hl.dsp.focus({ workspace = "'"$ACTION"'" })' >/dev/null 2>&1; } &
         fi
     fi
 
@@ -113,8 +122,6 @@ export MAGICK_THREAD_LIMIT=1
 QS_NETWORK_CACHE="$QS_CACHE_NETWORK"
 NETWORK_MODE_FILE="$QS_NETWORK_CACHE/mode"
 
-QS_GUIDE_CACHE="$QS_CACHE_GUIDE"
-GUIDE_MODE_FILE="$QS_GUIDE_CACHE/last_tab.txt"
 
 MANIFEST="$THUMB_DIR/.manifest"
 
@@ -204,16 +211,37 @@ if [[ "$ACTION" == "close" ]]; then
     exit 0
 fi
 
+if [[ ( "$ACTION" == "open" || "$ACTION" == "toggle" ) && "$TARGET" == "autohide" ]]; then
+    echo "qs_manager: 'msg $ACTION autohide' is deprecated, use 'msg bar autohide' instead" >&2
+    ACTION="bar"
+fi
+
+case "$ACTION $TARGET" in
+    "notifications clear"|"network airplane"|"bar autohide")
+        send_qs_ipc "$ACTION" "$TARGET" ""
+        exit 0
+        ;;
+esac
+
+if [[ "$ACTION" == "guide" || "$ACTION" == "settings" ]]; then
+    [[ "$ACTION" == "guide" ]] && echo "qs_manager: 'guide' is deprecated, use 'settings' instead" >&2
+    SUBTARGET="$TARGET"
+    TARGET="settings"
+    ACTION="open"
+fi
+
+if [[ ( "$ACTION" == "open" || "$ACTION" == "toggle" ) && ( "$TARGET" == "settings" || "$TARGET" == "guide" ) ]]; then
+    [[ "$TARGET" == "guide" ]] && echo "qs_manager: 'guide' is deprecated, use 'settings' instead" >&2
+    log_widget_launch "settings" &
+    exec bash "$SCRIPT_DIR/settings.sh" "$ACTION" "$SUBTARGET"
+fi
+
 if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
     log_widget_launch "$TARGET" &
     case "$TARGET" in
         network)
             [[ -d "$QS_NETWORK_CACHE" ]] || mkdir -p "$QS_NETWORK_CACHE"
             [[ -n "$SUBTARGET" ]] && echo "$SUBTARGET" > "$NETWORK_MODE_FILE"
-            ;;
-        guide)
-            [[ -d "$QS_GUIDE_CACHE" ]] || mkdir -p "$QS_GUIDE_CACHE"
-            [[ -n "$SUBTARGET" ]] && echo "$SUBTARGET" > "$GUIDE_MODE_FILE"
             ;;
         wallpaper)
             handle_wallpaper_prep

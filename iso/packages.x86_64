@@ -281,6 +281,9 @@ caelestia-shell
 libcava
 qt6-m3shapes-git
 caelestia-cli
+serpantinum-core
+serpantinum-audio
+serpantinum-gamma
 # --- live installer kiosk: boot straight into Calamares, no Hyprland ---
 cage
 acl

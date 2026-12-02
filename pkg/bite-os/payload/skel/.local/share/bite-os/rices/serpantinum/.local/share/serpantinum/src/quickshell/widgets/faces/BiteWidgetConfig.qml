@@ -1,9 +1,3 @@
-// ◈ BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia Miroshnichenko).
-// Shared, live reader for the BITE-OS widgets' own settings file
-// (~/.config/serpantinum/bite-widgets.json, rice-managed so it saves with the
-// rice). Every BITE-OS face drops one of these in and asks
-// `bcfg.get("riceSaves.count", 2)`; edits from the Widgets settings tab apply
-// instantly. A missing or broken file just means defaults.
 import QtQuick
 import Quickshell
 import Quickshell.Io

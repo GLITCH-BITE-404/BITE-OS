@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# keybind-edit — read/modify the keybinds in ~/.config/hypr/settings.json.
-#
-# settings.json is the single source of truth: settings_watcher.sh regenerates
-# config/keybindings.conf from it and reloads hyprland. So NEVER hand-edit the
-# .conf — write here and the rest follows automatically.
-#
-# Usage:
-#   keybind-edit.sh list                       JSON array of {i,type,mods,key,dispatcher,command}
-#   keybind-edit.sh set <i> <mods> <key> <dispatcher> <command>
-#   keybind-edit.sh add <mods> <key> <dispatcher> <command>
-#   keybind-edit.sh delete <i>
-#   keybind-edit.sh restore                    revert to the last backup
-#
-# Every write snapshots settings.json first (keeps the 20 most recent).
 
 set -uo pipefail
 
@@ -31,12 +13,9 @@ jq -e . "$SETTINGS" >/dev/null 2>&1 || die "settings.json is not valid JSON"
 
 snapshot() {
     cp -a "$SETTINGS" "$BACKUP_DIR/settings-$(date +%Y%m%d-%H%M%S).json"
-    # keep the newest 20
     ls -1t "$BACKUP_DIR"/settings-*.json 2>/dev/null | tail -n +21 | while read -r f; do rm -f "$f"; done
 }
 
-# Write atomically, and only if the result is still valid JSON. A truncated
-# settings.json would leave the desktop with no keybinds at all.
 commit() {
     local tmp="$1"
     jq -e . "$tmp" >/dev/null 2>&1 || { rm -f "$tmp"; die "refusing to write invalid JSON"; }

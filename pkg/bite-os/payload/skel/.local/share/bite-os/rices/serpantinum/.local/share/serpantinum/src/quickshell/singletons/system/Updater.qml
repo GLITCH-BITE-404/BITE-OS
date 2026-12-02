@@ -79,26 +79,22 @@ Item {
 
     function sendNotification() {
         let serpDir = (typeof Caching !== "undefined" && Caching.serpantinumDir) ? Caching.serpantinumDir : "";
-        let guideDir = (typeof Caching !== "undefined") ? Caching.getCacheDir("guide") : "";
         let appName = I18n.t("updater.notification.app_name");
         let actionText = I18n.t("updater.notification.action_open_guide");
         let notifTitle = I18n.t("updater.notification.update_available_title", { "remote": root.remoteVersion });
         let notifBody = I18n.t("updater.notification.update_available_body", { "local": root.localVersion });
-        let actionArg = "default=" + actionText;
-
-        let script = 'if command -v notify-send >/dev/null 2>&1; then ' +
-            'ACTION=$(notify-send -a "' + appName.replace(/"/g, '\\"') + '" ' +
-            '-i "software-update-available" ' +
-            '-A "' + actionArg.replace(/"/g, '\\"') + '" ' +
-            '"' + notifTitle.replace(/"/g, '\\"') + '" ' +
-            '"' + notifBody.replace(/"/g, '\\"') + '"); ' +
-            'if [ "$ACTION" = "default" ]; then ' +
-            'echo "about" > "' + guideDir + '/last_tab.txt"; ' +
-            'DIR="' + serpDir + '"; ' +
-            'if [ -n "$DIR" ] && [ -f "$DIR/scripts/qs_manager.sh" ]; then ' +
-            'bash "$DIR/scripts/qs_manager.sh" toggle guide; ' +
-            'fi; fi; fi';
-        Quickshell.execDetached(["bash", "-c", script]);
+        SysNotif.send({
+            app: appName,
+            title: notifTitle,
+            body: notifBody,
+            icon: "software-update-available",
+            action: "default=" + actionText,
+            onAction: function(act) {
+                if (act === "default" && serpDir) {
+                    Quickshell.execDetached(["bash", "-c", "[ -f \"$1/scripts/settings.sh\" ] && exec bash \"$1/scripts/settings.sh\" open about", "_", serpDir]);
+                }
+            }
+        });
     }
 
     function checkUpdate() {
@@ -157,13 +153,6 @@ Item {
         }
     }
 
-    // ── BITE-OS modification ───────────────────────────────────────────
-    // Upstream checks for serpantinum updates on startup and hourly, and the
-    // resulting notification leads to the About page's update button. On
-    // BITE-OS that path is destructive (see AboutTab.qml), and this rice is
-    // pinned to the upstream version it ships (src/version.txt) on purpose.
-    // Both timers are disabled; updates go through the BITE-OS updater
-    // (Super+U) instead.
     Timer {
         id: startupTimer
         interval: 500

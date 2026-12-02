@@ -1,11 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Rice vault controls: save the current look/keybinds into
-//  the vault, roll back, or swap to another rice.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -18,9 +10,10 @@ Item {
     id: biteTabRoot
     required property var rootObj
     required property int tabIndex
+    property int subTabIndex: 0
 
     anchors.fill: parent
-    visible: rootObj.currentTab === tabIndex
+    visible: rootObj.currentTab === tabIndex && rootObj.currentSubTab === subTabIndex
     opacity: visible ? 1.0 : 0.0
     property real slideY: visible ? 0 : rootObj.s(10)
 
@@ -37,15 +30,6 @@ Item {
     property int historyLimit: 10
     ListModel { id: riceHistory }
 
-    // Read the snapshots straight off disk rather than parsing `rice log`
-    // output -- that output is coloured for humans and would break the moment
-    // its formatting changes. meta.txt travels with each snapshot.
-    //
-    // BITE-OS: a snapshot folder is named after the save that REPLACED it,
-    // while its meta.txt (label + saved=) belongs to the save it holds -- so
-    // showing the folder time put every label next to the wrong time, and the
-    // newest save (the vault itself) never showed at all. Now: current save on
-    // top, then every snapshot by its own saved= time, newest first.
     Process {
         id: riceLogProc
         running: false
@@ -62,7 +46,6 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 riceHistory.clear();
-                // YYYYMMDD-HHMMSS -> MM/DD HH:MM
                 function when(s) {
                     let b = (s || "").split("-");
                     return (b.length === 2 && b[0].length === 8 && b[1].length >= 4)
@@ -133,10 +116,6 @@ Item {
         actionProc.running = true;
     }
 
-    // ── BITE-OS modification ──────────────────────────────────────────
-    // Header and the snapshot/switch controls stay put; only the saved-
-    // states list scrolls. One ScrollView around everything pushed the
-    // switch buttons off-screen as soon as the history grew.
     ColumnLayout {
         anchors.fill: parent
         spacing: rootObj.s(14)
@@ -224,7 +203,6 @@ Item {
             iconFontSize: rootObj.s(16)
             fillDuration: 900
             onTriggered: {
-                // single-quote the label so spaces and punctuation survive
                 let lbl = biteTabRoot.saveLabel.replace(/'/g, "'\\''");
                 let m = lbl.trim() !== "" ? (" -m '" + lbl + "'") : "";
                 biteTabRoot.runAction("Saved rice",
@@ -300,7 +278,6 @@ Item {
                                     font.bold: model.iscur
                                     color: ThemeBackend.text
                                 }
-                                // BITE-OS: the save that's in the vault right now
                                 Rectangle {
                                     visible: model.iscur
                                     implicitWidth: curBadge.implicitWidth + rootObj.s(12)
@@ -337,9 +314,6 @@ Item {
                             cornerRadius: ThemeBackend.borderRadius
                             accentColor: ThemeBackend.surface0
                             textColor: ThemeBackend.peach
-                            // restore only rewrites the vault entry; nothing live
-                            // changes until a swap, which is what makes it safe to
-                            // click from here.
                             onTriggered: biteTabRoot.runAction("Restored " + model.sid,
                                 "~/.config/glitch/bin/rice restore '" + model.sid + "'")
                         }
@@ -377,8 +351,6 @@ Item {
                     color: ThemeBackend.text
                 }
                 Text {
-                    // every save and every swap writes a full copy, so
-                    // without a cap the vault grows without bound
                     text: "older ones are removed automatically on save and swap"
                     font.family: ThemeBackend.fontFamily
                     font.pixelSize: rootObj.s(10)
@@ -404,10 +376,6 @@ Item {
                 cornerRadius: ThemeBackend.borderRadius
                 fontFamily: ThemeBackend.fontFamily
                 fontPixelSize: rootObj.s(11)
-                // NumberSelector has no custom valueChanged signal, so this
-                // is the auto-generated property signal and `val` is
-                // undefined -- which sent `rice limit undefined` and was
-                // rejected silently. Fall back to `value`, as IdleTab does.
                 onValueChanged: function(val) {
                     let num = (typeof val === "number" && !isNaN(val)) ? val : value;
                     let n = Math.round(num);

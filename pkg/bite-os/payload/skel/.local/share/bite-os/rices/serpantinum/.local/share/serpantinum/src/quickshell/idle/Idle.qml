@@ -8,16 +8,10 @@ import "../"
 Item {
     id: idleRoot
 
-    property bool isNiri: {
-        let de = (typeof SystemInfo !== "undefined" && SystemInfo.desktopEnv) ? SystemInfo.desktopEnv.toLowerCase() : "";
-        if (de.indexOf("niri") !== -1) return true;
-        let xdg = (typeof Quickshell !== "undefined" && Quickshell.env) ? (Quickshell.env("XDG_CURRENT_DESKTOP") || "") : "";
-        return xdg.toLowerCase().indexOf("niri") !== -1;
-    }
-
     property var defaultIdleSettings: ({
         "enabled": false,
         "manualInhibit": false,
+        "lockOnSleep": true,
         "actions": {
             "dim": {
                 "id": "dim",
@@ -82,6 +76,107 @@ Item {
         return idleRoot.defaultIdleSettings;
     }
 
+    property bool caffeineActive: false
+    property double caffeineStartTime: 0
+    property double caffeineEndTime: 0
+    property int caffeineSecondsLeft: 0
+    property int caffeineMinutesLeft: caffeineSecondsLeft > 0 ? Math.max(1, Math.ceil(caffeineSecondsLeft / 60)) : 0
+
+    function _persistCaffeine(enabled) {
+        if (typeof Config === "undefined") return;
+        let idleObj = Object.assign({}, Config.getSetting("idle", {}));
+        idleObj.manualInhibit = enabled;
+        idleObj.caffeineStartTime = enabled ? idleRoot.caffeineStartTime : 0;
+        idleObj.caffeineEndTime = enabled ? idleRoot.caffeineEndTime : 0;
+        Config.setSetting("idle", idleObj);
+    }
+
+    function _updateCaffeineRemaining() {
+        if (!idleRoot.caffeineActive || idleRoot.caffeineEndTime <= 0) {
+            idleRoot.caffeineSecondsLeft = 0;
+            return;
+        }
+        let diff = Math.round((idleRoot.caffeineEndTime - Date.now()) / 1000);
+        if (diff <= 0) {
+            idleRoot.caffeineSecondsLeft = 0;
+            idleRoot.disableCaffeine();
+        } else {
+            idleRoot.caffeineSecondsLeft = diff;
+        }
+    }
+
+    function enableCaffeine(minutes) {
+        let now = Date.now();
+        let mins = (minutes !== undefined && minutes !== null) ? Number(minutes) : 0;
+        let durationMs = mins > 0 ? Math.round(mins * 60 * 1000) : 0;
+        idleRoot.caffeineStartTime = now;
+        idleRoot.caffeineEndTime = durationMs > 0 ? now + durationMs : 0;
+        idleRoot.caffeineActive = true;
+        idleRoot._updateCaffeineRemaining();
+        idleRoot._persistCaffeine(true);
+    }
+
+    function increaseCaffeine(minutes) {
+        let addMins = (minutes !== undefined && minutes !== null && Number(minutes) > 0) ? Number(minutes) : 60;
+        let addMs = Math.round(addMins * 60 * 1000);
+        let now = Date.now();
+        if (!idleRoot.caffeineActive || idleRoot.caffeineEndTime <= now) {
+            idleRoot.enableCaffeine(addMins);
+        } else {
+            idleRoot.caffeineEndTime += addMs;
+            idleRoot._updateCaffeineRemaining();
+            idleRoot._persistCaffeine(true);
+        }
+    }
+
+    function disableCaffeine() {
+        idleRoot.caffeineActive = false;
+        idleRoot.caffeineStartTime = 0;
+        idleRoot.caffeineEndTime = 0;
+        idleRoot.caffeineSecondsLeft = 0;
+        idleRoot._persistCaffeine(false);
+    }
+
+    function toggleCaffeine() {
+        if (idleRoot.caffeineActive) {
+            idleRoot.disableCaffeine();
+        } else {
+            idleRoot.enableCaffeine(0);
+        }
+    }
+
+    function syncCaffeineFromConfig() {
+        if (typeof Config === "undefined") return;
+        let idleObj = Config.getSetting("idle", {}) || {};
+        let endTime = Number(idleObj.caffeineEndTime) || 0;
+        if (!idleObj.manualInhibit) {
+            idleRoot.caffeineActive = false;
+            idleRoot.caffeineStartTime = 0;
+            idleRoot.caffeineEndTime = 0;
+            idleRoot.caffeineSecondsLeft = 0;
+        } else if (endTime > 0 && endTime <= Date.now()) {
+            idleRoot.disableCaffeine();
+        } else {
+            idleRoot.caffeineStartTime = Number(idleObj.caffeineStartTime) || 0;
+            idleRoot.caffeineEndTime = endTime;
+            idleRoot.caffeineActive = true;
+            idleRoot._updateCaffeineRemaining();
+        }
+    }
+
+    Timer {
+        id: caffeineTimer
+        interval: 1000
+        repeat: true
+        running: idleRoot.caffeineActive && idleRoot.caffeineEndTime > 0
+        triggeredOnStart: true
+        onTriggered: idleRoot._updateCaffeineRemaining()
+    }
+
+    Component.onCompleted: {
+        idleRoot.syncCaffeineFromConfig();
+    }
+
     Connections {
         target: typeof Config !== "undefined" ? Config : null
         function onSettingsLoaded() {
@@ -93,14 +188,20 @@ Item {
                 }
                 return idleRoot.defaultIdleSettings;
             });
+            idleRoot.syncCaffeineFromConfig();
+        }
+        function onRawSettingsChanged() {
+            idleRoot.syncCaffeineFromConfig();
         }
     }
 
     property bool idleEnabled: idleSettings && idleSettings.enabled !== undefined ? idleSettings.enabled : false
-    property bool manualInhibit: idleSettings && idleSettings.manualInhibit !== undefined ? idleSettings.manualInhibit : false
+    property bool manualInhibit: idleRoot.caffeineActive
     property bool isIdleSystemActive: idleEnabled && !manualInhibit
+    property bool lockOnSleep: idleSettings && idleSettings.lockOnSleep !== undefined ? idleSettings.lockOnSleep : true
     property bool isDimmed: false
     property bool isLocked: false
+    property var dpmsOffAction: null
 
     property bool isMediaPlaying: {
         try {
@@ -110,28 +211,43 @@ Item {
         }
     }
 
-    // Set while an app asks org.freedesktop.ScreenSaver not to lock (games, Steam, Wine)
     property bool isAppInhibited: false
 
     Process {
-        id: screensaverProc
+        id: idleHelperProc
         running: Caching.qsDir !== ""
-        command: ["python3", Caching.qsDir + "/idle/screensaver_inhibit.py"]
+        stdinEnabled: true
+        command: ["serpantinum-core", "watch", "idle", Caching.getRunDir("lock") + "/locked"]
         stdout: SplitParser {
-            onRead: data => idleRoot.isAppInhibited = data.trim() === "1"
+            onRead: data => {
+                let line = data.trim();
+                if (line === "inhibit 1") idleRoot.isAppInhibited = true;
+                else if (line === "inhibit 0") idleRoot.isAppInhibited = false;
+                else if (line === "sleep" && idleRoot.lockOnSleep) idleRoot.lockSession(true);
+                else if (line === "wake") {
+                    idleRoot.reauthLockSession();
+                    idleRoot.restoreDpmsAfterWake();
+                }
+            }
         }
+        onStarted: idleRoot.syncSleepLock()
         onExited: (exitCode, exitStatus) => {
             idleRoot.isAppInhibited = false;
-            // 0 means python-jeepney is missing, no point in retrying
-            if (exitCode !== 0) screensaverRestartTimer.restart();
+            if (exitCode !== 0) idleHelperRestartTimer.restart();
         }
     }
 
     Timer {
-        id: screensaverRestartTimer
+        id: idleHelperRestartTimer
         interval: 10000
-        onTriggered: screensaverProc.running = true
+        onTriggered: idleHelperProc.running = true
     }
+
+    function syncSleepLock() {
+        if (idleHelperProc.running) idleHelperProc.write("sleep-lock " + (idleRoot.lockOnSleep ? "on" : "off") + "\n");
+    }
+
+    onLockOnSleepChanged: syncSleepLock()
 
     property var allActions: {
         let list = [];
@@ -212,8 +328,14 @@ Item {
         }
     }
 
-    function lockSession() {
-        Quickshell.execDetached(["bash", Caching.serpantinumDir + "/scripts/lock.sh"]);
+    function lockSession(isStatic) {
+        let cmd = ["bash", Caching.serpantinumDir + "/scripts/lock.sh"];
+        if (isStatic === true) cmd.push("--static");
+        Quickshell.execDetached(cmd);
+    }
+
+    function reauthLockSession() {
+        Quickshell.execDetached(["bash", Caching.serpantinumDir + "/scripts/lock.sh", "--reauth"]);
     }
 
     function performLock() {
@@ -222,18 +344,38 @@ Item {
     }
 
     function dpmsOff() {
-        if (idleRoot.isNiri) {
-            Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"]);
-        } else {
-            Quickshell.execDetached(["sh", "-c", "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })' 2>/dev/null || hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })' 2>/dev/null || hyprctl dispatch dpms off"]);
-        }
+        Compositor.setDpms(false);
     }
 
     function dpmsOn() {
-        if (idleRoot.isNiri) {
-            Quickshell.execDetached(["niri", "msg", "action", "power-on-monitors"]);
+        Compositor.setDpms(true);
+    }
+
+    function restoreDpms(actionObj) {
+        if (actionObj.resumeCommand && actionObj.resumeCommand.trim().length > 0) {
+            idleRoot.runCmd(actionObj.resumeCommand);
         } else {
-            Quickshell.execDetached(["sh", "-c", "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })' 2>/dev/null || hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' 2>/dev/null || hyprctl dispatch dpms on"]);
+            idleRoot.dpmsOn();
+        }
+    }
+
+    function restoreDpmsAfterWake() {
+        let actionObj = idleRoot.dpmsOffAction;
+        if (!actionObj) return;
+        idleRoot.dpmsOffAction = null;
+        idleRoot.restoreDpms(actionObj);
+        dpmsWakeRetryTimer.actionObj = actionObj;
+        dpmsWakeRetryTimer.restart();
+    }
+
+    Timer {
+        id: dpmsWakeRetryTimer
+        interval: 2000
+        repeat: false
+        property var actionObj: null
+        onTriggered: {
+            if (actionObj) idleRoot.restoreDpms(actionObj);
+            actionObj = null;
         }
     }
 
@@ -243,101 +385,96 @@ Item {
         }
     }
 
+    readonly property var builtInActionHandlers: ({
+        "dim": {
+            trigger: function(actionObj) {
+                if (idleRoot.isLocked) return;
+                idleRoot.runCmd(actionObj.beforeCommand);
+                idleRoot.isDimmed = true;
+                idleRoot.runCmd(actionObj.command);
+            },
+            resume: function(actionObj) {
+                idleRoot.isDimmed = false;
+                idleRoot.runCmd(actionObj.resumeCommand);
+            }
+        },
+        "lock": {
+            trigger: function(actionObj) {
+                idleRoot.teardownVisualStates();
+                idleRoot.runCmd(actionObj.beforeCommand);
+                frameSettleTimer.pendingCallback = function() {
+                    idleRoot.performLock();
+                    idleRoot.runCmd(actionObj.command);
+                };
+                frameSettleTimer.restart();
+            },
+            resume: function(actionObj) {
+                frameSettleTimer.stop();
+                idleRoot.isLocked = false;
+                idleRoot.runCmd(actionObj.resumeCommand);
+            }
+        },
+        "dpms": {
+            trigger: function(actionObj) {
+                idleRoot.teardownVisualStates();
+                idleRoot.runCmd(actionObj.beforeCommand);
+                idleRoot.dpmsOffAction = actionObj;
+                idleRoot.dpmsOff();
+                idleRoot.runCmd(actionObj.command);
+            },
+            resume: function(actionObj) {
+                dpmsWakeRetryTimer.stop();
+                if (!idleRoot.dpmsOffAction) return;
+                idleRoot.dpmsOffAction = null;
+                idleRoot.restoreDpms(actionObj);
+            }
+        },
+        "suspend": {
+            trigger: function(actionObj) {
+                idleRoot.teardownVisualStates();
+                if (!idleRoot.isLocked) {
+                    idleRoot.performLock();
+                }
+                idleRoot.runCmd(actionObj.command);
+                suspendTimer.restart();
+            },
+            resume: function(actionObj) {
+                suspendTimer.stop();
+            }
+        }
+    })
+
     function triggerWarning(actionObj) {
         if (!actionObj || !idleRoot.isActionPipelineValid(actionObj)) return;
-        if (actionObj.warningCommand && actionObj.warningCommand.trim().length > 0) {
-            idleRoot.runCmd(actionObj.warningCommand);
-        }
+        idleRoot.runCmd(actionObj.warningCommand);
     }
 
     function triggerAction(actionObj) {
         if (!actionObj || !idleRoot.isActionPipelineValid(actionObj)) return;
 
         let id = (actionObj.id || "").toLowerCase();
-
-        if (id === "dim") {
-            if (!idleRoot.isLocked) {
-                if (actionObj.beforeCommand && actionObj.beforeCommand.trim().length > 0) {
-                    idleRoot.runCmd(actionObj.beforeCommand);
-                }
-                idleRoot.isDimmed = true;
-                if (actionObj.command && actionObj.command.trim().length > 0) {
-                    idleRoot.runCmd(actionObj.command);
-                }
-            }
+        let handler = idleRoot.builtInActionHandlers[id];
+        if (handler && typeof handler.trigger === "function") {
+            handler.trigger(actionObj);
             return;
         }
 
         idleRoot.teardownVisualStates();
-
-        if (id === "lock") {
-            if (actionObj.beforeCommand && actionObj.beforeCommand.trim().length > 0) {
-                idleRoot.runCmd(actionObj.beforeCommand);
-            }
-            frameSettleTimer.pendingCallback = function() {
-                idleRoot.performLock();
-                if (actionObj.command && actionObj.command.trim().length > 0) {
-                    idleRoot.runCmd(actionObj.command);
-                }
-            };
-            frameSettleTimer.restart();
-            return;
-        }
-
-        if (id === "dpms") {
-            if (actionObj.beforeCommand && actionObj.beforeCommand.trim().length > 0) {
-                idleRoot.runCmd(actionObj.beforeCommand);
-            }
-            idleRoot.dpmsOff();
-            if (actionObj.command && actionObj.command.trim().length > 0) {
-                idleRoot.runCmd(actionObj.command);
-            }
-            return;
-        }
-
-        if (id === "suspend") {
-            if (!idleRoot.isLocked) {
-                idleRoot.performLock();
-            }
-            if (actionObj.command && actionObj.command.trim().length > 0) {
-                idleRoot.runCmd(actionObj.command);
-            }
-            suspendTimer.restart();
-            return;
-        }
-
-        if (actionObj.beforeCommand && actionObj.beforeCommand.trim().length > 0) {
-            idleRoot.runCmd(actionObj.beforeCommand);
-        }
-        if (actionObj.command && actionObj.command.trim().length > 0) {
-            idleRoot.runCmd(actionObj.command);
-        }
+        idleRoot.runCmd(actionObj.beforeCommand);
+        idleRoot.runCmd(actionObj.command);
     }
 
     function resumeAction(actionObj) {
         if (!actionObj) return;
 
         let id = (actionObj.id || "").toLowerCase();
-        if (id === "dim") {
-            idleRoot.isDimmed = false;
-        } else if (id === "lock") {
-            frameSettleTimer.stop();
-            idleRoot.isLocked = false;
-        } else if (id === "dpms") {
-            if (actionObj.resumeCommand && actionObj.resumeCommand.trim().length > 0) {
-                idleRoot.runCmd(actionObj.resumeCommand);
-            } else {
-                idleRoot.dpmsOn();
-            }
-            return;
-        } else if (id === "suspend") {
-            suspendTimer.stop();
+        let handler = idleRoot.builtInActionHandlers[id];
+        if (handler && typeof handler.resume === "function") {
+            handler.resume(actionObj);
             return;
         }
 
-        if (actionObj.resumeCommand && actionObj.resumeCommand.trim().length > 0) {
-            idleRoot.runCmd(actionObj.resumeCommand);
-        }
+        idleRoot.runCmd(actionObj.resumeCommand);
     }
 
     function executeAction(name) {
@@ -354,6 +491,30 @@ Item {
         function trigger(name: string): void { idleRoot.executeAction(name); }
         function execute(name: string): void { idleRoot.executeAction(name); }
         function run(name: string): void { idleRoot.executeAction(name); }
+        function status(): string { return idleRoot.statusJson(); }
+    }
+
+    function statusJson() {
+        return JSON.stringify({
+            "active": idleRoot.isIdleSystemActive,
+            "enabled": idleRoot.idleEnabled,
+            "caffeine": {
+                "on": idleRoot.caffeineActive,
+                "remaining": idleRoot.caffeineActive && idleRoot.caffeineEndTime > 0 ? Math.max(0, Math.round((idleRoot.caffeineEndTime - Date.now()) / 1000)) : 0
+            },
+            "appInhibited": idleRoot.isAppInhibited,
+            "mediaPlaying": idleRoot.isMediaPlaying,
+            "locked": idleRoot.isLocked,
+            "dimmed": idleRoot.isDimmed,
+            "actions": idleRoot.allActions.map(a => ({
+                "id": a.id,
+                "enabled": a.enabled !== undefined ? a.enabled : true,
+                "timeout": idleRoot.getActionTimeout(a),
+                "valid": idleRoot.isActionPipelineValid(a),
+                "respectInhibitors": a.respectInhibitors !== undefined ? a.respectInhibitors : true,
+                "mprisInhibit": !!a.mprisInhibit
+            }))
+        }, null, 2);
     }
 
     Dim {
@@ -411,8 +572,28 @@ Item {
         }
     }
 
+    readonly property var inhibitHostWindow: {
+        let engines = (typeof Wallpaper !== "undefined" && Wallpaper.engines) ? Wallpaper.engines : null;
+        if (engines) {
+            for (let k in engines) {
+                let w = engines[k];
+                if (w && w.visible) return w;
+            }
+        }
+        let bars = (typeof SurfaceRegistry !== "undefined") ? SurfaceRegistry.windowsOf("bars") : [];
+        for (let i = 0; i < bars.length; i++) {
+            if (bars[i] && bars[i].visible) return bars[i];
+        }
+        return null;
+    }
+
+    IdleInhibitor {
+        window: idleRoot.inhibitHostWindow
+        enabled: idleRoot.manualInhibit && idleRoot.inhibitHostWindow !== null
+    }
+
     Loader {
-        active: idleRoot.manualInhibit
+        active: idleRoot.manualInhibit && idleRoot.inhibitHostWindow === null
         sourceComponent: PanelWindow {
             id: inhibitWindow
             color: "transparent"

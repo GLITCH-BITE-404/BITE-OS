@@ -1,17 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to caelestia-shell. Nexus page that swaps the whole
-//  desktop between rices (the shell swaps with it). Port of the old control
-//  center's DotsPane to Nexus 2.4.0.
-//
-//  PageBase takes exactly ONE Item as its content (default property Item
-//  contentChild), so the Process/Timer live inside the column, like upstream's
-//  AboutPage -- a sibling would fail to load and take the whole shell with it.
-//
-//  Swapping kills this very shell, so dots-switch.sh runs under `setsid -f`.
-// ─────────────────────────────────────────────────────────────────────────────
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -40,7 +26,6 @@ PageBase {
     }
 
     function pickRice(target: string): void {
-        // vault dir names only; never let anything else reach the shell
         if (!root.initialised || root.swapping || target === root.activeRice || !/^[A-Za-z0-9_-]+$/.test(target))
             return;
         root.swapping = true;
@@ -113,6 +98,26 @@ PageBase {
                 disabled: isActive || root.swapping || !root.initialised
                 onClicked: root.pickRice(modelData)
             }
+        }
+
+        SectionHeader {
+            text: qsTr("Saves")
+        }
+
+        NavRow {
+            first: true
+            icon: "inventory_2"
+            text: qsTr("Vault")
+            subtext: qsTr("Save this rice, bring back earlier saves")
+            onClicked: root.nState.openSubPage(1)
+        }
+
+        NavRow {
+            last: true
+            icon: "history"
+            text: qsTr("Auto saves")
+            subtext: qsTr("Last-used and pre-switch copies: load or keep")
+            onClicked: root.nState.openSubPage(2)
         }
 
         StyledText {

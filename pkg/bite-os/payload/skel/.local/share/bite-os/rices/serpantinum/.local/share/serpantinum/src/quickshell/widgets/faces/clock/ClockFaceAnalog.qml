@@ -1,10 +1,14 @@
 import QtQuick
+import "../../../reusables"
 import "../../../"
+import "../christmas"
 
 Item {
     id: root
     anchors.fill: parent
     clip: true
+
+    property bool previewMode: false
 
     property real minWidth: 100
     property real minHeight: 100
@@ -14,19 +18,62 @@ Item {
     property real maxAspect: 1.0
     property bool isRound: true
 
-    property var currentTime: new Date()
+    readonly property bool christmasRunning: Festive.decorations && root.visible
+
+    property var fallbackTime: new Date()
+    readonly property var currentTime: DateTime.hasSeconds ? DateTime.now : fallbackTime
 
     Timer {
         interval: 1000
-        running: true
+        running: root.visible && !DateTime.hasSeconds
         repeat: true
-        onTriggered: root.currentTime = new Date()
+        onTriggered: root.fallbackTime = new Date()
     }
 
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: ThemeBackend.surface0
+        color: Qt.alpha(ThemeBackend.surface0, ThemeBackend.elementOpacity)
+
+        WallpaperBlur {
+            z: -1
+            anchors.fill: parent
+            radius: parent.radius
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            z: 0
+            sourceComponent: Component {
+                Canvas {
+                    anchors.fill: parent
+                    enabled: false
+                    property color goldColor: Festive.gold
+                    property color greenColor: Festive.green
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onGoldColorChanged: requestPaint()
+                    onGreenColorChanged: requestPaint()
+                    onPaint: {
+                        let ctx = getContext("2d");
+                        ctx.reset();
+                        if (width <= 0 || height <= 0) return;
+                        let cx = width / 2;
+                        let cy = height / 2;
+                        let r = Math.min(width, height) / 2;
+                        let g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+                        g.addColorStop(0, Qt.rgba(goldColor.r, goldColor.g, goldColor.b, 0.10));
+                        g.addColorStop(0.65, Qt.rgba(greenColor.r, greenColor.g, greenColor.b, 0.06));
+                        g.addColorStop(1, "transparent");
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                        ctx.fillStyle = g;
+                        ctx.fill();
+                    }
+                }
+            }
+        }
 
         Rectangle {
             width: parent.width * 0.045
@@ -69,7 +116,7 @@ Item {
         Rectangle {
             width: parent.width * 0.015
             height: parent.height * 0.46
-            color: ThemeBackend.mauve
+            color: Festive.decorations ? Festive.red : ThemeBackend.mauve
             anchors.bottom: parent.verticalCenter
             anchors.horizontalCenter: parent.horizontalCenter
             transformOrigin: Item.Bottom
@@ -88,9 +135,25 @@ Item {
         Rectangle {
             width: parent.width * 0.05
             height: width
-            color: ThemeBackend.mauve
+            color: Festive.decorations ? Festive.gold : ThemeBackend.mauve
             anchors.centerIn: parent
             radius: width / 2
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            z: 5
+            sourceComponent: Component {
+                WidgetWreathRing {
+                    diameter: Math.min(width, height)
+                    running: root.christmasRunning
+                    lightCount: 8
+                    showBow: true
+                    insetRatio: 0.035
+                    seed: 613
+                }
+            }
         }
     }
 }

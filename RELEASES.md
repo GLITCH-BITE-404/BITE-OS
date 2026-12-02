@@ -11,6 +11,26 @@ already installed? `SUPER+U` updates you in place.
 
 ---
 
+## 1.1.35 — `20261202`
+
+**Added**
+- serpantinum **2.6.2** (from 2.2.7) with every BITE-OS feature kept — lock-screen layout editor, presets, notes and snake widgets, circle usage gauges, a new audio engine with equalizer, a blue-light filter, faster system stats
+- Caelestia **2.5.0** (from 2.4.0) with every BITE-OS patch kept — a language setting in Nexus, smarter workspaces, optional seconds on the clock, a show-password toggle on the lock screen
+- quickshell **0.3.2**, built and pinned by BITE-OS
+- BITE-OS widgets now have their own **BITE-OS** section in the widget picker
+- The rice vault's **Auto saves**: every switch keeps a last-used copy, and the vault only changes when you save to it
+- Terminal colours follow the active rice's theme
+- Recovery keys that work even with a broken shell: `SUPER+SHIFT+R` restarts it, `SUPER+ESC` goes back to caelestia
+- `bitebat` — show any battery level in the shell (UI only; the real battery is never touched)
+
+**Fixed**
+- Folders opened in VSCodium instead of the file manager
+- `SUPER+P` pointed at a popup that no longer exists
+- EasyEffects no longer runs alongside the new built-in equalizer
+- `build-all.sh` sizes its compile jobs to your RAM — building no longer freezes 8 GB machines
+
+---
+
 ## 1.1.33 — `20261011`
 
 **Added**

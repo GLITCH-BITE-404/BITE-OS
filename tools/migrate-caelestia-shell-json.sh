@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Migrate a caelestia-shell 1.6.x shell.json to 2.4.0 (BITE-OS):
-#   notifs.fullscreen "on"/"off"  -> "On"/"Off"   (now an enum, case-sensitive)
-#   bar.status.show*              -> removed      (2.4.0's statusIcons defaults
-#                                                  = lockStatus on, audio off,
-#                                                  kbLayout off: the same choices)
-#   general.logo /home/<user>/... -> ~/...        (portable across installs;
-#                                                  2.4.0 Paths.absolutePath expands ~)
-# Keeps a .pre-2.4.0 backup next to each file. Usage: migrate-shell-json.sh FILE...
 set -euo pipefail
 for f in "$@"; do
     [ -f "$f" ] || { echo "skip (missing): $f"; continue; }

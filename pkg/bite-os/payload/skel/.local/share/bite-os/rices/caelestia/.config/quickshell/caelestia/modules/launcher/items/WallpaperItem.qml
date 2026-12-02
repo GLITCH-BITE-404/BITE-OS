@@ -67,7 +67,6 @@ Item {
 
         CachingImage {
             anchors.fill: parent
-            // BITE-OS: pre-made thumbnails instead of decoding full wallpapers
             path: Thumbs.path(root.modelData.path)
             cache: true
             smooth: !root.PathView.view.moving

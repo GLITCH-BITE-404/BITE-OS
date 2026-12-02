@@ -1,25 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS — publish the [bite-os] update repo (GitHub Releases)
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# Installed BITE-OS systems pull updates from the GitHub release tagged "repo"
-# (customize_airootfs.sh / bite-os.install wire it into /etc/pacman.conf with
-# SigLevel = Required). So the release must hold a SIGNED database and a SIGNED
-# copy of EVERY package that database lists -- a missing file or signature makes
-# `pacman -Syu` fail on every install, not just skip the BITE-OS packages.
-#
-# This builds + signs a fresh bite-os package, takes every other package the ISO
-# shipped from repo/x86_64 (so run build-all.sh / repo/build-repo.sh first),
-# signs them, builds a signed database in repo/publish/ and checks it. Then it
-# uploads packages first and the database last, removes assets the new database
-# no longer lists, and checks the public copy.
-#
-#   bash repo/publish-repo.sh --dry-run   # build + sign + check, upload nothing
-#   bash repo/publish-repo.sh             # ... and publish
-#
-#  ⚠  BUMP the version first! Edit pkg/bite-os/PKGBUILD and increase pkgrel
-#     (e.g. pkgrel=1 -> 2) or pkgver, or pacman won't see it as an update.
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DISTRO="$(cd "$HERE/.." && pwd)"
@@ -38,9 +17,7 @@ KEYID="$(gpg --list-keys --with-colons "$NAME" 2>/dev/null | awk -F: '/^pub/{pri
 export MAKEPKG_CONF="$HERE/makepkg-portable.conf"
 
 echo "==> 1/5  Building + signing the bite-os package ($(grep -E '^pkgver|^pkgrel' "$DISTRO/pkg/bite-os/PKGBUILD" | tr '\n' ' '))"
-# fingerprints first (it also reads the old packages we're about to clear)
 bash "$DISTRO/tools/gen-skel-hashes.sh"
-# the bundled toys live in BITE-OS-toys, not this repo — fetch them on a fresh clone
 bash "$DISTRO/tools/fetch-bundled-toys.sh"
 rm -f "$DISTRO/pkg/bite-os/"bite-os-*.pkg.tar.*
 ( cd "$DISTRO/pkg/bite-os" && GPGKEY="$KEYID" makepkg -f --sign --noconfirm )
@@ -65,8 +42,6 @@ done
 
 echo "==> 4/5  Building + signing the database"
 repo-add --sign --key "$KEYID" "$STAGE/bite-os.db.tar.gz" "${PKGS[@]}"
-# GitHub release assets can't be symlinks, so ship real files named bite-os.db /
-# .files (exactly the names pacman asks for)
 for x in db files; do
     cp -f --remove-destination "$STAGE/bite-os.$x.tar.gz"     "$STAGE/bite-os.$x"
     cp -f --remove-destination "$STAGE/bite-os.$x.tar.gz.sig" "$STAGE/bite-os.$x.sig"
@@ -93,14 +68,11 @@ gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1 || \
     gh release create "$RELEASE_TAG" --repo "$GH_REPO" --latest=false \
         --title "BITE-OS package repo" \
         --notes "pacman repository for BITE-OS updates — do not delete."
-# packages first, database last: a system syncing mid-upload must never see a
-# database that points at packages that aren't there yet
 UPLOAD=()
 for p in "${PKGS[@]}"; do UPLOAD+=("$p" "$p.sig"); done
 gh release upload "$RELEASE_TAG" --repo "$GH_REPO" --clobber "${UPLOAD[@]}"
 gh release upload "$RELEASE_TAG" --repo "$GH_REPO" --clobber "${DBFILES[@]}"
 
-# drop assets the new database no longer lists (old package versions)
 keep="$(printf '%s\n' "${UPLOAD[@]##*/}" "${DBFILES[@]##*/}")"
 gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json assets -q '.assets[].name' | while read -r a; do
     grep -qxF "$a" <<<"$keep" || { gh release delete-asset "$RELEASE_TAG" "$a" --repo "$GH_REPO" -y && echo "   removed old $a"; }
