@@ -88,6 +88,11 @@ compile_settings() {
 
     PIC_DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
     VID_DIR="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"
+    if [ -z "$WP_DIR" ]; then
+        for d in "$PIC_DIR/Wallpapers" "$HOME/Pictures/Wallpapers"; do
+            [ -d "$d" ] && { WP_DIR="$d"; break; }
+        done
+    fi
 
     HW_ENV=$(jq -r '.hardwareEnvs[]? // empty' "$SETTINGS_FILE")
 

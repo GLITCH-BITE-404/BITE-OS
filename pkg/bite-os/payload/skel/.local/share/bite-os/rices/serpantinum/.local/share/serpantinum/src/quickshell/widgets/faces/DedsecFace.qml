@@ -6,6 +6,7 @@ import "../../"
 
 Item {
     id: root
+    readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
     anchors.fill: parent
     clip: true
 
@@ -105,7 +106,7 @@ Item {
         id: glitchTimer
         interval: 3500 + Math.floor(Math.random() * 2500)
         repeat: true
-        running: root.visible
+        running: root.visible && !root.covered
         onTriggered: {
             let t = root.titleClean.split("");
             for (let k = 0; k < 2; k++) {
@@ -142,7 +143,7 @@ Item {
             text: "█"
             color: root.cAccent
             SequentialAnimation on opacity {
-                running: root.visible
+                running: root.visible && !root.covered
                 loops: Animation.Infinite
                 NumberAnimation { to: 0; duration: 80 }
                 PauseAnimation { duration: 450 }

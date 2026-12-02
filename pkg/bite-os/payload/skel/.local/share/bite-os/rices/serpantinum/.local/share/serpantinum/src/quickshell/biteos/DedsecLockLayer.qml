@@ -5,7 +5,7 @@ import "../"
 Item {
     id: root
     anchors.fill: parent
-    enabled: false              // never eats input
+    enabled: false
     visible: BiteStyle.lockLayer
     z: 900
 
@@ -86,7 +86,7 @@ Item {
                 property real speed: root.s(5 + Math.random() * 9)
                 property int len: 8 + Math.floor(Math.random() * 16)
                 property string trail: ""
-                Text {   // dim trail above the head
+                Text {
                     x: 0; y: col.head - col.len * rain.lineH
                     width: rain.colW
                     text: col.trail
@@ -98,7 +98,7 @@ Item {
                     opacity: 0.55
                     horizontalAlignment: Text.AlignHCenter
                 }
-                Text {   // bright head
+                Text {
                     x: 0; y: col.head
                     width: rain.colW
                     text: rain.rnd()
@@ -317,7 +317,7 @@ Item {
         } }
         NumberAnimation { target: root; property: "zip"; to: 1; duration: 480; easing.type: Easing.OutCubic }
     }
-    property real crt: 0     // 0 -> 1
+    property real crt: 0
     Item {
         id: crtFx
         anchors.fill: parent
@@ -327,14 +327,14 @@ Item {
         readonly property real lineH: Math.max(root.s(3), root.height * (1 - crtFx.squeeze) * 0.5)
         Rectangle { width: parent.width; height: root.height / 2 - crtFx.lineH / 2; color: "black" }
         Rectangle { width: parent.width; height: root.height / 2 - crtFx.lineH / 2; y: root.height - height; color: "black" }
-        Rectangle {   // the beam
+        Rectangle {
             readonly property real w: root.width * (1 - crtFx.shrink) + root.s(6)
             width: w; height: crtFx.squeeze >= 1 ? root.s(3) : 0
             x: (root.width - w) / 2; y: root.height / 2 - height / 2
             color: "#eaffea"
             opacity: crtFx.shrink < 1 ? 1 : Math.max(0, 1 - (root.crt - 0.8) / 0.2)
         }
-        Rectangle {   // glow dot
+        Rectangle {
             width: root.s(18) * (crtFx.shrink); height: width; radius: width / 2
             x: (root.width - width) / 2; y: (root.height - height) / 2
             color: "#eaffea"

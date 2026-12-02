@@ -7,6 +7,8 @@ import "../../"
 
 Item {
     id: root
+    readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
+    onCoveredChanged: if (!covered && visible) refresh()
     anchors.fill: parent
     clip: true
 
@@ -37,7 +39,7 @@ Item {
 
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
-    Timer { interval: 5000; repeat: true; running: root.visible; onTriggered: root.refresh() }
+    Timer { interval: 5000; repeat: true; running: root.visible && !root.covered; onTriggered: root.refresh() }
 
     function refresh() { if (!stateProc.running) stateProc.running = true; }
 

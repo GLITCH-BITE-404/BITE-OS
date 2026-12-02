@@ -7,6 +7,7 @@ import "../../"
 
 Item {
     id: root
+    readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
     anchors.fill: parent
     clip: true
 
@@ -40,7 +41,7 @@ Item {
     Timer {
         interval: 2000
         repeat: true
-        running: root.visible
+        running: root.visible && !root.covered
         triggeredOnStart: true
         onTriggered: if (!topProc.running) topProc.running = true
     }

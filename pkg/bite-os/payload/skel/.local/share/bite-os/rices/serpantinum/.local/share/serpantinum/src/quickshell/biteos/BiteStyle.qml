@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.UPower
 
 Singleton {
@@ -9,11 +10,11 @@ Singleton {
 
     property string glitch: "subtle"
     property bool lockLayer: true
-    property string popupFx: "blast"      // blast | scan | hex
-    property string popupAnim: "default"  // default | drop | zoom | flip | unfold | swing (PopupMotion)
-    property string notifFx: "bite"       // bite | slice | static | pixel
-    property string lockStyle: "dedsec"   // dedsec | matrix   (lockLayer = on/off)
-    property string unlockFx: "unzip"     // unzip | crt
+    property string popupFx: "blast"
+    property string popupAnim: "default"
+    property string notifFx: "bite"
+    property string lockStyle: "dedsec"
+    property string unlockFx: "unzip"
     property bool calmSaver: true
     readonly property bool powerSaver: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool calm: calmSaver && powerSaver
@@ -24,6 +25,25 @@ Singleton {
     readonly property int glitchDuration: glitch === "loud" ? 380 : 240
     readonly property string shaderDir: (Quickshell.env("SERPANTINUM_DIR") || "") + "/assets/shaders/biteos"
     readonly property string configPath: Quickshell.env("HOME") + "/.config/serpantinum/bite-style.json"
+
+    function desktopCovered(screenName) {
+        if (!screenName) return false;
+        const mons = Hyprland.monitors.values;
+        for (let i = 0; i < mons.length; i++) {
+            const m = mons[i];
+            if (m.name !== screenName) continue;
+            const ws = m.activeWorkspace;
+            if (!ws) return false;
+            if (ws.hasFullscreen) return true;
+            const tl = ws.toplevels.values;
+            for (let j = 0; j < tl.length; j++) {
+                const o = tl[j].lastIpcObject;
+                if (!o || !o.floating) return true;
+            }
+            return false;
+        }
+        return false;
+    }
 
     function applyText(txt) {
         let o = {};

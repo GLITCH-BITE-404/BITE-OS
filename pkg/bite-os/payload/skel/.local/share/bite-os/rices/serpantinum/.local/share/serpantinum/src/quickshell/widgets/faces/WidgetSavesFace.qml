@@ -7,6 +7,8 @@ import "../../"
 
 Item {
     id: root
+    readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
+    onCoveredChanged: if (!covered && visible) refresh()
     anchors.fill: parent
     clip: true
 
@@ -34,7 +36,7 @@ Item {
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
     onShowCountChanged: refresh()
-    Timer { interval: 5000; repeat: true; running: root.visible; onTriggered: root.refresh() }
+    Timer { interval: 5000; repeat: true; running: root.visible && !root.covered; onTriggered: root.refresh() }
 
     Process {
         id: listProc
@@ -44,7 +46,7 @@ Item {
             onStreamFinished: {
                 const out = [];
                 for (const l of (this.text || "").trim().split("\n")) {
-                    const p = l.split("\t");   // id name when count kind
+                    const p = l.split("\t");
                     if (p.length < 5) continue;
                     out.push({ sid: p[0], name: p[1], when: p[2], count: parseInt(p[3]) || 0, auto: p[4] === "auto" });
                     if (out.length >= root.showCount) break;
