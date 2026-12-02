@@ -6,7 +6,7 @@ RowLayout {
     id: choice
     property var rootObj
     property string label: ""
-    property var options: []      // [{ value, text }]
+    property var options: []
     property string current: ""
     signal picked(string value)
     Layout.fillWidth: true

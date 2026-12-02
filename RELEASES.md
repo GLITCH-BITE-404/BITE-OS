@@ -28,6 +28,9 @@ already installed? `SUPER+U` updates you in place.
 - `SUPER+P` pointed at a popup that no longer exists
 - EasyEffects no longer runs alongside the new built-in equalizer
 - `build-all.sh` sizes its compile jobs to your RAM — building no longer freezes 8 GB machines
+- The wallpaper picker was empty on systems whose Pictures folder isn't called "Pictures" (Hebrew and other languages)
+- The Matrix widget kept the shell at high CPU and made the desktop lag — it's redrawn far more cheaply now
+- BITE-OS widgets, and the snake widget, pause while windows cover the desktop
 
 ---
 

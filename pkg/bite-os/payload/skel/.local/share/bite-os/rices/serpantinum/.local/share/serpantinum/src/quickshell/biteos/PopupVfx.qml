@@ -59,7 +59,7 @@ Item {
         property real jitter: root.jitter
         property real radius: root.radius
         property real seed: root.blastSeed
-        property real count: BiteStyle.glitchLoud ? 11 : 8   // lanes per side (cost is O(1) per pixel)
+        property real count: BiteStyle.glitchLoud ? 11 : 8
         property real scale: root.sc
         property color colRed: root.cRed
         property color colCyan: root.cCyan
@@ -139,7 +139,7 @@ Item {
                 opacity: reticle.fade * 0.85
             }
         }
-        Rectangle {   // centre dot
+        Rectangle {
             width: root.s(6); height: width; radius: width / 2
             x: root.cx - width / 2; y: root.cy - height / 2
             color: root.cRed
@@ -253,7 +253,7 @@ Item {
                 opacity: root.progress < 0.15 ? root.progress / 0.15 : 1.0 - (root.progress - 0.15) / 0.85
             }
         }
-        Rectangle {   // core flash
+        Rectangle {
             width: root.s(90) * (0.3 + root.progress); height: width; radius: width / 2
             x: root.cx - width / 2; y: root.cy - height / 2
             color: "transparent"

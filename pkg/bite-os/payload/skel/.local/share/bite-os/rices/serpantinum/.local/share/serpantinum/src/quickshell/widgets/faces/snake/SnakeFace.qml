@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../../../reusables"
 import "../../../"
 
@@ -30,7 +31,7 @@ Item {
     Snake {
         id: snake
         anchors.fill: parent
-        running: root.visible
+        running: root.visible && !BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
         simKey: root.previewMode || root.widgetId === "" ? "" : "widget-" + root.widgetId
         segments: root.snakeLength
         speed: root.snakeSpeed

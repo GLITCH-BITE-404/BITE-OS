@@ -7,6 +7,7 @@ import "../../"
 
 Item {
     id: root
+    readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
     anchors.fill: parent
     clip: true
 
@@ -96,7 +97,7 @@ Item {
                             border.color: root.cAccent
                             visible: tile.focused
                             SequentialAnimation on opacity {
-                                running: tile.focused && root.visible
+                                running: tile.focused && root.visible && !root.covered
                                 loops: Animation.Infinite
                                 NumberAnimation { from: 0.9; to: 0.15; duration: 900; easing.type: Easing.InOutSine }
                                 NumberAnimation { from: 0.15; to: 0.9; duration: 900; easing.type: Easing.InOutSine }
