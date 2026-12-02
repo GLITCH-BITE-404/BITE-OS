@@ -25,7 +25,7 @@ Item {
 
     function s(val) {
         let dummy = effectiveRootObj;
-        return (dummy && typeof dummy.s === "function") ? dummy.s(val) : val;
+        return (dummy && typeof dummy.s === "function") ? dummy.s(val) : Scaler.s(val);
     }
 
     property bool expanded: true
@@ -46,13 +46,20 @@ Item {
     property string searchTab: ""
     property string searchSubTab: ""
     property string searchKeywords: ""
-    property bool searchable: false
+    property string section: ""
+    property bool searchable: true
+    property bool hiddenByConfig: false
+    property string unavailableReason: ""
+
+    signal highlighted()
+
+    function triggerHighlightAnimation() {
+        headerRow.triggerHighlightAnimation();
+    }
 
     property string icon: ""
     property int iconSize: 32
     property int iconFontSize: 16
-    property int iconOffsetX: 0
-    property int iconOffsetY: 0
     property real iconCornerRadius: ThemeBackend.borderRadius
     property color iconAccentColor: ThemeBackend.surface0
     property color iconTextColor: "#ffffff"
@@ -88,17 +95,19 @@ Item {
         anchors.right: parent.right
 
         rootObj: root.rootObj
-        settingId: ""
-        searchTab: ""
-        searchSubTab: ""
-        searchKeywords: ""
-        searchable: false
+        settingId: root.settingId
+        searchTab: root.searchTab
+        searchSubTab: root.searchSubTab
+        searchKeywords: root.searchKeywords
+        section: root.section
+        searchable: root.searchable
+        hiddenByConfig: root.hiddenByConfig
+        unavailableReason: root.unavailableReason
+        onHighlightTriggered: root.highlighted()
 
         icon: root.icon
         iconSize: root.iconSize
         iconFontSize: root.iconFontSize
-        iconOffsetX: root.iconOffsetX
-        iconOffsetY: root.iconOffsetY
         iconCornerRadius: root.iconCornerRadius
         iconAccentColor: root.iconAccentColor
         iconTextColor: root.iconTextColor

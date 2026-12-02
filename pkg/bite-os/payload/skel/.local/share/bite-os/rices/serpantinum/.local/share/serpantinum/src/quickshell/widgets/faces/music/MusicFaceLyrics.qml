@@ -6,11 +6,18 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import "../../../reusables"
 import "../../../"
+import "../christmas"
+import "../../../bar/faces/christmas"
 
 Item {
     id: root
     anchors.fill: parent
     clip: true
+
+    property bool previewMode: false
+
+    readonly property bool christmasRunning: Festive.decorations && root.visible
+    readonly property real decorU: Math.max(0.5, Math.min(root.width, root.height) / 140)
 
     property real minWidth: 180
     property real minHeight: 60
@@ -20,7 +27,10 @@ Item {
     property real maxAspect: 5.0
     property bool isRound: false
 
-    property bool lyricsSubscribed: false
+    SubscriptionGate {
+        target: Lyrics
+        wanted: root.visible
+    }
 
     property var widgetData: null
     property var widget: null
@@ -52,16 +62,6 @@ Item {
     }
 
     readonly property real widgetRadius: root.isRound ? (Math.min(root.width, root.height) / 2) : (ThemeBackend.borderRadius * 2)
-
-    function syncSubscription() {
-        if (root.visible && !root.lyricsSubscribed) {
-            root.lyricsSubscribed = true;
-            Lyrics.subscribe();
-        } else if (!root.visible && root.lyricsSubscribed) {
-            root.lyricsSubscribed = false;
-            Lyrics.unsubscribe();
-        }
-    }
 
     function getContrastColor(col) {
         if (!col) return "#ffffff";
@@ -214,19 +214,7 @@ Item {
 
     readonly property real baseActiveFont: Math.max(Scaler.s(11), Math.min(root.height * 0.24, Scaler.s(15) * fontScale))
 
-    onVisibleChanged: syncSubscription()
-
-    Component.onCompleted: {
-        syncSubscription();
-        updateLyricsAlignment();
-    }
-
-    Component.onDestruction: {
-        if (root.lyricsSubscribed) {
-            root.lyricsSubscribed = false;
-            Lyrics.unsubscribe();
-        }
-    }
+    Component.onCompleted: updateLyricsAlignment()
 
     LyricsPicker {
         id: lyricsPickerPopup
@@ -239,9 +227,15 @@ Item {
     Rectangle {
         id: bgContainer
         anchors.fill: parent
-        color: ThemeBackend.surface0
+        color: Qt.alpha(ThemeBackend.surface0, ThemeBackend.elementOpacity)
         radius: root.widgetRadius
         clip: true
+
+        WallpaperBlur {
+            z: -1
+            anchors.fill: parent
+            radius: parent.radius
+        }
 
         Rectangle {
             id: bgMask
@@ -262,10 +256,11 @@ Item {
                 maskSource: bgMask
             }
 
-            Image {
+            BoundedImage {
                 id: bgArtImg
                 anchors.fill: parent
                 anchors.margins: -Scaler.s(36)
+                devicePixelRatio: 0.5
                 source: (Lyrics.isMediaActive && MprisController.artUrl) ? (MprisController.artUrl.startsWith("file://") || MprisController.artUrl.startsWith("http") ? MprisController.artUrl : "file://" + MprisController.artUrl) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -279,7 +274,7 @@ Item {
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: 350
+                        duration: 400
                         easing.type: Easing.OutQuad
                     }
                 }
@@ -289,6 +284,21 @@ Item {
                 id: artDarkScrim
                 anchors.fill: parent
                 color: Qt.rgba(ThemeBackend.crust.r, ThemeBackend.crust.g, ThemeBackend.crust.b, 0.40)
+            }
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            sourceComponent: Rectangle {
+                radius: root.widgetRadius
+                enabled: false
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.07) }
+                    GradientStop { position: 0.5; color: Qt.rgba(Festive.gold.r, Festive.gold.g, Festive.gold.b, 0.03) }
+                    GradientStop { position: 1.0; color: Qt.rgba(Festive.red.r, Festive.red.g, Festive.red.b, 0.07) }
+                }
             }
         }
 
@@ -315,7 +325,7 @@ Item {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: "󰎈"
-                font.family: "Iosevka Nerd Font"
+                font.family: ThemeBackend.iconFont
                 font.pixelSize: Scaler.s(26)
                 color: root.dynamicTextColor
                 opacity: 0.75
@@ -334,22 +344,110 @@ Item {
                 color: ThemeBackend.subtext0
             }
 
-            ClickButton {
+            Item {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: Scaler.s(4)
                 visible: Lyrics.isMediaActive && !Lyrics.loading
-                implicitHeight: Scaler.s(28)
-                horizontalPadding: Scaler.s(14)
-                cornerRadius: Scaler.s(8)
-                buttonIcon: "󰈔"
-                buttonText: typeof I18n !== "undefined" ? I18n.t("music.select_local_file", "Select a local file") : "Select a local file"
-                iconFontSize: Scaler.s(14)
-                textFontSize: Scaler.s(11)
-                accentColor: ThemeBackend.surface0
-                textColor: ThemeBackend.text
-                onClicked: {
-                    lyricsPickerPopup.targetScreen = (root.Window && root.Window.window) ? root.Window.window.screen : null;
-                    lyricsPickerPopup.openPicker();
+                implicitWidth: selectLocalBtn.implicitWidth
+                implicitHeight: selectLocalBtn.implicitHeight
+
+                Loader {
+                    active: Festive.decorations
+                    anchors.fill: parent
+                    z: -1
+                    sourceComponent: WidgetControlGlow {
+                        glowColor: Festive.green
+                        activeGlow: false
+                        running: root.christmasRunning
+                        spreadX: 20
+                        spreadY: 16
+                    }
+                }
+
+                ClickButton {
+                    id: selectLocalBtn
+                    anchors.fill: parent
+                    implicitHeight: Scaler.s(28)
+                    horizontalPadding: Scaler.s(14)
+                    cornerRadius: Scaler.s(8)
+                    buttonIcon: "󰈔"
+                    buttonText: typeof I18n !== "undefined" ? I18n.t("music.select_local_file", "Select a local file") : "Select a local file"
+                    iconFontSize: Scaler.s(14)
+                    textFontSize: Scaler.s(11)
+                    accentColor: Festive.decorations ? Qt.tint(ThemeBackend.surface0, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.28)) : ThemeBackend.surface0
+                    bgOpacity: ThemeBackend.elementOpacity
+                    textColor: ThemeBackend.text
+                    onClicked: {
+                        lyricsPickerPopup.targetScreen = (root.Window && root.Window.window) ? root.Window.window.screen : null;
+                        lyricsPickerPopup.openPicker();
+                    }
+                }
+
+                Loader {
+                    active: Festive.decorations
+                    anchors.fill: parent
+                    z: 10
+                    sourceComponent: WidgetControlOver {
+                        detailKind: "holly"
+                        showSnowCap: true
+                        mirrored: I18n.rtl
+                        running: root.christmasRunning
+                        accentColor: Festive.red
+                        seed: 171
+                    }
+                }
+            }
+        }
+
+        Loader {
+            active: Festive.decorations
+            anchors.fill: parent
+            z: 10
+            sourceComponent: Item {
+                anchors.fill: parent
+                enabled: false
+
+                WidgetSnowDrift {
+                    anchors.fill: parent
+                    u: root.decorU
+                    running: root.christmasRunning
+                    count: 3
+                    maxOpacity: 0.22
+                    minFaceSize: 90
+                    seed: 531
+                }
+
+                WidgetSnowCap {
+                    anchors.fill: parent
+                    u: root.decorU
+                    radius: root.widgetRadius
+                    showBottomDrift: true
+                    driftScale: 0.85
+                    seed: 151
+                }
+
+                WidgetGarland {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    u: root.decorU
+                    running: root.christmasRunning
+                    inset: Math.max(root.widgetRadius * 0.85, 16 * root.decorU)
+                    hookY: 2.5 * root.decorU
+                    sag: 3.6 * root.decorU
+                    bulbScale: 0.66
+                    seed: 251
+                }
+
+                FestiveHolly {
+                    visible: root.height >= 72 && root.width >= 180
+                    u: root.decorU * 0.68
+                    mirrored: I18n.rtl
+                    leafColor: Festive.green
+                    berryColor: Festive.red
+                    x: I18n.rtl ? Math.max(4, root.widgetRadius * 0.35) : Math.min(parent.width - width - 4, parent.width - width - root.widgetRadius * 0.35)
+                    y: Math.max(2, 4 * root.decorU)
+                    rotation: I18n.rtl ? -10 : 10
                 }
             }
         }

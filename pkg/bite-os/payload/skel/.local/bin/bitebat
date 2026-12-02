@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FILE="${XDG_RUNTIME_DIR:-/tmp}/bitebat.json"
+UNIT=bitebat-reset
+
+die() { echo "bitebat: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+usage:
+  bitebat                      (no args: interactive menu)
+  bitebat set level <0-100> [--status S] [--for DURATION]
+  bitebat set status <charging|discharging|full|not-charging> [--for DURATION]
+  bitebat reset
+  bitebat status
+
+  --status S       charging | discharging | full | not-charging (default: real status)
+  --for DURATION   auto-reset after DURATION (e.g. 30s, 10m, 1h)
+
+examples:
+  bitebat set level 15
+  bitebat set level 80 --status charging --for 5m
+  bitebat reset
+EOF
+}
+
+map_status() {
+  case "${1,,}" in
+    charging|discharging|full) echo "${1,,}" ;;
+    not-charging|not_charging|notcharging) echo not-charging ;;
+    *) die "unknown status '$1' (charging|discharging|full|not-charging)" ;;
+  esac
+}
+
+cur() { [[ -f $FILE ]] && jq -r ".$1 // empty" "$FILE" 2>/dev/null || true; }
+
+cmd_set() {
+  local level status dur=""
+  level=$(cur level); status=$(cur status)   # keep whatever's already faked
+  case "${1:-}" in
+    level)  level=${2:-}; [[ $level =~ ^[0-9]+$ && $level -le 100 ]] || die "level must be 0-100"; shift 2 ;;
+    status) [[ -n ${2:-} ]] || die "missing status"; status=$(map_status "$2"); shift 2 ;;
+    *) usage; exit 1 ;;
+  esac
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --status) status=$(map_status "${2:-}"); shift 2 ;;
+      --for)    dur=${2:-}; [[ -n $dur ]] || die "--for needs a duration"; shift 2 ;;
+      *) die "unknown option '$1'" ;;
+    esac
+  done
+
+  jq -n --arg l "$level" --arg s "$status" \
+    '{} + (if $l != "" then {level: ($l|tonumber)} else {} end) + (if $s != "" then {status: $s} else {} end)' > "$FILE"
+  echo "bitebat: UI now shows level=${level:-real}${level:+%} status=${status:-real}"
+
+  systemctl --user stop "$UNIT.timer" "$UNIT.service" 2>/dev/null || true
+  if [[ -n $dur ]]; then
+    systemd-run --user --quiet --unit="$UNIT" --on-active="$dur" "$(readlink -f "$0")" reset
+    echo "bitebat: auto-reset in $dur"
+  fi
+}
+
+cmd_reset() {
+  systemctl --user stop "$UNIT.timer" 2>/dev/null || true
+  [[ -f $FILE ]] && echo '{}' > "$FILE"
+  echo "bitebat: UI back to real battery"
+}
+
+cmd_status() {
+  local l s; l=$(cur level); s=$(cur status)
+  if [[ -n $l$s ]]; then
+    echo "ui:    FAKED  level=${l:-real}${l:+%} status=${s:-real}"
+    systemctl --user list-timers "$UNIT.timer" --no-legend 2>/dev/null | awk 'NF{print "reset: auto at "$1" "$2" "$3}'
+  else
+    echo "ui:    real"
+  fi
+  upower -i /org/freedesktop/UPower/devices/DisplayDevice 2>/dev/null \
+    | awk '/percentage|state:/{$1=$1; print "real:  " $0}'
+}
+
+USE_GUM=0
+have_gum() { [[ $USE_GUM == 1 ]]; }
+
+pick() {  # pick "header" opt1 opt2 ...
+  local header=$1; shift
+  if have_gum; then
+    gum choose --header "$header" "$@" || true
+  else
+    local i=1 o; echo "$header" >&2
+    for o in "$@"; do echo "  $i) $o" >&2; ((i++)); done
+    read -rp "> " i || true
+    [[ $i =~ ^[0-9]+$ && $i -ge 1 && $i -le $# ]] && echo "${!i}"
+  fi
+}
+
+ask() {  # ask "prompt" "placeholder"
+  if have_gum; then gum input --prompt "$1 " --placeholder "$2" || true
+  else read -rp "$1 " REPLY || true; echo "$REPLY"; fi
+}
+
+ask_duration() {
+  local d; d=$(pick "Auto-reset?" "no" "1 minute" "5 minutes" "15 minutes" "1 hour" "custom")
+  case "$d" in
+    "1 minute") echo 1m ;; "5 minutes") echo 5m ;; "15 minutes") echo 15m ;; "1 hour") echo 1h ;;
+    custom) ask "Duration (e.g. 30s, 10m, 2h):" "10m" ;;
+    *) echo "" ;;
+  esac
+}
+
+menu() {
+  local choice lvl st dur args
+  command -v gum >/dev/null && [[ -t 0 && -t 1 ]] && USE_GUM=1
+  while true; do
+    echo
+    if have_gum; then gum style --border rounded --padding "0 2" --bold "🔋 bitebat — fake battery (UI only)"; else echo "== bitebat — fake battery (UI only) =="; fi
+    cmd_status
+    echo
+    choice=$(pick "What do you want to do?" \
+      "Set fake level" "Set fake charging status" "Reset to real battery" "Show commands" "Quit")
+    case "$choice" in
+      "Set fake level")
+        lvl=$(pick "Level:" "5%" "15%" "20%" "50%" "80%" "100%" "custom")
+        [[ -z $lvl ]] && continue
+        [[ $lvl == custom ]] && lvl=$(ask "Level (0-100):" "42")
+        lvl=${lvl%\%}
+        [[ $lvl =~ ^[0-9]+$ && $lvl -le 100 ]] || { echo "bitebat: '$lvl' isn't 0-100"; continue; }
+        st=$(pick "Charging status:" "keep current" "charging" "discharging" "full" "not-charging")
+        dur=$(ask_duration)
+        args=(set level "$lvl")
+        [[ -n $st && $st != "keep current" ]] && args+=(--status "$st")
+        [[ -n $dur ]] && args+=(--for "$dur")
+        ( cmd_set "${args[@]:1}" ) || true
+        echo "  (command: bitebat ${args[*]})" ;;
+      "Set fake charging status")
+        st=$(pick "Status:" "charging" "discharging" "full" "not-charging")
+        [[ -z $st ]] && continue
+        dur=$(ask_duration)
+        args=(set status "$st"); [[ -n $dur ]] && args+=(--for "$dur")
+        ( cmd_set "${args[@]:1}" ) || true
+        echo "  (command: bitebat ${args[*]})" ;;
+      "Reset to real battery") cmd_reset ;;
+      "Show commands") usage ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+case "${1:-}" in
+  set)    shift; cmd_set "$@" ;;
+  reset)  cmd_reset ;;
+  status) cmd_status ;;
+  "")     menu ;;
+  -h|--help|help) usage ;;
+  *) usage; exit 1 ;;
+esac

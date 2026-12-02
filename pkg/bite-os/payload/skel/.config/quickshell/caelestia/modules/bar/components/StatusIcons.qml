@@ -179,10 +179,6 @@ StyledRect {
         }
     }
 
-    // ── BITE-OS: low-battery watcher ─────────────────────────────────────
-    // Fires a toast recommending Saver mode when the battery drops past
-    // 20% / 10% / 5% while on battery. Each threshold fires once per shell
-    // session and rearms once you're charging again.
     Item {
         id: batteryWatcher
 

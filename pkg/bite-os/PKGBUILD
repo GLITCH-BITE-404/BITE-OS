@@ -1,121 +1,70 @@
-# Maintainer: GLITCH-BITE-404 <virnikrephael@gmail.com>
-#
-# bite-os — the identity, branding, rice and tooling layer that turns a
-# CachyOS base into BITE-OS. Installing this one package pulls the whole
-# desktop and drops every BITE-OS file into place. Built from scratch for
-# BITE-OS — no CachyOS PKGBUILD was forked.
-#
-# Build:   makepkg -si      (run from this directory)
-# The payload/ tree next to this file holds the actual files (see layout below).
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=34
+pkgrel=35
 pkgdesc="BITE-OS — identity, branding, rice system and tooling (CachyOS-based)"
 arch=('any')
 url="https://tiktok.com/@glitch_bite404"
 license=('GPL3')
 
-# Installing bite-os pulls the entire desktop:
 depends=(
-    'hyprland' 'quickshell-git' 'sddm' 'plymouth' 'matugen' 'awww'
+    'hyprland' 'quickshell-git>=0.3.2' 'sddm' 'plymouth' 'matugen' 'awww'
     'fastfetch' 'kitty' 'nwg-dock-hyprland' 'xdg-desktop-portal-hyprland'
-    # The caelestia rice's shell QML is merged onto 2.4.0 and needs that exact
-    # plugin generation. caelestia-shell/libcava are in IgnorePkg on installed
-    # systems; requiring these versions makes Super+U upgrade them IN STEP with
-    # the rice (pacman upgrades an ignored package when a dependency needs it).
-    'caelestia-shell>=2.4.0' 'libcava>=1.0.0' 'qt6-m3shapes-git'
+    'caelestia-shell>=2.5.0' 'libcava>=1.0.0' 'qt6-m3shapes-git'
+    'serpantinum-core>=0.8.1' 'serpantinum-audio>=0.4.1' 'serpantinum-gamma>=0.7.0'
     'caelestia-cli' 'jq' 'curl' 'playerctl' 'swayosd'
     'cliphist' 'wl-clip-persist' 'bibata-cursor-git' 'hypridle'
-    # bite-toys hub + the bundled toys (bitebeat / bitecam / bitemuseum / bitewrite):
     'ffmpeg' 'python' 'python-numpy' 'python-pillow' 'qt6-declarative' 'qt6-multimedia'
     'v4l-utils' 'v4l2loopback-dkms'
 )
 
-# These BITE-OS files replace whatever CachyOS shipped:
 conflicts=()
 provides=("bite-os-branding")
 backup=('etc/sddm.conf.d/10-bite-os.conf')
 install="bite-os.install"
 
-# payload/ layout (stage these next session — they all exist on the system,
-# the MANIFEST.md says exactly where to copy each from):
-#   payload/bin/        -> /usr/bin/         (bite-os-rebrand, -fix-boot, -fix-fastfetch)
-#   payload/hooks/      -> /usr/share/libalpm/hooks/   (zz-bite-os-*.hook, paths -> /usr/bin)
-#   payload/branding/   -> /usr/share/bite-os/         (os-release, lsb-release, issue)
-#   payload/plymouth/   -> /usr/share/plymouth/themes/ (bite-os, glitch-os)
-#   payload/sddm-theme/       -> /usr/share/sddm/themes/bite-os/
-#   payload/sddm-theme-fluid/ -> /usr/share/sddm/themes/bite-os-fluid/  (default)
-#   payload/sddm-conf/        -> /etc/sddm.conf.d/10-bite-os.conf
-#   payload/sddm-service-conf/-> /usr/lib/systemd/system/sddm.service.d/
-#   payload/skel/       -> /etc/skel/        (.config/glitch, .config/hypr, the rices
-#                                             vault, the healthcheck service, etc.)
-
 package() {
     cd "$srcdir/../payload"
 
-    # --- system tooling ---
     install -d "$pkgdir/usr/bin"
     install -m755 bin/bite-os-rebrand        "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-fix-boot       "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-fix-fastfetch  "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-update         "$pkgdir/usr/bin/"
-    # /etc/skel only reaches NEW accounts; this brings each release into
-    # existing homes, updating only files the user never touched
     install -m755 bin/bite-os-rice-update    "$pkgdir/usr/bin/"
     install -m755 bin/bite-toys              "$pkgdir/usr/bin/"
 
-    # --- bundled toys: the offline half of the bite-toys hub catalog ---
-    # bite-toys looks here for toys that ship on the ISO and work with no
-    # network; anything it fetches later lands in ~/.local/share/bite-os/toys.
-    # `run` (and bitemuseum's scan.py) must stay executable — the hub shims
-    # exec them directly.
     install -d "$pkgdir/usr/share/bite-os/toys"
     cp -a toys/. "$pkgdir/usr/share/bite-os/toys/"
     find "$pkgdir/usr/share/bite-os/toys" -name '__pycache__' -type d -prune -exec rm -rf {} +
     find "$pkgdir/usr/share/bite-os/toys" -type f \( -name run -o -name '*.py' \) -exec chmod 755 {} +
 
-    # --- pacman hooks (zz- so they run AFTER cachyos and win) ---
     install -d "$pkgdir/usr/share/libalpm/hooks"
     install -m644 hooks/*.hook "$pkgdir/usr/share/libalpm/hooks/"
 
-    # --- branding source files ---
     install -d "$pkgdir/usr/share/bite-os"
     install -m644 branding/os-release  "$pkgdir/usr/share/bite-os/"
     install -m644 branding/lsb-release "$pkgdir/usr/share/bite-os/"
     install -m644 branding/issue       "$pkgdir/usr/share/bite-os/"
     install -m644 branding/AUTHORSHIP  "$pkgdir/usr/share/bite-os/"
     install -m644 branding/bite-os-repo.conf "$pkgdir/usr/share/bite-os/"
-    # every skel version ever shipped (tools/gen-skel-hashes.sh, run by
-    # build-all.sh) -- bite-os-rice-update's "did the user touch this?" test
     install -m644 branding/skel-hashes-past.tsv "$pkgdir/usr/share/bite-os/"
 
-    # --- boot splash + login themes ---
-    # NOTE: the dest dir MUST be created first — `cp -a plymouth/. <dir>/` fails if
-    # <dir> doesn't exist, and the old `2>/dev/null || true` silently swallowed that
-    # failure, so the plymouth theme was NEVER packaged (splash could never work).
     install -d "$pkgdir/usr/share/plymouth/themes"
     cp -a plymouth/.   "$pkgdir/usr/share/plymouth/themes/"
     install -d "$pkgdir/usr/share/sddm/themes"
     cp -a sddm-theme       "$pkgdir/usr/share/sddm/themes/bite-os"
-    # bite-os-fluid is the DEFAULT greeter (10-bite-os.conf points here). The
-    # original bite-os theme ships alongside it as a one-word fallback: change
-    # Current= in /etc/sddm.conf.d/10-bite-os.conf and log out.
     cp -a sddm-theme-fluid "$pkgdir/usr/share/sddm/themes/bite-os-fluid"
     install -Dm644 sddm-conf/10-bite-os.conf "$pkgdir/etc/sddm.conf.d/10-bite-os.conf"
 
-    # bite-os-fluid reads /proc for its CPU/RAM gauges via QML XMLHttpRequest;
-    # Qt6 gates file:// reads behind this env var. Vendor dir, so a local
-    # /etc/systemd/system/sddm.service.d/ override still wins.
     install -Dm644 sddm-service-conf/10-bite-os-qml-file-read.conf \
         "$pkgdir/usr/lib/systemd/system/sddm.service.d/10-bite-os-qml-file-read.conf"
 
-    # NOTE: the system default cursor (/usr/share/icons/default/index.theme) is
-    # OWNED by the `default-cursors` package — shipping it here is a pacman file
     # conflict. It's instead force-set to Bibata in customize_airootfs.sh after
     # pacstrap (overwrites the file in place; no ownership conflict).
 
-    # --- default user environment: every new user gets the full rice ---
+    install -Dm644 xdg/mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
+
     install -d "$pkgdir/etc/skel"
     cp -a skel/.  "$pkgdir/etc/skel/"
 }

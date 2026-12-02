@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Toggle floating. On float, place an 800x600 window centered on the cursor.
 
 hyprctl dispatch togglefloating >/dev/null
 

@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS — one-time signing-key setup for the update repo
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# Creates the GPG key that signs your rice packages, and exports the PUBLIC key
-# so it can be baked into the OS (installed systems trust it → nobody can push
-# fake "BITE-OS" updates). Run this ONCE.  Your PRIVATE key stays in ~/.gnupg
-# and must be kept safe — it's what proves updates are really from you.
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DISTRO="$(cd "$HERE/.." && pwd)"

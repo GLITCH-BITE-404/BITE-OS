@@ -1,17 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Widget saves: name + save the current desktop-widget
-//  layout, load or delete older ones, and an auto-save toggle.
-//
-//  Backed by ~/.config/hypr/scripts/widget-saves.sh. The saves live OUTSIDE
-//  the rice vault, so rice save / restore / load / switch never reset this
-//  list. Loading rebuilds the widgets through the shell's widget IPC (no shell
-//  reload) and parks the current layout as an auto save first, so a load can
-//  always be undone from this same list.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -47,7 +33,6 @@ Item {
         if (!cfgProc.running) cfgProc.running = true;
     }
 
-    // BITE-OS widget settings file (read here, written atomically below)
     property var cfg: ({})
     function cfgGet(path, fallback) {
         let v = wTabRoot.cfg;
@@ -83,7 +68,6 @@ Item {
     Process { id: cfgWrite; running: false }
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
-    // auto saves made while this tab is open show up without reopening it
     Timer { interval: 4000; repeat: true; running: wTabRoot.visible; onTriggered: wTabRoot.refresh() }
 
     Process {
@@ -97,13 +81,10 @@ Item {
                 for (let i = 0; i < lines.length; i++) {
                     let l = lines[i];
                     if (l.indexOf("AUTO=") === 0) { wTabRoot.autoOn = l.slice(5).trim() === "on"; continue; }
-                    // id  name  when  count  kind
                     let p = l.split("\t");
                     if (p.length < 5) continue;
                     rows.push({ sid: p[0], sname: p[1], swhen: p[2], scount: parseInt(p[3]) || 0, sauto: p[4] === "auto" });
                 }
-                // only rebuild when something changed, so the list doesn't
-                // flicker or jump while you scroll it
                 let same = rows.length === saves.count;
                 for (let j = 0; same && j < rows.length; j++) same = saves.get(j).sid === rows[j].sid && saves.get(j).sname === rows[j].sname;
                 if (!same) {
@@ -137,7 +118,6 @@ Item {
         actionProc.running = true;
     }
 
-    // names and ids go into a shell command: quote names, allow only real ids
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     function validId(id) { return /^[0-9]{8}-[0-9]+$/.test(id); }
 
@@ -244,8 +224,6 @@ Item {
             }
         }
 
-        // ── BITE-OS widget settings (~/.config/serpantinum/bite-widgets.json,
-        // read live by every BITE-OS widget through BiteWidgetConfig) ──────
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: settingsCol.implicitHeight + rootObj.s(16)
@@ -306,8 +284,6 @@ Item {
                             cornerRadius: ThemeBackend.borderRadius
                             fontFamily: ThemeBackend.fontFamily
                             fontPixelSize: rootObj.s(11)
-                            // NumberSelector's valueChanged carries no argument
-                            // (auto property signal) -- fall back to `value`
                             onValueChanged: function(val) {
                                 const num = (typeof val === "number" && !isNaN(val)) ? val : value;
                                 const n = Math.round(num);
@@ -405,8 +381,6 @@ Item {
                         }
 
                         FillButton {
-                            // hold to confirm: replaces what's on your desktop
-                            // (what's there now is auto-saved first)
                             Layout.preferredWidth: rootObj.s(92)
                             Layout.preferredHeight: rootObj.s(30)
                             buttonText: "Load"

@@ -1,0 +1,15 @@
+pkgname=serpantinum-audio
+pkgver=0.4.1
+pkgrel=1
+pkgdesc='Serpantinum audio engine (prebuilt upstream release)'
+arch=('x86_64')
+url='https://github.com/ilyamiro/serpantinum-audio'
+license=('AGPL-3.0-only')
+depends=('glibc' 'libpipewire')
+options=('!strip' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver-x86_64-linux.tar.gz")
+sha256sums=('1ecd2cb33c041673c4801847044c53abcbdf57ee2d0a66e9003efd67f7f1187c')
+
+package() {
+    cp -a "$srcdir/usr" "$pkgdir/"
+}

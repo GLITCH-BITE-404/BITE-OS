@@ -1,57 +1,26 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Io
 import "../../../reusables"
 import "../../../"
 import "../../"
 
-Item {
+BarFaceBase {
     id: root
 
-    property var module: null
-    property var widget: root
+    readonly property color moduleAccent: themeAccent("workspaces")
 
-    readonly property bool isCompact: module ? module.isCompact : false
-    readonly property var barWindow: module ? module.barWindow : null
-    readonly property bool moduleActive: module ? module.moduleActive : true
-
-    readonly property bool isNiri: NiriState.isNiri
-    property bool isSway: false
     readonly property string myOutput: (barWindow && barWindow.screen && barWindow.screen.name) ? barWindow.screen.name : ""
-    readonly property int niriActiveIndex: NiriState.activeIndexFor(myOutput)
-    readonly property var niriOccupiedMap: NiriState.occupiedMap
-    readonly property var niriExistingMap: NiriState.existingMap
-    readonly property int niriMaxWorkspaceIndex: NiriState.maxWorkspaceIndex
-    property bool niriSubscribed: false
 
-    function syncNiriSubscription() {
-        let want = isNiri && moduleActive;
-        if (want === niriSubscribed) return;
-        niriSubscribed = want;
-        if (want) NiriState.subscribe();
-        else NiriState.unsubscribe();
-    }
-    property int swayActiveIndex: 0
-    property var swayOccupiedMap: ({})
-
-    property int configRevision: 0
-
-    Connections {
-        target: (typeof Config !== "undefined") ? Config : null
-        function onSettingsLoaded() { root.configRevision++; }
-        function onRawSettingsChanged() { root.configRevision++; }
+    SubscriptionGate {
+        target: Compositor
+        wanted: root.moduleActive
     }
 
     property string workspacesStyle: {
         let dummy = configRevision;
         if (module && module.variant) return module.variant;
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
-            if (Config.rawSettings.bar.workspacesStyle) return Config.rawSettings.bar.workspacesStyle;
-            if (Config.rawSettings.bar.workspaces && Config.rawSettings.bar.workspaces.style) return Config.rawSettings.bar.workspaces.style;
-        }
-        return "pills";
+        return String(readSetting("workspacesStyle", "workspaces.style", "pills"));
     }
 
     property int baseWorkspaceCount: {
@@ -70,86 +39,63 @@ Item {
         return 8;
     }
 
+    readonly property var workspacesSettings: {
+        let dummy = configRevision;
+        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar && Config.rawSettings.bar.workspaces)
+            return Config.rawSettings.bar.workspaces;
+        return {};
+    }
+
+    readonly property bool perMonitorNumbering: Compositor.supportsPerMonitorWorkspaceNumbering && workspacesSettings.perMonitorNumbering === true
+    readonly property var monitorBlock: {
+        let m = workspacesSettings.monitors;
+        return (perMonitorNumbering && m && m[myOutput]) ? m[myOutput] : null;
+    }
+    readonly property int blockSize: {
+        let n = monitorBlock ? Math.floor(Number(monitorBlock.count)) : 0;
+        return n >= 1 ? n : 0;
+    }
+    readonly property int hyprBase: {
+        let n = monitorBlock ? Math.floor(Number(monitorBlock.first)) : 0;
+        return (blockSize > 0 && n >= 1) ? n - 1 : 0;
+    }
+
+    property int activeIndex: {
+        let rev = Compositor.workspacesRevision;
+        if (rev < 0) return -1;
+        let idx = Compositor.activeWorkspaceIndexFor(myOutput);
+        if (idx < 0) return -1;
+        if (perMonitorNumbering) {
+            idx -= hyprBase;
+            if (blockSize > 0 && idx >= blockSize) return -1;
+        }
+        return idx >= 0 ? idx : -1;
+    }
+
     property int workspaceCount: {
-        let base = baseWorkspaceCount;
-        let act = activeIndex;
-        let count = base;
-        if (act >= count) count = act + 1;
-        if (isNiri && niriMaxWorkspaceIndex >= count) count = niriMaxWorkspaceIndex + 1;
+        let rev = Compositor.workspacesRevision;
+        if (rev < 0) return 2;
+        let count = Compositor.workspaceCountFor(myOutput, baseWorkspaceCount);
+        if (blockSize > 0) count = Math.min(count, blockSize);
         return Math.max(2, count);
     }
 
-    property bool hideEmptyWorkspaces: {
-        let dummy = configRevision;
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
-            if (Config.rawSettings.bar.hideEmptyWorkspaces !== undefined)
-                return Boolean(Config.rawSettings.bar.hideEmptyWorkspaces);
-        }
-        return false;
+    readonly property ListModel slotModel: ListModel {}
+
+    function syncSlots() {
+        while (slotModel.count < workspaceCount) slotModel.append({ slot: slotModel.count });
+        while (slotModel.count > workspaceCount) slotModel.remove(slotModel.count - 1);
     }
 
-    ListModel {
-        id: workspaceListModel
-    }
+    onWorkspaceCountChanged: syncSlots()
+    Component.onCompleted: syncSlots()
 
-    function syncModel() {
-        let target = workspaceCount;
-        while (workspaceListModel.count < target) {
-            workspaceListModel.append({ "modelData": workspaceListModel.count });
-        }
-        while (workspaceListModel.count > target) {
-            workspaceListModel.remove(workspaceListModel.count - 1);
-        }
-    }
-
-    onWorkspaceCountChanged: syncModel()
-
-    function findRepeater(obj) {
-        if (!obj) return null;
-        if (obj.model !== undefined && obj.count !== undefined && typeof obj.itemAt === "function") {
-            return obj;
-        }
-        if (obj.children) {
-            for (let i = 0; i < obj.children.length; i++) {
-                let res = findRepeater(obj.children[i]);
-                if (res) return res;
-            }
-        }
-        if (obj.data) {
-            for (let j = 0; j < obj.data.length; j++) {
-                let res = findRepeater(obj.data[j]);
-                if (res) return res;
-            }
-        }
-        return null;
-    }
-
-    function attachModel() {
-        if (faceLoader.item) {
-            faceLoader.item.widget = root;
-            let rep = findRepeater(faceLoader.item);
-            if (rep && rep.model !== workspaceListModel) {
-                rep.model = workspaceListModel;
-            }
-        }
-    }
-
-    function s(val) {
-        if (barWindow && typeof barWindow.s === "function") return barWindow.s(val);
-        if (typeof Scaler !== "undefined" && typeof Scaler.s === "function") return Math.round(Scaler.s(val));
-        return val;
-    }
-
-    function wsForId(id) {
-        if (isNiri || isSway) return null;
-        return Hyprland.workspaces.values.find(w => w.id === id) ?? null;
-    }
+    property bool hideEmptyWorkspaces: Boolean(readSetting("hideEmptyWorkspaces", "", false))
 
     function isOccupied(index) {
-        if (isNiri) return !!(niriExistingMap[index] && niriOccupiedMap[index]);
-        if (isSway) return !!swayOccupiedMap[index];
-        let ws = wsForId(index + 1);
-        return ws !== null && ws.toplevels && ws.toplevels.values && ws.toplevels.values.length > 0;
+        let rev = Compositor.workspacesRevision;
+        if (rev < 0) return false;
+        return Compositor.isWorkspaceOccupied(myOutput, (perMonitorNumbering ? hyprBase : 0) + index);
     }
 
     function isShown(index) {
@@ -157,122 +103,46 @@ Item {
         return index === activeIndex || isOccupied(index);
     }
 
+    readonly property var shownIndices: {
+        let rev = Compositor.workspacesRevision;
+        if (rev < 0) return [];
+        let _a = activeIndex;
+        let _c = workspaceCount;
+        let _h = hideEmptyWorkspaces;
+        let ids = [];
+        for (let i = 0; i < _c; i++) {
+            if (isShown(i)) ids.push(i);
+        }
+        return ids;
+    }
+    readonly property int shownCount: shownIndices.length
+
     function focusWorkspace(index) {
-        let wsId = index + 1;
-        if (isNiri) {
-            Quickshell.execDetached(["niri", "msg", "action", "focus-workspace", wsId.toString()]);
-        } else if (isSway) {
-            swayActiveIndex = index;
-            Quickshell.execDetached(["swaymsg", "workspace", "number", wsId.toString()]);
-        } else {
-            // BITE-OS: hyprlang dispatcher; BITE-OS runs hyprland.conf, not the Lua config
-            Hyprland.dispatch("workspace " + wsId);
-        }
+        Compositor.focusWorkspace(myOutput, (perMonitorNumbering ? hyprBase : 0) + index);
     }
 
-    property int activeIndex: {
-        let idx = -1;
-        if (isNiri) {
-            idx = (niriExistingMap[niriActiveIndex] || Object.keys(niriExistingMap).length === 0) ? niriActiveIndex : -1;
-        } else if (isSway) {
-            idx = swayActiveIndex;
-        } else {
-            const fw = Hyprland.focusedWorkspace;
-            if (!fw) return -1;
-            idx = fw.id - 1;
-        }
-        return idx >= 0 ? idx : -1;
-    }
+    property real targetLength: (moduleActive && workspaceCount > 0 && faceLoader.item) ? (isVertical ? faceLoader.item.implicitHeight : faceLoader.item.implicitWidth) + s(isCompact ? 18 : 22) : 0
+    implicitWidth: isVertical ? (parent ? parent.width : 0) : targetLength
+    implicitHeight: isVertical ? targetLength : (parent ? parent.height : 0)
 
-    Component.onCompleted: {
-        let de = SystemInfo.desktopEnv ? SystemInfo.desktopEnv.toLowerCase() : "";
-        root.isSway = de.indexOf("sway") !== -1;
-        syncNiriSubscription();
-        if (root.isSway && root.moduleActive) {
-            swayPoller.running = true;
-        }
-        syncModel();
-    }
-
-    Component.onDestruction: {
-        if (niriSubscribed) NiriState.unsubscribe();
-    }
-
-    onModuleActiveChanged: {
-        syncNiriSubscription();
-        if (!moduleActive) {
-            if (isSway) {
-                swayPoller.running = false;
-                swayWaiter.running = false;
-            }
-        } else {
-            if (isSway) {
-                swayPoller.running = false;
-                swayPoller.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: swayPoller
-        running: false
-        command: [
-            "bash",
-            "-c",
-            "swaymsg -t get_workspaces -r 2>/dev/null || echo '[]'"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    let wsList = JSON.parse(this.text) || [];
-                    let occ = {};
-                    let activeIdx = 0;
-                    for (let i = 0; i < wsList.length; i++) {
-                        let w = wsList[i];
-                        let num = (w.num !== undefined && w.num > 0) ? w.num : parseInt(w.name);
-                        let idx = (!isNaN(num) && num > 0) ? num - 1 : i;
-                        if (w.focused) {
-                            activeIdx = idx;
-                        }
-                        occ[idx] = true;
-                    }
-                    root.swayActiveIndex = activeIdx;
-                    root.swayOccupiedMap = occ;
-                } catch (e) {}
-
-                swayWaiter.running = false;
-                if (root.moduleActive && root.isSway) {
-                    swayWaiter.running = true;
+    WheelStepper {
+        id: wsWheel
+        threshold: 120
+        resetInterval: 200
+        onStepped: delta => {
+            if (root.workspaceCount <= 1) return;
+            if (root.perMonitorNumbering) {
+                let cur = root.activeIndex;
+                let nextIndex = cur < 0
+                    ? (delta > 0 ? (root.workspaceCount - 1) : 0)
+                    : (delta > 0 ? ((cur - 1 + root.workspaceCount) % root.workspaceCount) : ((cur + 1) % root.workspaceCount));
+                if (nextIndex !== root.activeIndex) {
+                    root.focusWorkspace(nextIndex);
                 }
+            } else {
+                Compositor.stepWorkspace(root.myOutput, -delta, root.workspaceCount);
             }
         }
-    }
-
-    Process {
-        id: swayWaiter
-        running: false
-        command: [
-            "bash",
-            "-c",
-            "swaymsg -t subscribe -m '[\"workspace\", \"window\"]' 2>/dev/null | grep -m 1 -E '\"change\"'"
-        ]
-        onExited: {
-            swayPoller.running = false;
-            if (root.moduleActive && root.isSway) {
-                swayPoller.running = true;
-            }
-        }
-    }
-
-    property real targetWidth: (moduleActive && workspaceCount > 0 && faceLoader.item) ? faceLoader.item.implicitWidth + s(isCompact ? 18 : 22) : 0
-    implicitWidth: targetWidth
-    implicitHeight: parent ? parent.height : 0
-
-    property real wheelAccumulator: 0
-    Timer {
-        id: wsWheelTimer
-        interval: 200
-        onTriggered: root.wheelAccumulator = 0
     }
 
     MouseArea {
@@ -281,52 +151,21 @@ Item {
         z: 10
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
-        onWheel: wheel => {
-            wsWheelTimer.restart();
-            root.wheelAccumulator += wheel.angleDelta.y;
-            const threshold = 120;
-            if (Math.abs(root.wheelAccumulator) >= threshold) {
-                let steps = Math.trunc(root.wheelAccumulator / threshold);
-                root.wheelAccumulator = root.wheelAccumulator % threshold;
-
-                if (root.workspaceCount > 1) {
-                    if (root.isNiri) {
-                        if (steps > 0) {
-                            Quickshell.execDetached(["niri", "msg", "action", "focus-workspace-up"]);
-                        } else if (steps < 0) {
-                            Quickshell.execDetached(["niri", "msg", "action", "focus-workspace-down"]);
-                        }
-                    } else {
-                        let cur = root.activeIndex;
-                        let nextIndex = 0;
-                        if (cur < 0) {
-                            nextIndex = steps > 0 ? (root.workspaceCount - 1) : 0;
-                        } else {
-                            if (steps > 0) {
-                                nextIndex = (cur - 1 + root.workspaceCount) % root.workspaceCount;
-                            } else if (steps < 0) {
-                                nextIndex = (cur + 1) % root.workspaceCount;
-                            }
-                        }
-                        if (nextIndex !== root.activeIndex) {
-                            root.focusWorkspace(nextIndex);
-                        }
-                    }
-                }
-            }
-        }
+        onWheel: wheel => wsWheel.feed(wheel.angleDelta.y)
     }
 
     Loader {
         id: faceLoader
         z: 2
-        anchors.left: parent.left
-        anchors.leftMargin: s(isCompact ? 18 : 22) / 2
-        anchors.verticalCenter: parent.verticalCenter
-        source: BarModuleRegistry.variantFaceFile("workspaces", root.workspacesStyle, false)
+        anchors.left: root.isVertical ? undefined : parent.left
+        anchors.leftMargin: root.isVertical ? 0 : s(isCompact ? 18 : 22) / 2
+        anchors.verticalCenter: root.isVertical ? undefined : parent.verticalCenter
+        anchors.top: root.isVertical ? parent.top : undefined
+        anchors.topMargin: root.isVertical ? s(isCompact ? 18 : 22) / 2 : 0
+        anchors.horizontalCenter: root.isVertical ? parent.horizontalCenter : undefined
+        source: BarModuleRegistry.variantFaceFile("workspaces", root.workspacesStyle)
         onLoaded: {
-            attachModel();
-            Qt.callLater(attachModel);
+            if (item) item.widget = root;
         }
     }
 

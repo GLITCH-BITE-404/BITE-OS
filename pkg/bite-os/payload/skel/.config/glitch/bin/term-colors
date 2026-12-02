@@ -1,0 +1,83 @@
+#!/bin/bash
+
+set -uo pipefail
+ROOT="$HOME/.local/share/bite-os/rices"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/bite-os"
+rice="$(cat "$ROOT/.active" 2>/dev/null || echo caelestia)"
+
+serp_seq() {
+    local src="$HOME/.local/state/serpantinum/qs_colors.json"
+    local out="$CACHE/term-serpantinum.seq"
+    [[ -f "$src" ]] || return 0
+    if [[ ! -s "$out" || "$src" -nt "$out" ]]; then
+        mkdir -p "$CACHE"
+        python3 -I - "$src" > "$out.tmp" <<'EOF' && mv "$out.tmp" "$out"
+import json, sys
+c = json.load(open(sys.argv[1]))
+
+def rgb(h):
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+def hexs(v):
+    return "#" + "".join(f"{max(0, min(255, round(x))):02x}" for x in v)
+
+def lum(v):
+    return sum(w * x / 255 for w, x in zip((0.2126, 0.7152, 0.0722), v))
+
+text = rgb(c.get("text", "#ffffff"))
+
+def readable(h):
+    # Matugen fills some theme slots with dark tones meant for surfaces;
+    # on a dark terminal those would be unreadable, so lift them toward text.
+    v = rgb(h)
+    if lum(v) < 0.35:
+        v = [a + (b - a) * 0.55 for a, b in zip(v, text)]
+    return hexs(v)
+
+g = lambda k, d: c.get(k) or d
+slots = {
+    0: g("surface1", "#45475a"), 8: g("surface2", "#585b70"),
+    1: g("red", "#f38ba8"), 9: g("maroon", g("red", "#f38ba8")),
+    2: g("green", "#a6e3a1"), 10: g("green", "#a6e3a1"),
+    3: g("yellow", "#f9e2af"), 11: g("peach", "#fab387"),
+    4: g("blue", "#89b4fa"), 12: g("sapphire", g("blue", "#89b4fa")),
+    5: g("mauve", "#cba6f7"), 13: g("pink", "#f5c2e7"),
+    6: g("teal", "#94e2d5"), 14: g("sapphire", "#74c7ec"),
+    7: g("subtext1", "#bac2de"), 15: g("text", "#cdd6f4"),
+}
+out = []
+for n, h in slots.items():
+    h = h if n in (0, 8) else readable(h)
+    out.append(f"\033]4;{n};{h}\033\\")
+out.append(f"\033]10;{g('text', '#cdd6f4')}\033\\")   # foreground
+out.append(f"\033]11;{g('base', '#1e1e2e')}\033\\")   # background
+out.append(f"\033]12;{g('text', '#cdd6f4')}\033\\")   # cursor
+sys.stdout.write("".join(out))
+EOF
+    fi
+    cat "$out"
+}
+
+seq() {
+    case "$rice" in
+        caelestia)   cat "$HOME/.local/state/caelestia/sequences.txt" 2>/dev/null ;;
+        serpantinum) serp_seq ;;
+    esac
+}
+
+case "${1:-seq}" in
+    seq)
+        seq
+        ;;
+    apply)
+        s="$(seq)"
+        [[ -n "$s" ]] || exit 0
+        for pt in /dev/pts/[0-9]*; do
+            [[ -O "$pt" && -w "$pt" ]] && printf '%s' "$s" > "$pt" 2>/dev/null
+        done
+        ;;
+    *)
+        sed -n '5,13p' "$0" | sed 's/^# \?//'; exit 2 ;;
+esac
+exit 0

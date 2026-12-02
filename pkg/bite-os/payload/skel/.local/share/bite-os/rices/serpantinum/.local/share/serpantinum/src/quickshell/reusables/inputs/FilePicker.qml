@@ -20,15 +20,48 @@ Popup {
     modal: true
     dim: true
     z: 300000
-    width: Scaler.s(960)
-    height: Scaler.s(640)
+    property real preferredWidth: Scaler.s(960)
+    property real preferredHeight: Scaler.s(640)
+    readonly property real maxPickerWidth: parent && parent.width > 0 ? parent.width * 0.92 : preferredWidth
+    readonly property real maxPickerHeight: parent && parent.height > 0 ? parent.height * 0.92 : preferredHeight
+    width: Math.round(Math.max(Math.min(preferredWidth, maxPickerWidth), Math.min(Scaler.s(320), maxPickerWidth)))
+    height: Math.round(Math.max(Math.min(preferredHeight, maxPickerHeight), Math.min(Scaler.s(300), maxPickerHeight)))
     padding: Scaler.s(18)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
     property var rootObj
+    property bool _modalCounted: false
+
+    function _incrementModalCount() {
+        if (pickerRoot._modalCounted) return;
+        if (pickerRoot.rootObj && pickerRoot.rootObj.openModalCount !== undefined) {
+            pickerRoot.rootObj.openModalCount++;
+            pickerRoot._modalCounted = true;
+        }
+    }
+
+    function _decrementModalCount() {
+        if (!pickerRoot._modalCounted) return;
+        pickerRoot._modalCounted = false;
+        if (pickerRoot.rootObj && pickerRoot.rootObj.openModalCount !== undefined && pickerRoot.rootObj.openModalCount > 0) {
+            pickerRoot.rootObj.openModalCount--;
+        }
+    }
+
+    onOpened: _incrementModalCount()
+    onClosed: _decrementModalCount()
+    Component.onDestruction: _decrementModalCount()
     property var nameFilters: ["*"]
     property string titleText: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.title") : ""
-    property var places: []
+    property string doneButtonText: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.done") : "Done"
+    property string fileIcon: "󰈔"
+    readonly property var defaultPlaces: [
+        { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.home", "Home") : "Home", icon: "󰋜", path: "file://" + Caching.home },
+        { name: typeof I18n !== "undefined" ? I18n.t("guide.file_picker.places.downloads", "Downloads") : "Downloads", icon: "󰇚", path: "file://" + Caching.home + "/Downloads" }
+    ]
+    property var places: defaultPlaces
+    property var extraPlaces: []
+    readonly property var allPlaces: (places || []).concat(extraPlaces || [])
     property Component previewComponent: null
     property bool showPreview: false
     property real previewWidth: Scaler.s(360)
@@ -44,13 +77,18 @@ Popup {
 
     property string selectedFilePath: ""
     property string selectedFileName: ""
+    property bool saveMode: false
+    property string saveFileName: ""
+    onSelectedFileNameChanged: {
+        if (saveMode && selectedFileName !== "") saveFileName = selectedFileName;
+    }
     property string lastVisitedFolder: ""
 
     property int currentPlaceIndex: {
         let cur = folderModel.folder.toString();
         if (cur.endsWith("/")) cur = cur.slice(0, -1);
-        for (let i = 0; i < pickerRoot.places.length; i++) {
-            let p = pickerRoot.places[i].path.toString();
+        for (let i = 0; i < pickerRoot.allPlaces.length; i++) {
+            let p = pickerRoot.allPlaces[i].path.toString();
             if (p.endsWith("/")) p = p.slice(0, -1);
             if (cur === p) return i;
         }
@@ -83,20 +121,20 @@ Popup {
 
     Shortcut {
         sequence: "Tab"
-        enabled: pickerRoot.opened && pickerRoot.places && pickerRoot.places.length > 0
+        enabled: pickerRoot.opened && pickerRoot.allPlaces && pickerRoot.allPlaces.length > 0
         onActivated: {
-            let nextIdx = pickerRoot.currentPlaceIndex >= 0 ? (pickerRoot.currentPlaceIndex + 1) % pickerRoot.places.length : 0;
-            pickerRoot.gotoFolder(pickerRoot.places[nextIdx].path);
+            let nextIdx = pickerRoot.currentPlaceIndex >= 0 ? (pickerRoot.currentPlaceIndex + 1) % pickerRoot.allPlaces.length : 0;
+            pickerRoot.gotoFolder(pickerRoot.allPlaces[nextIdx].path);
         }
     }
 
     Shortcut {
         sequences: ["Backtab", "Shift+Tab"]
-        enabled: pickerRoot.opened && pickerRoot.places && pickerRoot.places.length > 0
+        enabled: pickerRoot.opened && pickerRoot.allPlaces && pickerRoot.allPlaces.length > 0
         onActivated: {
-            let len = pickerRoot.places.length;
+            let len = pickerRoot.allPlaces.length;
             let prevIdx = pickerRoot.currentPlaceIndex >= 0 ? (pickerRoot.currentPlaceIndex - 1 + len) % len : len - 1;
-            pickerRoot.gotoFolder(pickerRoot.places[prevIdx].path);
+            pickerRoot.gotoFolder(pickerRoot.allPlaces[prevIdx].path);
         }
     }
 
@@ -119,13 +157,21 @@ Popup {
                     }
                     pickerRoot.confirmSelection();
                 }
-            } else if (pickerRoot.selectedFilePath !== "") {
+            } else if (pickerRoot.saveMode || pickerRoot.selectedFilePath !== "") {
                 pickerRoot.confirmSelection();
             }
         }
     }
 
     function confirmSelection() {
+        if (pickerRoot.saveMode) {
+            let name = pickerRoot.saveFileName.trim().replace(/\//g, "_");
+            if (name === "") return;
+            let dir = pickerRoot.getAbsolutePath(folderModel.folder).replace(/\/$/, "");
+            pickerRoot.fileSelected(dir + "/" + name, name);
+            pickerRoot.close();
+            return;
+        }
         if (pickerRoot.selectedFilePath !== "") {
             pickerRoot.fileSelected(pickerRoot.selectedFilePath, pickerRoot.selectedFileName);
             pickerRoot.close();
@@ -145,7 +191,16 @@ Popup {
         }
     }
 
+    function openSave(initialDir, initialName) {
+        saveMode = true;
+        saveFileName = initialName || "";
+        if (initialDir) lastVisitedFolder = "file://" + initialDir;
+        openWithOptionalPath("");
+        saveFileName = initialName || "";
+    }
+
     function openWithOptionalPath(initialPath) {
+        if (!initialPath && !saveMode) saveFileName = "";
         if (searchInput) {
             searchInput.clear();
         }
@@ -175,7 +230,7 @@ Popup {
             selectedFilePath = "";
             selectedFileName = "";
             if (lastVisitedFolder === "") {
-                let home = Quickshell.env("HOME") || "";
+                let home = Caching.home;
                 if (home !== "") {
                     lastVisitedFolder = "file://" + home;
                 }
@@ -228,8 +283,6 @@ Popup {
     background: Rectangle {
         color: ThemeBackend.base
         radius: pickerRoot.crLarge
-        border.color: ThemeBackend.surface0
-        border.width: 1
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -252,11 +305,10 @@ Popup {
                 font.weight: Font.Bold
                 Layout.fillWidth: true
             }
-            IconButton {
+            CloseButton {
                 Layout.preferredWidth: pickerRoot.toolbarHeight
                 Layout.preferredHeight: pickerRoot.toolbarHeight
                 cornerRadius: pickerRoot.crSmall
-                buttonIcon: "󰅖"
                 iconFontSize: Scaler.s(14)
                 accentColor: ThemeBackend.surface1
                 textColor: ThemeBackend.text
@@ -273,7 +325,7 @@ Popup {
                 Layout.preferredWidth: Scaler.s(180)
                 Layout.fillHeight: true
                 color: "transparent"
-                visible: pickerRoot.places.length > 0
+                visible: pickerRoot.allPlaces.length > 0
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -281,7 +333,7 @@ Popup {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: pickerRoot.places.length * Scaler.s(34)
+                        Layout.preferredHeight: pickerRoot.allPlaces.length * Scaler.s(34)
 
                         Rectangle {
                             id: activeHighlight
@@ -311,7 +363,7 @@ Popup {
                             spacing: 0
 
                             Repeater {
-                                model: pickerRoot.places
+                                model: pickerRoot.allPlaces
 
                                 Rectangle {
                                     width: parent.width
@@ -348,7 +400,7 @@ Popup {
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: modelData.icon
-                                                font.family: "Iosevka Nerd Font"
+                                                font.family: ThemeBackend.iconFont
                                                 font.pixelSize: Scaler.s(16)
                                                 color: parent.parent.parent.isActive ? ThemeBackend.crust : (placeMa.containsMouse ? ThemeBackend.text : ThemeBackend.subtext0)
 
@@ -477,7 +529,7 @@ Popup {
                                         Text {
                                             text: "󰅂"
                                             color: ThemeBackend.surface2
-                                            font.family: "Iosevka Nerd Font"
+                                            font.family: ThemeBackend.iconFont
                                             font.pixelSize: Scaler.s(14)
                                             visible: index > 0
                                             anchors.verticalCenter: parent.verticalCenter
@@ -531,7 +583,6 @@ Popup {
                             iconFontSize: Scaler.s(16)
                             accentColor: ThemeBackend.mauve
                             baseColor: "transparent"
-                            cornerRadius: pickerRoot.crSmall
                             textColor: ThemeBackend.text
                             checked: folderModel.showHidden
                             onToggled: function(chk) {
@@ -572,7 +623,7 @@ Popup {
                         onCleared: {
                             searchDebounceTimer.restart();
                         }
-                        onAccepted: pickerRoot.confirmSelection()
+                        onAccepted: { if (!pickerRoot.saveMode) pickerRoot.confirmSelection(); }
                     }
                 }
 
@@ -633,8 +684,8 @@ Popup {
                                 spacing: Scaler.s(6)
 
                                 Text {
-                                    text: fileIsDir ? "󰉋" : "󰋩"
-                                    font.family: "Iosevka Nerd Font"
+                                    text: fileIsDir ? "󰉋" : pickerRoot.fileIcon
+                                    font.family: ThemeBackend.iconFont
                                     font.pixelSize: Scaler.s(16)
                                     color: fileIsDir ? ThemeBackend.blue : ThemeBackend.text
                                 }
@@ -686,7 +737,7 @@ Popup {
             }
 
             Loader {
-                Layout.preferredWidth: pickerRoot.previewWidth
+                Layout.preferredWidth: Math.min(pickerRoot.previewWidth, pickerRoot.width * 0.38)
                 Layout.fillHeight: true
                 sourceComponent: pickerRoot.previewComponent
                 visible: pickerRoot.showPreview
@@ -697,8 +748,26 @@ Popup {
             Layout.fillWidth: true
             spacing: Scaler.s(14)
 
+            Input {
+                Layout.fillWidth: true
+                Layout.preferredHeight: pickerRoot.actionHeight
+                visible: pickerRoot.saveMode
+                text: pickerRoot.saveFileName
+                baseColor: ThemeBackend.surface0
+                accentColor: ThemeBackend.mauve
+                textColor: ThemeBackend.text
+                subTextColor: ThemeBackend.subtext0
+                borderColor: "transparent"
+                cornerRadius: pickerRoot.crMedium
+                horizontalPadding: Scaler.s(12)
+                fontPixelSize: Scaler.s(13)
+                onTextEdited: function(txt) { pickerRoot.saveFileName = txt; }
+                onAccepted: pickerRoot.confirmSelection()
+            }
+
             Text {
                 Layout.fillWidth: true
+                visible: !pickerRoot.saveMode
                 text: {
                     if (pickerRoot.selectedFileName !== "") {
                         try {
@@ -715,34 +784,19 @@ Popup {
                 elide: Text.ElideRight
             }
 
-            RowLayout {
-                spacing: Scaler.s(6)
-
-                IconButton {
-                    Layout.preferredWidth: pickerRoot.actionHeight
-                    Layout.preferredHeight: pickerRoot.actionHeight
-                    cornerRadius: pickerRoot.crMedium
-                    buttonIcon: "󰅖"
-                    iconFontSize: Scaler.s(18)
-                    accentColor: ThemeBackend.surface1
-                    textColor: ThemeBackend.text
-                    onClicked: {
-                        pickerRoot.fileSelected("", "");
-                        pickerRoot.close();
-                    }
-                }
-
-                IconButton {
-                    Layout.preferredWidth: pickerRoot.actionHeight
-                    Layout.preferredHeight: pickerRoot.actionHeight
-                    cornerRadius: pickerRoot.crMedium
-                    buttonIcon: "󰄬"
-                    iconFontSize: Scaler.s(18)
-                    accentColor: pickerRoot.selectedFilePath !== "" ? ThemeBackend.mauve : ThemeBackend.surface0
-                    textColor: pickerRoot.selectedFilePath !== "" ? ThemeBackend.crust : ThemeBackend.subtext0
-                    enabled: pickerRoot.selectedFilePath !== ""
-                    onClicked: pickerRoot.confirmSelection()
-                }
+            ClickButton {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredHeight: pickerRoot.actionHeight
+                implicitHeight: pickerRoot.actionHeight
+                horizontalPadding: Scaler.s(18)
+                cornerRadius: pickerRoot.crMedium
+                buttonText: pickerRoot.doneButtonText
+                textFontSize: Scaler.s(13)
+                readonly property bool ready: pickerRoot.saveMode ? pickerRoot.saveFileName.trim() !== "" : pickerRoot.selectedFilePath !== ""
+                accentColor: ready ? ThemeBackend.mauve : ThemeBackend.surface0
+                textColor: ready ? ThemeBackend.crust : ThemeBackend.subtext0
+                enabled: ready
+                onClicked: pickerRoot.confirmSelection()
             }
         }
     }

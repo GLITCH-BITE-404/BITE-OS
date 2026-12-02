@@ -1,11 +1,3 @@
-// BITE-OS: glitch VFX for a frame (a popup or an app window), click-through.
-// Styles (BiteStyle.popupFx / windowFx):
-//   blast   - RGB-split outline blasting OUTWARD, slivers, corner brackets
-//             (needs room around the frame: popups)
-//   reticle - INSIDE: target ring locks on the centre, crosshairs, inner
-//             corner brackets, the label decrypts under it
-//   scan    - INSIDE: neon scan bar sweeps down with an RGB fringe
-//   hex     - INSIDE: hex characters burst out of the centre
 import QtQuick
 import "../"
 
@@ -34,8 +26,6 @@ Item {
         if (!BiteStyle.glitchOn || frame.width < 10) return;
         root.activeStyle = root.style;
         root.power = (strength === undefined ? 1.0 : strength) * (BiteStyle.glitchLoud ? 1.5 : 1.0);
-        // only prepare the pieces the chosen style draws; pieces are created
-        // once and just re-randomised (recreating them cost 9-33ms per open)
         if (root.activeStyle === "blast") root.blastSeed = Math.random() * 100.0;
         else if (root.activeStyle === "hex") hexes.reseed();
         else if (root.activeStyle === "reticle") labelText.decodeTo(root.label);
@@ -54,14 +44,10 @@ Item {
         onTriggered: root.jitter = (Math.random() - 0.5) * 2
     }
 
-    // ═══ BLAST (outside) ═══════════════════════════════════════════════
-    // one shader pass (shaders/biteos/blast.frag) instead of ~25 items that
-    // were re-tessellated every frame; quad = frame + sliver room left/right
     property real blastSeed: 0
     ShaderEffect {
         id: blastFx
         visible: root.running && root.activeStyle === "blast"
-        // wide only where slivers fly (left/right); just the outline's growth above/below
         readonly property real marginX: root.s(410) * root.power
         readonly property real marginY: root.s(50) * root.power
         x: root.frame.x - marginX; y: root.frame.y - marginY
@@ -81,7 +67,6 @@ Item {
         fragmentShader: "file://" + BiteStyle.shaderDir + "/blast.frag.qsb"
     }
 
-    // corner brackets for reticle (inner corners); blast draws its own
     Repeater {
         model: 4
         delegate: Item {
@@ -103,12 +88,10 @@ Item {
         }
     }
 
-    // ═══ RETICLE (inside, centre) ════════════════════════════════════════
     Item {
         visible: root.running && root.activeStyle === "reticle"
         anchors.fill: parent
         readonly property real maxR: Math.min(root.frame.width, root.frame.height) * 0.22
-        // lock-on: ring shrinks from big onto its final size, then fades
         readonly property real lock: Math.min(1, root.progress / 0.35)
         readonly property real ringR: maxR * (1.8 - 0.8 * lock)
         readonly property real fade: root.progress < 0.65 ? 1.0 : (1.0 - root.progress) / 0.35
@@ -127,7 +110,6 @@ Item {
                 opacity: reticle.fade * (modelData.k === 0 ? 0.9 : 0.7)
             }
         }
-        // inner dashed ring: 12 ticks rotating while it locks
         Repeater {
             model: 12
             delegate: Rectangle {
@@ -141,7 +123,6 @@ Item {
                 opacity: reticle.fade * 0.8
             }
         }
-        // crosshairs sliding in to the ring
         Repeater {
             model: 4
             delegate: Rectangle {
@@ -166,7 +147,6 @@ Item {
         }
     }
 
-    // label (reticle): decrypts under the ring
     Text {
         id: labelText
         visible: root.running && root.activeStyle === "reticle" && root.label !== ""
@@ -195,7 +175,6 @@ Item {
         }
     }
 
-    // ═══ SCAN (inside) ═══════════════════════════════════════════════════
     Item {
         id: scan
         visible: root.running && root.activeStyle === "scan"
@@ -203,7 +182,6 @@ Item {
         width: root.frame.width; height: root.frame.height
         clip: true
         readonly property real barY: -root.s(20) + (height + root.s(40)) * root.progress
-        // inner edge flash
         Rectangle {
             anchors.fill: parent
             radius: root.radius
@@ -212,7 +190,6 @@ Item {
             border.color: root.cCyan
             opacity: Math.max(0, 1.0 - root.progress * 2.5)
         }
-        // trail
         Rectangle {
             width: parent.width; height: root.s(140)
             y: scan.barY - height
@@ -222,7 +199,6 @@ Item {
             }
             opacity: 1.0 - root.progress * 0.6
         }
-        // the bar + RGB fringe
         Repeater {
             model: [{ c: root.cRed, dy: -3 }, { c: root.cCyan, dy: 3 }, { c: "#ffffff", dy: 0 }]
             delegate: Rectangle {
@@ -234,7 +210,6 @@ Item {
                 opacity: (1.0 - root.progress * 0.5) * (modelData.dy === 0 ? 1 : 0.8)
             }
         }
-        // a few torn slivers riding the bar
         Repeater {
             model: 6
             delegate: Rectangle {
@@ -249,7 +224,6 @@ Item {
         }
     }
 
-    // ═══ HEX (inside, centre) ════════════════════════════════════════════
     Item {
         id: hexes
         visible: root.running && root.activeStyle === "hex"

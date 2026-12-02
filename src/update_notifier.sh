@@ -1,21 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# update_notifier — is there a newer BITE-OS than the one you are running?
-#
-# This used to poll ilyamiro/imperative-dots and read
-# ~/.local/state/imperative-dots-version, which does not exist on BITE-OS -- so
-# LOCAL_VERSION was always "Unknown", the comparison could never fire, and it
-# curled a stranger's repo every 10 minutes forever. It now checks BITE-OS.
-#
-# Truth for local  : pacman -Q bite-os   (the package carries pkgver-pkgrel)
-# Truth for remote : the PKGBUILD on main -- no release process needed, and it
-#                    is correct the moment a version bump is pushed.
-#
-# Writes state the guide reads, so the panel and the notification never
-# disagree about what is available.
 set -uo pipefail
 
 INTERVAL="${BITE_UPDATE_INTERVAL:-3600}"
@@ -25,8 +8,6 @@ STATE="$STATE_DIR/update.json"
 NOTIFIED="$STATE_DIR/notified_version"
 mkdir -p "$STATE_DIR"
 
-# Single-instance: autostart and dots-switch both launch this. noclobber, not
-# flock -- the same fd-inheritance trap that doubled autostart.conf.
 LOCK="$STATE_DIR/notifier.pid"
 _take() { ( set -o noclobber; echo $$ > "$LOCK" ) 2>/dev/null; }
 if ! _take; then
@@ -37,8 +18,6 @@ fi
 trap 'rm -f "$LOCK"' EXIT INT TERM HUP
 
 local_version() {
-    # Installed package first; the build tree is the fallback so the check is
-    # still meaningful on a dev box where bite-os is not installed.
     local v
     v="$(pacman -Q bite-os 2>/dev/null | awk '{print $2}')"
     if [ -n "$v" ]; then printf '%s' "$v"; return; fi
@@ -69,8 +48,6 @@ while true; do
     REMOTE="$(remote_version || true)"
 
     if [ -z "$LOCAL" ] || [ -z "$REMOTE" ]; then
-        # Offline or not installed: record it rather than silently doing nothing,
-        # so the guide can say "couldn't check" instead of "up to date".
         write_state "${LOCAL:-unknown}" "${REMOTE:-unknown}" "false"
     else
         NEWEST="$(printf '%s\n%s\n' "$LOCAL" "$REMOTE" | sort -V | tail -n1)"

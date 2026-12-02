@@ -1,0 +1,15 @@
+pkgname=serpantinum-core
+pkgver=0.8.1
+pkgrel=1
+pkgdesc='Serpantinum shell core services daemon (prebuilt upstream release)'
+arch=('x86_64')
+url='https://github.com/ilyamiro/serpantinum-core'
+license=('AGPL-3.0-only')
+depends=('glibc' 'gcc-libs' 'dbus')
+options=('!strip' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver-x86_64-linux.tar.gz")
+sha256sums=('d230fd29e58396e9406cf688fefc848e75e1c0f2120cf92769ee875a4546db65')
+
+package() {
+    cp -a "$srcdir/usr" "$pkgdir/"
+}

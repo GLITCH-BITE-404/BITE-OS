@@ -1,23 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# BITE-OS spaceship power helper — runs as ROOT via a narrow NOPASSWD sudo rule
-# (/etc/sudoers.d/bite-spaceship). Driven by the bar's rocket (the spaceship
-# chooser / PPD watcher).  Usage: bite-spaceship-power ondemand|pinned|off
-#
-#   ondemand : EPP=performance ramps to full speed instantly under load, clocks
-#              idle DOWN when idle -> max-on-demand, low idle usage.
-#   pinned   : governor=performance + clock floor pinned to max -> locked max,
-#              true battery waster (runs hot even idle).
-#   off      : back to normal — governor powersave, low clock floor.
-#
-# Portable across intel_pstate AND amd_pstate/generic cpufreq: every write is
-# guarded ([ -w ]), so knobs that don't exist on a given CPU are simply skipped —
-# no errors, no half-applied state. EPP baseline for balanced/saver is left to
-# power-profiles-daemon (it owns the profile); this only adds governor + floor +
-# turbo, which PPD does not touch in active mode.
 set -u
 
 PSTATE=/sys/devices/system/cpu/intel_pstate

@@ -1,4 +1,3 @@
-// BITE-OS: a labelled row of segmented choices (used by the BITE-OS tab's Style section)
 import QtQuick
 import QtQuick.Layouts
 import "../"

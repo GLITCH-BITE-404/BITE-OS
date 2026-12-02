@@ -2,148 +2,120 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../reusables"
 import "../../../"
+import "."
 
 Item {
     id: pillsFaceRoot
     property var widget: null
 
-    implicitWidth: wsLayout.implicitWidth
-    implicitHeight: wsLayout.implicitHeight
+    readonly property bool isVertical: widget ? widget.orientation === "vertical" : false
+    readonly property int activeIdx: widget ? Number(widget.activeIndex) : -1
+    readonly property var shownIndices: widget ? widget.shownIndices : []
 
-    Rectangle {
-        id: activeHighlight
-        z: 3
-        radius: widget ? widget.s(widget.isCompact ? 7 : 8) : 8
-        color: (widget && widget.isCompact) ? Qt.lighter(ThemeBackend.mauve, 1.05) : ThemeBackend.mauve
+    readonly property real spacingVal: widget ? widget.s(widget.isCompact ? 7 : 8) : 8
+    readonly property real activeLen: widget ? widget.s(widget.isCompact ? 34 : 36) : 36
+    readonly property real inactiveLen: widget ? widget.s(widget.isCompact ? 16 : 18) : 18
 
-        property int prevIdx: 0
-        property int curIdx: widget ? widget.activeIndex : -1
-
-        onCurIdxChanged: {
-            if (curIdx >= 0 && prevIdx >= 0) {
-                if (curIdx > prevIdx) {
-                    leftAnim.duration = 400;
-                    rightAnim.duration = 300;
-                } else if (curIdx < prevIdx) {
-                    leftAnim.duration = 300;
-                    rightAnim.duration = 400;
-                }
-            }
-            if (curIdx >= 0) {
-                prevIdx = curIdx;
-            }
+    readonly property real settledLength: {
+        const shown = pillsFaceRoot.shownIndices;
+        if (!shown || shown.length === 0) return 0;
+        let total = 0;
+        for (let i = 0; i < shown.length; i++) {
+            total += (shown[i] === activeIdx) ? activeLen : inactiveLen;
         }
-
-        function getX(index, activeIndex) {
-            if (index < 0 || !widget) return 0;
-            let xPos = 0;
-            let spacing = widget.s(widget.isCompact ? 7 : 8);
-            let activeW = widget.s(widget.isCompact ? 34 : 36);
-            let inactiveW = widget.s(widget.isCompact ? 16 : 18);
-            for (let i = 0; i < index; i++) {
-                if (typeof widget.isShown === "function" && !widget.isShown(i))
-                    continue;
-                xPos += (i === activeIndex ? activeW : inactiveW) + spacing;
-            }
-            return xPos;
-        }
-
-        property real targetLeft: {
-            if (widget) {
-                widget.hideEmptyWorkspaces;
-                widget.activeIndex;
-                widget.niriOccupiedMap;
-                widget.swayOccupiedMap;
-            }
-            return (curIdx >= 0 && widget) ? getX(curIdx, curIdx) : 0;
-        }
-        property real targetRight: (curIdx >= 0 && widget) ? targetLeft + widget.s(widget.isCompact ? 34 : 36) : 0
-        property real actualLeft: targetLeft
-        property real actualRight: targetRight
-
-        Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 380; easing.type: Easing.OutQuint } }
-        Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 380; easing.type: Easing.OutQuint } }
-
-        x: wsLayout.x + actualLeft
-        y: wsLayout.y + (wsLayout.height - height) / 2
-        width: actualRight - actualLeft
-        height: widget ? widget.s(widget.isCompact ? 16 : 18) : 18
-        opacity: (widget && widget.workspaceCount > 0 && widget.activeIndex >= 0) ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        return total + Math.max(0, shown.length - 1) * spacingVal;
     }
 
-    Row {
+    function getHighlightPos(index) {
+        if (index < 0) return 0;
+        let pos = 0;
+        const shown = pillsFaceRoot.shownIndices;
+        for (let i = 0; i < shown.length; i++) {
+            if (shown[i] === index) break;
+            pos += (shown[i] === activeIdx ? activeLen : inactiveLen) + spacingVal;
+        }
+        return pos;
+    }
+
+    implicitWidth: isVertical ? wsLayout.implicitWidth : settledLength
+    implicitHeight: isVertical ? settledLength : wsLayout.implicitHeight
+
+    SlidingHighlight {
+        id: activeHighlight
+        z: 3
+        widget: pillsFaceRoot.widget
+        isVertical: pillsFaceRoot.isVertical
+        crossThickness: pillsFaceRoot.inactiveLen
+        radius: widget ? widget.s(widget.isCompact ? 7 : 8) : 8
+        layoutOffsetX: wsLayout.x
+        layoutOffsetY: wsLayout.y
+        layoutWidth: wsLayout.width
+        layoutHeight: wsLayout.height
+        useLayoutOffsetOnMain: true
+        curIdx: widget ? widget.activeIndex : -1
+        targetStart: curIdx >= 0 ? pillsFaceRoot.getHighlightPos(curIdx) : 0
+        targetEnd: curIdx >= 0 ? (targetStart + pillsFaceRoot.activeLen) : 0
+        fastDuration: 300
+        slowDuration: 400
+        baseDuration: 380
+        slideEasing: Easing.OutQuint
+        opacityDuration: 150
+    }
+
+    AxisFlow {
         id: wsLayout
+        vertical: pillsFaceRoot.isVertical
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
         z: 2
         anchors.centerIn: parent
-        spacing: widget ? widget.s(widget.isCompact ? 7 : 8) : 8
+        spacing: pillsFaceRoot.spacingVal
 
         Repeater {
-            model: widget ? widget.workspaceCount : 0
+            model: widget ? (widget.slotModel || widget.workspaceCount) : 0
 
-            delegate: Item {
+            delegate: WorkspaceSlot {
                 id: wsPill
-                required property int index
+                widget: pillsFaceRoot.widget
+                isVertical: pillsFaceRoot.isVertical
+                slideDuration: 650
 
-                property bool isOccupied: widget ? widget.isOccupied(index) : false
-                property bool isActive: widget ? (index === widget.activeIndex) : false
-                property bool initAnimTrigger: false
-                property bool shown: widget && typeof widget.isShown === "function" ? widget.isShown(index) : true
-
-                visible: shown
-                width: shown
-                    ? (isActive ? (widget ? widget.s(widget.isCompact ? 34 : 36) : 36) : (widget ? widget.s(widget.isCompact ? 16 : 18) : 18))
+                readonly property real length: shown
+                    ? (isActive ? pillsFaceRoot.activeLen : pillsFaceRoot.inactiveLen)
                     : 0
-                height: widget ? widget.s(widget.isCompact ? 16 : 18) : 18
-                anchors.verticalCenter: parent.verticalCenter
+                readonly property real thickness: pillsFaceRoot.inactiveLen
+                width: pillsFaceRoot.isVertical ? thickness : length
+                height: pillsFaceRoot.isVertical ? length : thickness
 
-                Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                Behavior on width {
+                    enabled: !pillsFaceRoot.isVertical
+                    NumberAnimation { duration: 400; easing.type: Easing.OutQuint }
+                }
+                Behavior on height {
+                    enabled: pillsFaceRoot.isVertical
+                    NumberAnimation { duration: 400; easing.type: Easing.OutQuint }
+                }
 
                 Rectangle {
                     id: wsVisualShape
                     anchors.fill: parent
                     radius: widget ? widget.s(widget.isCompact ? 8 : 10) : 10
-                    color: wsPill.isActive ? "transparent" : (wsPill.isOccupied ? ThemeBackend.surface2 : ((widget && widget.isCompact) ? ThemeBackend.surface1 : ThemeBackend.surface0))
-                    border.width: 0
+                    color: (wsPill.isActive || pillsShapeGlass.active) ? "transparent" : Qt.alpha(wsPill.isOccupied ? ThemeBackend.surface2 : ((widget && widget.isCompact) ? ThemeBackend.surface1 : ThemeBackend.surface0), ThemeBackend.elementOpacity)
+
+                    GlassFill {
+                        id: pillsShapeGlass
+                        anchors.fill: parent
+                        radius: parent.radius
+                        allowed: !wsPill.isActive
+                        tintColor: wsPill.isOccupied ? ThemeBackend.surface2 : ThemeBackend.surface0
+                        tintAmount: 0.3
+                        press: wsPill.pressed ? 0.8 : (wsPill.isHovered ? 0.25 : 0)
+                    }
 
                     Behavior on color { ColorAnimation { duration: 250 } }
 
-                    scale: wsPillMouse.pressed ? 0.88 : (wsPillMouse.containsMouse ? 1.08 : 1.0)
+                    scale: wsPill.pressed ? 0.88 : (wsPill.isHovered ? 1.08 : 1.0)
                     Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuint } }
-                }
-
-                opacity: initAnimTrigger ? 1.0 : 0.0
-                transform: Translate {
-                    y: wsPill.initAnimTrigger ? 0 : (widget ? widget.s(15) : 15)
-                    Behavior on y { NumberAnimation { duration: 650; easing.type: Easing.OutQuint } }
-                }
-
-                Component.onCompleted: {
-                    if (widget && widget.barWindow && !widget.barWindow.startupCascadeFinished) {
-                        animTimer.interval = index * 50 + 100;
-                        if (widget.moduleActive) animTimer.start();
-                    } else {
-                        initAnimTrigger = true;
-                    }
-                }
-
-                Timer {
-                    id: animTimer
-                    running: false
-                    repeat: false
-                    onTriggered: wsPill.initAnimTrigger = true
-                }
-
-                Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-
-                MouseArea {
-                    id: wsPillMouse
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    anchors.fill: parent
-                    onClicked: {
-                        if (widget) widget.focusWorkspace(wsPill.index);
-                    }
                 }
             }
         }

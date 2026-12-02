@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# ━━━ BITE-OS — live-ISO setup (paranoid edition) ━━━
-# Something in the archiso boot is wiping /home/bite even though customize_airootfs.sh
-# populated it at build time and the squashfs contains the files. Whatever it
-# is — initramfs overlay, useradd somewhere, PAM — we don't trust it anymore.
-# This script ALWAYS force-rebuilds /home/bite from /etc/skel, no guards, no
-# early-exit. Idempotent: re-running just re-copies the same files.
 
 set -u
 LOG=/var/log/bite-os-live-setup.log
@@ -16,8 +10,6 @@ id bite 2>&1 || true
 echo "skel content count: $(find /etc/skel -type f 2>/dev/null | wc -l)"
 echo "bite home content count BEFORE: $(find /home/bite -type f 2>/dev/null | wc -l)"
 
-# 1. Ensure user exists. customize_airootfs.sh should have created bite at
-#    uid 1000 already, but if some weird init wiped /etc/passwd we recreate.
 if ! id bite &>/dev/null; then
     echo "stage: bite missing from passwd, creating"
     useradd -m -u 1000 -G wheel,video,audio,network,storage,input,lp -s /bin/bash bite
@@ -25,20 +17,14 @@ fi
 echo 'bite:bite' | chpasswd
 echo 'root:bite' | chpasswd
 
-# 2. Sudoers (NOPASSWD for live session only)
 install -d -m 0750 /etc/sudoers.d
 cat > /etc/sudoers.d/00-bite-live <<'EOF'
 bite ALL=(ALL) NOPASSWD: ALL
 EOF
 chmod 440 /etc/sudoers.d/00-bite-live
 
-# 3. FORCE-rebuild /home/bite from /etc/skel. `cp -a` overwrites, so even if
-#    /home/bite is the wrong (empty) version that boot left us, this fixes it.
-#    --no-preserve=ownership keeps everything owned by root, then chown fixes it.
 if [ -d /etc/skel ] && [ "$(find /etc/skel -type f 2>/dev/null | wc -l)" -gt 10 ]; then
     echo "stage: force-copying /etc/skel → /home/bite"
-    # tar-pipe instead of cp -a to handle any weird overlayfs edge case where
-    # cp -a refuses to overwrite a dir that's "mounted" differently.
     (cd /etc/skel && tar -cf - .) | (cd /home/bite && tar -xf - --overwrite)
     echo "stage: tar-pipe exit=$?"
 else
@@ -48,26 +34,18 @@ fi
 
 chown -R bite:bite /home/bite
 
-# 3b. LIVE-ONLY: auto-open the Calamares installer ON TOP of the riced desktop.
-#     The rice hyprland.conf comes from /etc/skel (shared verbatim with installed
-#     systems), so the installer autostart is APPENDED here at boot instead of
-#     being shipped in the payload. As an exec-once child it inherits
-#     WAYLAND_DISPLAY, so the launcher always finds the right socket. Idempotent
-#     (guarded by grep); appending as root keeps bite's ownership.
 HYPRCONF=/home/bite/.config/hypr/hyprland.conf
 if [ -f "$HYPRCONF" ] && ! grep -q 'bite-os-launch-installer' "$HYPRCONF"; then
     printf '\n# live-ISO only (appended by bite-os-live-setup): auto-open the installer\nexec-once = /usr/local/bin/bite-os-launch-installer\n' >> "$HYPRCONF"
     echo "stage: appended installer exec-once to $HYPRCONF"
 fi
 
-# 4. Drop the installer autostart in the LIVE user's home only (not /etc/skel).
 if [ -f /usr/share/applications/install-bite-os.desktop ]; then
     install -d -o bite -g bite /home/bite/.config/autostart
     cp -f /usr/share/applications/install-bite-os.desktop /home/bite/.config/autostart/
     chown bite:bite /home/bite/.config/autostart/install-bite-os.desktop
 fi
 
-# 5. Sanity report
 echo "stage: done"
 echo "bite home content count AFTER: $(find /home/bite -type f 2>/dev/null | wc -l)"
 echo "hyprland.conf size: $(stat -c%s /home/bite/.config/hypr/hyprland.conf 2>/dev/null || echo MISSING)"

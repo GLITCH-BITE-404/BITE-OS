@@ -1,11 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). BITE-OS's own visual touches: popup VFX, notification
-//  bite, window animation, Dedsec lock screen. Stored by BiteStyle.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls

@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# ━━━ BITE-OS — auto-launch the installer once the live desktop is ready ━━━
-# Called as `exec-once` from the live Hyprland session (the rice config gets
-# this appended by bite-os-live-setup; the minimal fallback config carries it
-# too). Waits for the Wayland compositor socket to actually exist before
-# starting Calamares, so the installer never races the desktop and fails to
-# open a window. WAYLAND_DISPLAY is normally inherited from Hyprland; if it
-# isn't, we discover the socket by globbing the runtime dir.
 set -u
 LOG=/tmp/bite-os-launch-installer.log
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -27,7 +20,6 @@ WAYLAND="${WAYLAND_DISPLAY:-}"
     done
     [ -n "$WAYLAND" ] || WAYLAND=wayland-1   # last resort: install-bite-os's old default
     export WAYLAND_DISPLAY="$WAYLAND"
-    # A little extra settle time for the shell/portal/services to come up.
     sleep 2
     echo "launching installer on $WAYLAND"
 } >> "$LOG" 2>&1

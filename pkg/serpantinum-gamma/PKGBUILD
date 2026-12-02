@@ -1,0 +1,15 @@
+pkgname=serpantinum-gamma
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='Serpantinum blue light filter daemon (prebuilt upstream release)'
+arch=('x86_64')
+url='https://github.com/ilyamiro/serpantinum-gamma'
+license=('AGPL-3.0-only')
+depends=('glibc' 'gcc-libs')
+options=('!strip' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver-x86_64-linux.tar.gz")
+sha256sums=('942ba54eab4ad7fdce634e61b6c212bbfc14c2771115f4f1b2d370f32646ae04')
+
+package() {
+    cp -a "$srcdir/usr" "$pkgdir/"
+}

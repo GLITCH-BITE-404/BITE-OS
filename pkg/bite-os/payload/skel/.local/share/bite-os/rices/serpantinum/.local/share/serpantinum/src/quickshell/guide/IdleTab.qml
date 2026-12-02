@@ -7,21 +7,10 @@ import "../"
 import "../reusables"
 import "../reusables/guide"
 
-Item {
+GuideTab {
     id: idleTabRoot
-    required property var rootObj
-    required property int tabIndex
+    deferredStages: 6
 
-    anchors.fill: parent
-    visible: rootObj.currentTab === tabIndex
-    opacity: visible ? 1.0 : 0.0
-    property real slideY: visible ? 0 : rootObj.s(10)
-
-    Behavior on slideY { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-    transform: Translate { y: slideY }
-    Behavior on opacity { NumberAnimation { duration: 250 } }
-
-    property bool isNiri: false
     property var expandedActionMap: ({})
 
     function toggleActionExpanded(id) {
@@ -33,6 +22,7 @@ Item {
     property var defaultIdleSettings: ({
         "enabled": false,
         "manualInhibit": false,
+        "lockOnSleep": true,
         "actions": {
             "dim": {
                 "id": "dim",
@@ -88,32 +78,16 @@ Item {
         "customActions": []
     })
 
-    property var idleSettings: {
-        let s = (typeof Config !== "undefined" && Config.rawSettings) ? Config.rawSettings["idle"] : undefined;
-        if (s !== undefined && s !== null) return s;
-        if (typeof Config !== "undefined" && typeof Config.getSetting === "function") {
-            return Config.getSetting("idle", idleTabRoot.defaultIdleSettings);
-        }
-        return idleTabRoot.defaultIdleSettings;
+    ConfigSection {
+        id: idleCfg
+        section: "idle"
+        defaults: idleTabRoot.defaultIdleSettings
     }
 
-    Connections {
-        target: typeof Config !== "undefined" ? Config : null
-        function onSettingsLoaded() {
-            idleTabRoot.idleSettings = Qt.binding(function() {
-                let s = (typeof Config !== "undefined" && Config.rawSettings) ? Config.rawSettings["idle"] : undefined;
-                if (s !== undefined && s !== null) return s;
-                if (typeof Config !== "undefined" && typeof Config.getSetting === "function") {
-                    return Config.getSetting("idle", idleTabRoot.defaultIdleSettings);
-                }
-                return idleTabRoot.defaultIdleSettings;
-            });
-            idleTabRoot.refreshActionIds();
-        }
-    }
-
-    property bool idleEnabled: idleSettings && idleSettings.enabled !== undefined ? idleSettings.enabled : false
-    property bool manualInhibit: idleSettings && idleSettings.manualInhibit !== undefined ? idleSettings.manualInhibit : false
+    readonly property var idleSettings: idleCfg.values
+    readonly property bool idleEnabled: Boolean(idleSettings.enabled !== undefined ? idleSettings.enabled : false)
+    readonly property bool manualInhibit: Boolean(idleSettings.manualInhibit !== undefined ? idleSettings.manualInhibit : false)
+    readonly property bool lockOnSleep: Boolean(idleSettings.lockOnSleep !== undefined ? idleSettings.lockOnSleep : true)
 
     property var actionIdsList: ["dim", "lock", "dpms", "suspend"]
 
@@ -215,7 +189,7 @@ Item {
     }
 
     function getDefaultResumeCommand(actId) {
-        if (actId === "dpms") return idleTabRoot.isNiri ? "niri msg action power-on-monitors" : "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })' || hyprctl dispatch dpms on";
+        if (actId === "dpms") return Compositor.dpmsCommand(true);
         return I18n.t("guide.idle.resume_command.placeholder", "Resume command");
     }
 
@@ -225,25 +199,21 @@ Item {
         actionObj.id = sanitizeId;
         actionObj.isCustom = true;
 
-        let current = JSON.parse(JSON.stringify(Config.getSetting("idle", defaultIdleSettings) || defaultIdleSettings));
-        if (!current.customActions || !Array.isArray(current.customActions)) current.customActions = [];
-        let customs = current.customActions;
+        let customs = Array.isArray(idleSettings.customActions) ? idleSettings.customActions.slice() : [];
         let idx = customs.findIndex(a => a && a.id === sanitizeId);
         if (idx !== -1) {
             customs[idx] = actionObj;
         } else {
             customs.push(actionObj);
         }
-        current.customActions = customs;
-        Config.setSetting("idle", current);
+        idleCfg.set("customActions", customs);
         idleTabRoot.refreshActionIds();
     }
 
     function deleteCustomAction(actionId) {
-        let current = JSON.parse(JSON.stringify(Config.getSetting("idle", defaultIdleSettings) || defaultIdleSettings));
-        if (!current.customActions || !Array.isArray(current.customActions)) return;
-        current.customActions = current.customActions.filter(a => a && a.id !== actionId);
-        Config.setSetting("idle", current);
+        if (!Array.isArray(idleSettings.customActions)) return;
+        let next = idleSettings.customActions.filter(a => a && a.id !== actionId);
+        idleCfg.set("customActions", next);
         idleTabRoot.refreshActionIds();
     }
 
@@ -267,35 +237,58 @@ Item {
         idleTabRoot.saveCustomAction(newAction);
     }
 
-    function updateActionProp(actionId, isCustom, propKey, value) {
-        if (propKey === "timeout" && (isNaN(value) || value <= 0)) return;
-        let current = JSON.parse(JSON.stringify(Config.getSetting("idle", defaultIdleSettings) || defaultIdleSettings));
+    function updateActionProps(actionId, isCustom, props) {
+        if (!props) return;
+        let keys = Object.keys(props);
+        if (keys.length === 0) return;
 
         if (isCustom) {
-            let customs = (current.customActions && Array.isArray(current.customActions)) ? current.customActions : [];
-            let found = customs.find(a => a && a.id === actionId);
-            if (found) {
-                found[propKey] = value;
-                current.customActions = customs;
-                Config.setSetting("idle", current);
+            let customs = Array.isArray(idleSettings.customActions) ? idleSettings.customActions.map(a => Object.assign({}, a)) : [];
+            let target = customs.find(a => a && a.id === actionId);
+            if (!target) return;
+            let changed = false;
+            for (let i = 0; i < keys.length; i++) {
+                let k = keys[i];
+                let v = props[k];
+                if (k === "timeout" && (isNaN(v) || v <= 0)) continue;
+                if (target[k] !== v) {
+                    target[k] = v;
+                    changed = true;
+                }
             }
-        } else {
-            if (!current.actions) current.actions = JSON.parse(JSON.stringify(defaultIdleSettings.actions));
-            if (!current.actions[actionId]) current.actions[actionId] = JSON.parse(JSON.stringify(defaultIdleSettings.actions[actionId] || {}));
-            current.actions[actionId][propKey] = value;
-            Config.setSetting("idle", current);
+            if (changed) idleCfg.set("customActions", customs);
+            return;
+        }
+
+        let actions = Object.assign({}, defaultIdleSettings.actions, idleSettings.actions || {});
+        let target = Object.assign({}, defaultIdleSettings.actions[actionId] || {}, actions[actionId] || {});
+        let changed = false;
+        for (let i = 0; i < keys.length; i++) {
+            let k = keys[i];
+            let v = props[k];
+            if (k === "timeout" && (isNaN(v) || v <= 0)) continue;
+            if (target[k] !== v) {
+                target[k] = v;
+                changed = true;
+            }
+        }
+        if (changed) {
+            actions[actionId] = target;
+            idleCfg.set("actions", actions);
         }
     }
 
+    function updateActionProp(actionId, isCustom, propKey, value) {
+        let props = {};
+        props[propKey] = value;
+        updateActionProps(actionId, isCustom, props);
+    }
+
     function updateRootSetting(propKey, value) {
-        let current = JSON.parse(JSON.stringify(Config.getSetting("idle", defaultIdleSettings) || defaultIdleSettings));
-        current[propKey] = value;
-        Config.setSetting("idle", current);
+        idleCfg.set(propKey, value);
     }
 
     Component.onCompleted: {
-        let de = (typeof SystemInfo !== "undefined" && SystemInfo.desktopEnv) ? SystemInfo.desktopEnv.toLowerCase() : "";
-        idleTabRoot.isNiri = de.indexOf("niri") !== -1;
         idleTabRoot.refreshActionIds();
     }
 
@@ -364,7 +357,7 @@ Item {
             verticalPadding: rootObj.s(10)
             spacing: rootObj.s(12)
             innerSpacing: actionCard.isCardOpen ? rootObj.s(12) : 0
-            Behavior on innerSpacing { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on innerSpacing { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
             bottomSpacing: 0
 
             customLeftContent: actionCard.isCustomAct ? customLeftRowComponent : null
@@ -387,10 +380,9 @@ Item {
                         textColor: ThemeBackend.text
                         borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
                         cornerRadius: ThemeBackend.borderRadius
-                        onAccepted: function(t) {
-                            let val = (typeof t === "string") ? t : text;
-                            idleTabRoot.updateActionProp(actionCard.actId, true, "name", val);
-                        }
+                        onTextEdited: function(t) { actionCard.queuePropUpdate("name", t); }
+                        onAccepted: function(t) { actionCard.commitPropUpdate("name", typeof t === "string" ? t : text); }
+                        onHasFocusChanged: if (!hasFocus) actionCard.flushPendingProps()
                     }
 
                     Input {
@@ -406,10 +398,9 @@ Item {
                         borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
                         cornerRadius: ThemeBackend.borderRadius
                         fontPixelSize: rootObj.s(11)
-                        onAccepted: function(t) {
-                            let val = (typeof t === "string") ? t : text;
-                            idleTabRoot.updateActionProp(actionCard.actId, true, "command", val);
-                        }
+                        onTextEdited: function(t) { actionCard.queuePropUpdate("command", t); }
+                        onAccepted: function(t) { actionCard.commitPropUpdate("command", typeof t === "string" ? t : text); }
+                        onHasFocusChanged: if (!hasFocus) actionCard.flushPendingProps()
                     }
                 }
             }
@@ -421,8 +412,6 @@ Item {
                     implicitHeight: rootObj.s(18)
                     radius: rootObj.s(4)
                     color: Qt.alpha(ThemeBackend.red, 0.15)
-                    border.color: Qt.alpha(ThemeBackend.red, 0.4)
-                    border.width: 1
 
                     Text {
                         id: invalidBadgeText
@@ -436,23 +425,38 @@ Item {
                 }
             }
 
+            property var pendingProps: ({})
+
             Timer {
                 id: cardDebounceTimer
-                interval: 200
+                interval: 250
                 repeat: false
-                property var callback: null
-                onTriggered: {
-                    if (callback) {
-                        callback();
-                        callback = null;
-                    }
-                }
+                onTriggered: actionCard.flushPendingProps()
             }
 
-            function debounceAction(cb) {
-                cardDebounceTimer.callback = cb;
+            function queuePropUpdate(propKey, value) {
+                let next = Object.assign({}, actionCard.pendingProps);
+                next[propKey] = value;
+                actionCard.pendingProps = next;
                 cardDebounceTimer.restart();
             }
+
+            function commitPropUpdate(propKey, value) {
+                let next = Object.assign({}, actionCard.pendingProps);
+                next[propKey] = value;
+                actionCard.pendingProps = next;
+                actionCard.flushPendingProps();
+            }
+
+            function flushPendingProps() {
+                cardDebounceTimer.stop();
+                let props = actionCard.pendingProps;
+                if (!props || Object.keys(props).length === 0) return;
+                actionCard.pendingProps = ({});
+                idleTabRoot.updateActionProps(actionCard.actId, actionCard.isCustomAct, props);
+            }
+
+            Component.onDestruction: actionCard.flushPendingProps()
 
             NumberSelector {
                 Layout.alignment: Qt.AlignVCenter
@@ -477,11 +481,7 @@ Item {
                     let num = (typeof val === "number" && !isNaN(val)) ? val : value;
                     let rounded = Math.round(num);
                     if (!isNaN(rounded) && rounded >= 10 && rounded <= 7200 && actionCard.actTimeout !== rounded) {
-                        let targetId = actionCard.actId;
-                        let isCustom = actionCard.isCustomAct;
-                        actionCard.debounceAction(function() {
-                            idleTabRoot.updateActionProp(targetId, isCustom, "timeout", rounded);
-                        });
+                        actionCard.queuePropUpdate("timeout", rounded);
                     }
                 }
             }
@@ -530,205 +530,202 @@ Item {
                 clip: true
                 visible: actionCard.isCardOpen || implicitHeight > 0
                 opacity: actionCard.isCardOpen ? 1.0 : 0.0
-                implicitHeight: actionCard.isCardOpen ? expandedInnerCol.implicitHeight : 0
+                property real openProgress: actionCard.isCardOpen ? 1 : 0
+                implicitHeight: (expandedInnerLoader.item ? expandedInnerLoader.item.implicitHeight : 0) * openProgress
 
-                Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                Behavior on implicitHeight { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on openProgress { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
-                ColumnLayout {
-                    id: expandedInnerCol
+                Loader {
+                    id: expandedInnerLoader
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    spacing: rootObj.s(6)
+                    active: !idleTabRoot.deferredBuilding || idleTabRoot.deferredStage > actionCard.index
+                    sourceComponent: ColumnLayout {
+                        spacing: rootObj.s(6)
 
-                    SettingsRow {
-                        rootObj: idleTabRoot.rootObj
-                        settingId: "idle_" + actionCard.actId + "_respect_inhibitors"
-                        searchKeywords: "respect inhibitors lock " + actionCard.actId
-                        baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
-                        icon: "󰌿"
-                        iconSize: 28
-                        iconFontSize: 14
-                        title: I18n.t("guide.idle.respect_inhibitors.title", "Respect App Inhibitors")
-                        description: I18n.t("guide.idle.respect_inhibitors.desc", "Honor Wayland idle inhibitor locks from applications")
-                        titlePixelSize: 12
-                        descriptionPixelSize: 10
-                        verticalPadding: rootObj.s(10)
+                        SettingsRow {
+                            rootObj: idleTabRoot.rootObj
+                            settingId: "idle_" + actionCard.actId + "_respect_inhibitors"
+                            searchKeywords: "respect inhibitors lock " + actionCard.actId
+                            baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
+                            icon: "󰌿"
+                            iconSize: 28
+                            iconFontSize: 14
+                            title: I18n.t("guide.idle.respect_inhibitors.title", "Respect App Inhibitors")
+                            description: I18n.t("guide.idle.respect_inhibitors.desc", "Honor Wayland idle inhibitor locks from applications")
+                            titlePixelSize: 12
+                            descriptionPixelSize: 10
+                            verticalPadding: rootObj.s(10)
 
-                        Toggle {
-                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            checked: actionCard.actRespectInhibitors
-                            accentColor: ThemeBackend.mauve
-                            baseColor: ThemeBackend.surface1
-                            handleColor: ThemeBackend.crust
-                            handleOffColor: ThemeBackend.text
-                            onToggled: function(c) {
-                                idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "respectInhibitors", c);
-                            }
-                        }
-                    }
-
-                    SettingsRow {
-                        rootObj: idleTabRoot.rootObj
-                        settingId: "idle_" + actionCard.actId + "_mpris_inhibit"
-                        searchKeywords: "mpris media audio video inhibit " + actionCard.actId
-                        baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
-                        icon: "󰝚"
-                        iconSize: 28
-                        iconFontSize: 14
-                        title: I18n.t("guide.idle.mpris_inhibit.title", "Inhibit on Media")
-                        description: I18n.t("guide.idle.mpris_inhibit.desc", "Prevent idle trigger while MPRIS audio/video is playing")
-                        titlePixelSize: 12
-                        descriptionPixelSize: 10
-                        verticalPadding: rootObj.s(10)
-
-                        Toggle {
-                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            checked: actionCard.actMprisInhibit
-                            accentColor: ThemeBackend.mauve
-                            baseColor: ThemeBackend.surface1
-                            handleColor: ThemeBackend.crust
-                            handleOffColor: ThemeBackend.text
-                            onToggled: function(c) {
-                                idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "mprisInhibit", c);
-                            }
-                        }
-                    }
-
-                    SettingsRow {
-                        rootObj: idleTabRoot.rootObj
-                        settingId: "idle_" + actionCard.actId + "_warning_command"
-                        searchKeywords: "warning command offset notify " + actionCard.actId
-                        baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
-                        icon: "󰀪"
-                        iconSize: 28
-                        iconFontSize: 14
-                        title: I18n.t("guide.idle.warning_command.title", "Warning Command")
-                        description: I18n.t("guide.idle.warning_command.desc", "Offset and command to execute before action")
-                        titlePixelSize: 12
-                        descriptionPixelSize: 10
-                        verticalPadding: rootObj.s(10)
-                        controlSpacing: rootObj.s(6)
-
-                        Input {
-                            Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: rootObj.s(220)
-                            implicitHeight: rootObj.s(30)
-                            text: actionCard.actWarningCmd
-                            placeholderText: I18n.t("guide.idle.warning_command.placeholder", "Warning command")
-                            baseColor: ThemeBackend.surface0
-                            accentColor: ThemeBackend.mauve
-                            textColor: ThemeBackend.text
-                            subTextColor: ThemeBackend.subtext0
-                            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                            cornerRadius: ThemeBackend.borderRadius
-                            fontPixelSize: rootObj.s(11)
-                            onAccepted: function(t) {
-                                let val = (typeof t === "string") ? t : text;
-                                idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "warningCommand", val);
-                            }
-                        }
-
-                        NumberSelector {
-                            Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: rootObj.s(90)
-                            implicitHeight: rootObj.s(30)
-                            from: 0
-                            to: Math.max(0, actionCard.actTimeout - 5)
-                            stepSize: 5
-                            decimals: 0
-                            suffix: "s"
-                            value: actionCard.actWarningTimeout
-                            baseColor: ThemeBackend.surface0
-                            accentColor: ThemeBackend.mauve
-                            buttonColor: ThemeBackend.surface1
-                            buttonTextColor: ThemeBackend.text
-                            textColor: ThemeBackend.text
-                            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                            cornerRadius: ThemeBackend.borderRadius
-                            fontFamily: ThemeBackend.fontFamily
-                            fontPixelSize: rootObj.s(11)
-                            onValueChanged: function(val) {
-                                let num = (typeof val === "number" && !isNaN(val)) ? val : value;
-                                let rounded = Math.max(0, Math.round(num));
-                                if (!isNaN(rounded) && actionCard.actWarningTimeout !== rounded) {
-                                    let targetId = actionCard.actId;
-                                    let isCustom = actionCard.isCustomAct;
-                                    actionCard.debounceAction(function() {
-                                        idleTabRoot.updateActionProp(targetId, isCustom, "warningTimeout", rounded);
-                                    });
+                            Toggle {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                checked: actionCard.actRespectInhibitors
+                                accentColor: ThemeBackend.mauve
+                                baseColor: ThemeBackend.surface1
+                                handleColor: ThemeBackend.crust
+                                handleOffColor: ThemeBackend.text
+                                onToggled: function(c) {
+                                    idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "respectInhibitors", c);
                                 }
                             }
                         }
-                    }
 
-                    SettingsRow {
-                        visible: actionCard.actId !== "suspend"
-                        rootObj: idleTabRoot.rootObj
-                        settingId: "idle_" + actionCard.actId + "_before_command"
-                        searchKeywords: "before command trigger " + actionCard.actId
-                        baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
-                        icon: "󰆍"
-                        iconSize: 28
-                        iconFontSize: 14
-                        title: I18n.t("guide.idle.before_command.title", "Before Command")
-                        description: I18n.t("guide.idle.before_command.desc", "Executed right before the action triggers")
-                        titlePixelSize: 12
-                        descriptionPixelSize: 10
-                        verticalPadding: rootObj.s(10)
+                        SettingsRow {
+                            rootObj: idleTabRoot.rootObj
+                            settingId: "idle_" + actionCard.actId + "_mpris_inhibit"
+                            searchKeywords: "mpris media audio video inhibit " + actionCard.actId
+                            baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
+                            icon: "󰝚"
+                            iconSize: 28
+                            iconFontSize: 14
+                            title: I18n.t("guide.idle.mpris_inhibit.title", "Inhibit on Media")
+                            description: I18n.t("guide.idle.mpris_inhibit.desc", "Prevent idle trigger while MPRIS audio/video is playing")
+                            titlePixelSize: 12
+                            descriptionPixelSize: 10
+                            verticalPadding: rootObj.s(10)
 
-                        Input {
-                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            implicitWidth: rootObj.s(280)
-                            implicitHeight: rootObj.s(30)
-                            text: actionCard.actBeforeCmd
-                            placeholderText: I18n.t("guide.idle.before_command.placeholder", "Before action command")
-                            baseColor: ThemeBackend.surface0
-                            accentColor: ThemeBackend.mauve
-                            textColor: ThemeBackend.text
-                            subTextColor: ThemeBackend.subtext0
-                            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                            cornerRadius: ThemeBackend.borderRadius
-                            fontPixelSize: rootObj.s(11)
-                            onAccepted: function(t) {
-                                let val = (typeof t === "string") ? t : text;
-                                idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "beforeCommand", val);
+                            Toggle {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                checked: actionCard.actMprisInhibit
+                                accentColor: ThemeBackend.mauve
+                                baseColor: ThemeBackend.surface1
+                                handleColor: ThemeBackend.crust
+                                handleOffColor: ThemeBackend.text
+                                onToggled: function(c) {
+                                    idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "mprisInhibit", c);
+                                }
                             }
                         }
-                    }
 
-                    SettingsRow {
-                        visible: actionCard.actId !== "suspend"
-                        rootObj: idleTabRoot.rootObj
-                        settingId: "idle_" + actionCard.actId + "_resume_command"
-                        searchKeywords: "resume command wake activity " + actionCard.actId
-                        baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
-                        icon: "󰑐"
-                        iconSize: 28
-                        iconFontSize: 14
-                        title: I18n.t("guide.idle.resume_command.title", "Resume Command")
-                        description: I18n.t("guide.idle.resume_command.desc", "Executed when user activity resumes")
-                        titlePixelSize: 12
-                        descriptionPixelSize: 10
-                        verticalPadding: rootObj.s(10)
+                        SettingsRow {
+                            rootObj: idleTabRoot.rootObj
+                            settingId: "idle_" + actionCard.actId + "_warning_command"
+                            searchKeywords: "warning command offset notify " + actionCard.actId
+                            baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
+                            icon: "󰀪"
+                            iconSize: 28
+                            iconFontSize: 14
+                            title: I18n.t("guide.idle.warning_command.title", "Warning Command")
+                            description: I18n.t("guide.idle.warning_command.desc", "Offset and command to execute before action")
+                            titlePixelSize: 12
+                            descriptionPixelSize: 10
+                            verticalPadding: rootObj.s(10)
+                            controlSpacing: rootObj.s(6)
 
-                        Input {
-                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            implicitWidth: rootObj.s(280)
-                            implicitHeight: rootObj.s(30)
-                            text: actionCard.actResumeCmd
-                            placeholderText: idleTabRoot.getDefaultResumeCommand(actionCard.actId)
-                            baseColor: ThemeBackend.surface0
-                            accentColor: ThemeBackend.mauve
-                            textColor: ThemeBackend.text
-                            subTextColor: ThemeBackend.subtext0
-                            borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
-                            cornerRadius: ThemeBackend.borderRadius
-                            fontPixelSize: rootObj.s(11)
-                            onAccepted: function(t) {
-                                let val = (typeof t === "string") ? t : text;
-                                idleTabRoot.updateActionProp(actionCard.actId, actionCard.isCustomAct, "resumeCommand", val);
+                            Input {
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: rootObj.s(220)
+                                implicitHeight: rootObj.s(30)
+                                text: actionCard.actWarningCmd
+                                placeholderText: I18n.t("guide.idle.warning_command.placeholder", "Warning command")
+                                baseColor: ThemeBackend.surface0
+                                accentColor: ThemeBackend.mauve
+                                textColor: ThemeBackend.text
+                                subTextColor: ThemeBackend.subtext0
+                                borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                                cornerRadius: ThemeBackend.borderRadius
+                                fontPixelSize: rootObj.s(11)
+                                onTextEdited: function(t) { actionCard.queuePropUpdate("warningCommand", t); }
+                                onAccepted: function(t) { actionCard.commitPropUpdate("warningCommand", typeof t === "string" ? t : text); }
+                                onHasFocusChanged: if (!hasFocus) actionCard.flushPendingProps()
+                            }
+
+                            NumberSelector {
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: rootObj.s(90)
+                                implicitHeight: rootObj.s(30)
+                                from: 0
+                                to: Math.max(0, actionCard.actTimeout - 5)
+                                stepSize: 5
+                                decimals: 0
+                                suffix: "s"
+                                value: actionCard.actWarningTimeout
+                                baseColor: ThemeBackend.surface0
+                                accentColor: ThemeBackend.mauve
+                                buttonColor: ThemeBackend.surface1
+                                buttonTextColor: ThemeBackend.text
+                                textColor: ThemeBackend.text
+                                borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                                cornerRadius: ThemeBackend.borderRadius
+                                fontFamily: ThemeBackend.fontFamily
+                                fontPixelSize: rootObj.s(11)
+                                onValueChanged: function(val) {
+                                    let num = (typeof val === "number" && !isNaN(val)) ? val : value;
+                                    let rounded = Math.max(0, Math.round(num));
+                                    if (!isNaN(rounded) && actionCard.actWarningTimeout !== rounded) {
+                                        actionCard.queuePropUpdate("warningTimeout", rounded);
+                                    }
+                                }
+                            }
+                        }
+
+                        SettingsRow {
+                            visible: actionCard.actId !== "suspend"
+                            rootObj: idleTabRoot.rootObj
+                            settingId: "idle_" + actionCard.actId + "_before_command"
+                            searchKeywords: "before command trigger " + actionCard.actId
+                            baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
+                            icon: "󰆍"
+                            iconSize: 28
+                            iconFontSize: 14
+                            title: I18n.t("guide.idle.before_command.title", "Before Command")
+                            description: I18n.t("guide.idle.before_command.desc", "Executed right before the action triggers")
+                            titlePixelSize: 12
+                            descriptionPixelSize: 10
+                            verticalPadding: rootObj.s(10)
+
+                            Input {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                implicitWidth: rootObj.s(280)
+                                implicitHeight: rootObj.s(30)
+                                text: actionCard.actBeforeCmd
+                                placeholderText: I18n.t("guide.idle.before_command.placeholder", "Before action command")
+                                baseColor: ThemeBackend.surface0
+                                accentColor: ThemeBackend.mauve
+                                textColor: ThemeBackend.text
+                                subTextColor: ThemeBackend.subtext0
+                                borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                                cornerRadius: ThemeBackend.borderRadius
+                                fontPixelSize: rootObj.s(11)
+                                onTextEdited: function(t) { actionCard.queuePropUpdate("beforeCommand", t); }
+                                onAccepted: function(t) { actionCard.commitPropUpdate("beforeCommand", typeof t === "string" ? t : text); }
+                                onHasFocusChanged: if (!hasFocus) actionCard.flushPendingProps()
+                            }
+                        }
+
+                        SettingsRow {
+                            visible: actionCard.actId !== "suspend"
+                            rootObj: idleTabRoot.rootObj
+                            settingId: "idle_" + actionCard.actId + "_resume_command"
+                            searchKeywords: "resume command wake activity " + actionCard.actId
+                            baseColor: Qt.alpha(ThemeBackend.surface1, 0.35)
+                            icon: "󰑐"
+                            iconSize: 28
+                            iconFontSize: 14
+                            title: I18n.t("guide.idle.resume_command.title", "Resume Command")
+                            description: I18n.t("guide.idle.resume_command.desc", "Executed when user activity resumes")
+                            titlePixelSize: 12
+                            descriptionPixelSize: 10
+                            verticalPadding: rootObj.s(10)
+
+                            Input {
+                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                implicitWidth: rootObj.s(280)
+                                implicitHeight: rootObj.s(30)
+                                text: actionCard.actResumeCmd
+                                placeholderText: idleTabRoot.getDefaultResumeCommand(actionCard.actId)
+                                baseColor: ThemeBackend.surface0
+                                accentColor: ThemeBackend.mauve
+                                textColor: ThemeBackend.text
+                                subTextColor: ThemeBackend.subtext0
+                                borderColor: Qt.alpha(ThemeBackend.surface2, 0.6)
+                                cornerRadius: ThemeBackend.borderRadius
+                                fontPixelSize: rootObj.s(11)
+                                onTextEdited: function(t) { actionCard.queuePropUpdate("resumeCommand", t); }
+                                onAccepted: function(t) { actionCard.commitPropUpdate("resumeCommand", typeof t === "string" ? t : text); }
+                                onHasFocusChanged: if (!hasFocus) actionCard.flushPendingProps()
                             }
                         }
                     }
@@ -737,57 +734,66 @@ Item {
         }
     }
 
-    Flickable {
-        anchors.fill: parent
-        anchors.topMargin: rootObj.s(8)
-        anchors.leftMargin: rootObj.s(8)
-        anchors.rightMargin: rootObj.s(8)
-        anchors.bottomMargin: rootObj.s(8)
-        contentHeight: settingsCol.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+    GuideScrollView {
+        rootObj: idleTabRoot.rootObj
 
-        ColumnLayout {
-            id: settingsCol
-            width: parent.width
-            spacing: rootObj.s(6)
+            SettingsBlob {
+                SettingsRow {
+                    rootObj: idleTabRoot.rootObj
+                    settingId: "idle_enabled"
+                    searchKeywords: "idle enable system power sleep timeout"
+                    icon: "󰒲"
+                    title: I18n.t("guide.idle.enabled.title", "Enable Idle System")
+                    description: I18n.t("guide.idle.enabled.desc", "Activate power management and lock timeouts")
 
-            SettingsRow {
-                rootObj: idleTabRoot.rootObj
-                settingId: "idle_enabled"
-                searchKeywords: "idle enable system power sleep timeout"
-                icon: "󰒲"
-                title: I18n.t("guide.idle.enabled.title", "Enable Idle System")
-                description: I18n.t("guide.idle.enabled.desc", "Activate power management and lock timeouts")
-
-                Toggle {
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    checked: idleTabRoot.idleEnabled
-                    accentColor: ThemeBackend.mauve
-                    baseColor: ThemeBackend.surface1
-                    handleColor: ThemeBackend.crust
-                    handleOffColor: ThemeBackend.text
-                    onToggled: function(c) { idleTabRoot.updateRootSetting("enabled", c); }
+                    Toggle {
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        checked: idleTabRoot.idleEnabled
+                        accentColor: ThemeBackend.mauve
+                        baseColor: ThemeBackend.surface1
+                        handleColor: ThemeBackend.crust
+                        handleOffColor: ThemeBackend.text
+                        onToggled: function(c) { idleTabRoot.updateRootSetting("enabled", c); }
+                    }
                 }
-            }
 
-            SettingsRow {
-                rootObj: idleTabRoot.rootObj
-                settingId: "idle_manual_inhibit"
-                searchKeywords: "do not disturb keep awake inhibit idle sleep"
-                visible: idleTabRoot.idleEnabled
-                icon: "󰅶"
-                title: I18n.t("guide.idle.manual_inhibit.title", "Do Not Disturb (Keep Awake)")
-                description: I18n.t("guide.idle.manual_inhibit.desc", "Manually prevent the system from idling")
+                SettingsRow {
+                    rootObj: idleTabRoot.rootObj
+                    settingId: "idle_lock_on_sleep"
+                    searchKeywords: "lock sleep suspend lid close hibernate"
+                    icon: "󰌾"
+                    title: I18n.t("guide.idle.lock_on_sleep.title", "Lock before sleep")
+                    description: I18n.t("guide.idle.lock_on_sleep.desc", "Lock the session before the system suspends, such as when closing the lid")
 
-                Toggle {
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    checked: idleTabRoot.manualInhibit
-                    accentColor: ThemeBackend.mauve
-                    baseColor: ThemeBackend.surface1
-                    handleColor: ThemeBackend.crust
-                    handleOffColor: ThemeBackend.text
-                    onToggled: function(c) { idleTabRoot.updateRootSetting("manualInhibit", c); }
+                    Toggle {
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        checked: idleTabRoot.lockOnSleep
+                        accentColor: ThemeBackend.mauve
+                        baseColor: ThemeBackend.surface1
+                        handleColor: ThemeBackend.crust
+                        handleOffColor: ThemeBackend.text
+                        onToggled: function(c) { idleTabRoot.updateRootSetting("lockOnSleep", c); }
+                    }
+                }
+
+                SettingsRow {
+                    rootObj: idleTabRoot.rootObj
+                    settingId: "idle_manual_inhibit"
+                    searchKeywords: "do not disturb keep awake inhibit idle sleep"
+                    visible: idleTabRoot.idleEnabled
+                    icon: "󰅶"
+                    title: I18n.t("guide.idle.manual_inhibit.title", "Do Not Disturb (Keep Awake)")
+                    description: I18n.t("guide.idle.manual_inhibit.desc", "Manually prevent the system from idling")
+
+                    Toggle {
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        checked: idleTabRoot.manualInhibit
+                        accentColor: ThemeBackend.mauve
+                        baseColor: ThemeBackend.surface1
+                        handleColor: ThemeBackend.crust
+                        handleOffColor: ThemeBackend.text
+                        onToggled: function(c) { idleTabRoot.updateRootSetting("manualInhibit", c); }
+                    }
                 }
             }
 
@@ -795,8 +801,15 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: actionsBoxCol.implicitHeight + rootObj.s(24)
                 radius: ThemeBackend.borderRadius
-                color: Qt.alpha(ThemeBackend.surface0, 0.4)
-                border.width: 0
+                color: gf1.active ? "transparent" : Qt.alpha(ThemeBackend.surface0, 0.4)
+
+                GlassFill {
+                    id: gf1
+                    anchors.fill: parent
+                    radius: parent.radius
+                    tintColor: Qt.alpha(ThemeBackend.surface0, 0.4)
+                    tintAmount: 0.25
+                }
                 visible: idleTabRoot.idleEnabled
 
                 ColumnLayout {
@@ -825,26 +838,28 @@ Item {
                         }
 
                         ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             Layout.alignment: Qt.AlignVCenter
                             spacing: rootObj.s(2)
 
                             Text {
+                                Layout.fillWidth: true
                                 text: I18n.t("guide.idle.actions_header.title", "Idle Timeout Objects")
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: rootObj.s(14)
                                 color: ThemeBackend.text
+                                elide: Text.ElideRight
                             }
 
                             Text {
+                                Layout.fillWidth: true
                                 text: I18n.t("guide.idle.actions_header.desc", "Configure timeouts, built-in triggers, and custom commands")
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: rootObj.s(11)
                                 color: ThemeBackend.subtext0
+                                elide: Text.ElideRight
                             }
-                        }
-
-                        Item {
-                            Layout.fillWidth: true
                         }
 
                         IconButton {
@@ -887,4 +902,3 @@ Item {
             }
         }
     }
-}

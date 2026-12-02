@@ -1,18 +1,9 @@
 #!/bin/bash
-# bite-os-fix-fastfetch — guarantee fastfetch never shows a CachyOS / cachy
-# ASCII logo. Forces every fastfetch config under management to use the
-# BITE-OS sixel logo, strips any "cachy"/"cachyos" logo source it finds,
-# and writes a system-wide /etc/fastfetch/config.jsonc as a safety net.
-#
-# Idempotent. Designed to run from a pacman PostTransaction hook on
-# fastfetch / cachyos-* / filesystem updates.
 set -euo pipefail
 
 LOGO_PATH="/usr/share/bite-os/logo.png"
 USER_LOGO_FALLBACK_GLOB="/home/*/.config/glitch/logos/biteos_icon.png"
 
-# 1. Pick a sixel-able logo file. Prefer the system-installed one; fall back
-#    to whatever the primary user has under ~/.config/glitch/logos/.
 pick_logo() {
     if [[ -f "$LOGO_PATH" ]]; then echo "$LOGO_PATH"; return; fi
     for p in $USER_LOGO_FALLBACK_GLOB; do
@@ -22,8 +13,6 @@ pick_logo() {
 }
 LOGO="$(pick_logo)"
 
-# 2. Build the canonical config block. If we have an image logo, use sixel;
-#    otherwise force a small "BITE-OS" text block so cachy ASCII never wins.
 write_canonical() {
     local out="$1"
     mkdir -p "$(dirname "$out")"
@@ -72,13 +61,8 @@ EOF
     fi
 }
 
-# 3. System-wide safety net: anyone running `fastfetch` without a personal
-#    config still gets BITE-OS branding instead of cachy ASCII.
 write_canonical /etc/fastfetch/config.jsonc
 
-# 4. Per-user enforcement. For every real user's fastfetch config:
-#    - If file references "cachyos" or "cachy" ASCII as the logo, rewrite.
-#    - Otherwise, leave it alone (user may have their own customizations).
 strip_cachy_user_config() {
     local cfg="$1"
     [[ -f "$cfg" ]] || return 0
@@ -100,8 +84,6 @@ for home in /home/*; do
 done
 strip_cachy_user_config /root/.config/fastfetch/config.jsonc
 
-# 5. Belt-and-suspenders: nuke any cachyos ascii logo files lying around
-#    where fastfetch might pick them up. Only files we recognize by name.
 for f in /usr/share/cachyos/cachyos.ascii /usr/share/cachyos/logo.txt \
          /usr/share/fastfetch/logos/cachyos.txt; do
     [[ -e "$f" ]] && rm -f "$f" && echo "[bite-os-fix-fastfetch] removed: $f"

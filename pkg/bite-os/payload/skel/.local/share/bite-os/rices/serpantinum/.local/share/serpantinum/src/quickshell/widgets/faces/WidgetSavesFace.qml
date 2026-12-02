@@ -1,11 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia Miroshnichenko).
-//  Desktop widget: your newest widget-layout saves (3 by default, set in the
-//  Widgets settings tab) with hold-to-Load and Save now. Backed by
-//  ~/.config/hypr/scripts/widget-saves.sh; loading rebuilds the widgets through
-//  the shell's widget IPC (no restart) and auto-saves the current layout first.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

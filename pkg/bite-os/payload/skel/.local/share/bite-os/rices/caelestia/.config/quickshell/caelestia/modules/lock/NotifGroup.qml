@@ -50,8 +50,6 @@ StyledRect {
 
     clip: true
     radius: Tokens.rounding.large
-    // BITE-OS: fixed alpha -- readable regardless of the global transparency
-    // setting (leaf mode used to flatten this card into dark-on-dark)
     color: root.urgency === "critical" ? Colours.palette.m3secondaryContainer : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.92)
 
     RowLayout {

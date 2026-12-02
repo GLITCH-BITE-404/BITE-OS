@@ -13,12 +13,12 @@ fi
 
 sleep 0.2
 
-if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || pgrep -x Hyprland &>/dev/null; then
-    # ── BITE-OS modification ──
-    # hyprctl exits 0 even on "Invalid dispatcher", so check its reply:
-    # Lua-config dispatcher, then hyprlang (hyprland.conf) one, then SIGTERM
-    hyprctl dispatch 'hl.dsp.exit()' 2>/dev/null | grep -qx 'ok' || \
-    hyprctl dispatch exit 2>/dev/null | grep -qx 'ok' || \
+if [ -n "$UMBRIEL_SOCKET" ]; then
+    umbriel msg session-quit skip-confirmation 2>/dev/null || \
+    umbriel msg session-quit 2>/dev/null
+elif [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || pgrep -x Hyprland &>/dev/null; then
+    [ "$(hyprctl dispatch 'hl.dsp.exit()' 2>/dev/null)" = ok ] || \
+    [ "$(hyprctl dispatch exit 2>/dev/null)" = ok ] || \
     pkill -SIGTERM -x Hyprland 2>/dev/null
 elif [ -n "$NIRI_SOCKET" ] || pgrep -x niri &>/dev/null; then
     niri msg action quit --skip-confirmation 2>/dev/null || \
@@ -27,6 +27,9 @@ elif [ -n "$NIRI_SOCKET" ] || pgrep -x niri &>/dev/null; then
 elif [ -n "$SWAYSOCK" ] || pgrep -x sway &>/dev/null; then
     swaymsg exit 2>/dev/null || \
     pkill -SIGTERM -x sway 2>/dev/null
+elif [ -n "$MANGO_INSTANCE_SIGNATURE" ] || pgrep -x mango &>/dev/null; then
+    mmsg dispatch quit 2>/dev/null || \
+    pkill -SIGTERM -x mango 2>/dev/null
 elif [ -n "$WAYFIRE_SOCKET" ] || pgrep -x wayfire &>/dev/null; then
     wayfire-msg -c exit 2>/dev/null || \
     pkill -SIGTERM -x wayfire 2>/dev/null

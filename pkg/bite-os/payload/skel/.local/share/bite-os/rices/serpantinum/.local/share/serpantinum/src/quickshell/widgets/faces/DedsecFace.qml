@@ -1,20 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Desktop widget: a dedsec-style readout of the same SysData
-//  feed UsageFace uses. Three looks, picked by `look` (the Bars and Hex
-//  variants are thin files that set it):
-//    terminal  prompt + block-character bars + blinking cursor
-//    bars      four LED-segment meters
-//    hex       the live readout encoded as a hex dump
-//
-//  60fps budget: text only changes when SysData ticks (~1s); meters animate
-//  height only while visible; the cursor blink and title glitch are timer
-//  swaps; the scanlines/segments are Canvases painted once per resize.
-//  Everything stops while hidden.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -36,7 +19,6 @@ Item {
     property real maxAspect: 3.2
     property bool isRound: false
 
-    // ── data ────────────────────────────────────────────────────────────────
     property bool isSubscribed: false
 
     function updateSubscription() {
@@ -79,7 +61,6 @@ Item {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
     }
 
-    // one place that maps a meter name to its value, for the bars/hex looks
     function fracFor(k) {
         return k === "CPU" ? root.cpu : k === "RAM" ? root.ram : k === "DSK" ? root.disk : Math.min(1, root.temp / 100);
     }
@@ -90,7 +71,6 @@ Item {
              : Math.round(root.temp) + "C";
     }
 
-    // ── look ────────────────────────────────────────────────────────────────
     readonly property color cAccent: ThemeBackend.green
     readonly property color cWarn:   ThemeBackend.peach
     readonly property color cHot:    ThemeBackend.red
@@ -101,7 +81,6 @@ Item {
     function tone(frac) { return frac >= 0.85 ? root.cHot : (frac >= 0.6 ? root.cWarn : root.cAccent); }
 
     readonly property real pad: Scaler.s(12)
-    // 8 lines have to fit; the font follows the widget's height
     readonly property real fs: Math.max(Scaler.s(9), Math.min(Scaler.s(15), (root.height - 2 * pad) / (8 * 1.45)))
 
     TextMetrics {
@@ -110,7 +89,6 @@ Item {
         font.pixelSize: root.fs
         text: "█"
     }
-    // columns that fit, minus "CPU  [" + "] 100%"
     readonly property int barCells: Math.max(4, Math.floor((root.width - 2 * pad) / Math.max(1, cellMetrics.advanceWidth)) - 12)
 
     function bar(frac) {
@@ -118,7 +96,6 @@ Item {
         return "█".repeat(n) + "░".repeat(root.barCells - n);
     }
 
-    // ── title glitch ────────────────────────────────────────────────────────
     readonly property string titleClean: root.look === "hex" ? "xxd /dev/sys" : "sysmon"
     property string titleShown: titleClean
     onTitleCleanChanged: titleShown = titleClean
@@ -175,7 +152,6 @@ Item {
         }
     }
 
-    // ── card ────────────────────────────────────────────────────────────────
     Rectangle {
         anchors.fill: parent
         radius: ThemeBackend.clampedBorderRadius
@@ -184,7 +160,6 @@ Item {
         border.color: Qt.alpha(root.cAccent, 0.35)
         clip: true
 
-        // static scanlines: painted once per resize, zero per-frame cost
         Canvas {
             anchors.fill: parent
             opacity: 0.06
@@ -198,7 +173,6 @@ Item {
             }
         }
 
-        // ── terminal look ───────────────────────────────────────────────────
         ColumnLayout {
             visible: root.look === "terminal"
             anchors.fill: parent
@@ -244,7 +218,6 @@ Item {
             Item { Layout.fillHeight: true }
         }
 
-        // ── bars look: four LED-segment meters ──────────────────────────────
         ColumnLayout {
             visible: root.look === "bars"
             anchors.fill: parent
@@ -299,7 +272,6 @@ Item {
                                 Behavior on height { enabled: root.visible; NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                                 Behavior on color { ColorAnimation { duration: 400 } }
                             }
-                            // segment gaps, painted once per resize
                             Canvas {
                                 anchors.fill: parent
                                 onWidthChanged: requestPaint()
@@ -324,7 +296,6 @@ Item {
             }
         }
 
-        // ── hex look: the readout as a live hex dump ────────────────────────
         ColumnLayout {
             visible: root.look === "hex"
             anchors.fill: parent
@@ -340,7 +311,6 @@ Item {
                     id: hexRow
                     required property string modelData
                     required property int index
-                    // exactly 7 chars, e.g. "CPU 48%"
                     readonly property string ascii: (modelData + " " + root.valueFor(modelData)).padEnd(7, " ").slice(0, 7)
                     readonly property string bytes: ascii.split("").map(c => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join(" ")
                     spacing: 0

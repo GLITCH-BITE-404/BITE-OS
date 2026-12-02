@@ -1,10 +1,3 @@
-// BITE-OS: notification entrance/exit effects (BiteStyle.notifFx):
-//   bite   - jaws start apart, slam shut, rebound, glitch on impact; tear open on exit
-//   slice  - strips slide in from alternating sides; slide back out
-//   static - TV static in the card's shape tunes into the card; detunes on exit
-//   pixel  - the card assembles from chunky blocks that sharpen into focus
-// Shaders in assets/shaders/biteos/{bite,slice,static,pixel}.frag.
-// The host binds: layer.enabled: <this>.active; layer.effect: <this>.effect
 import QtQuick
 import "../"
 
@@ -78,7 +71,6 @@ Item {
         ScriptAction { script: root.finish() }
     }
 
-    // reshuffle noise/slices while anything is moving
     Timer {
         interval: 40; repeat: true
         running: root.active

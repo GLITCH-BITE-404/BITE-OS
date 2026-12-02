@@ -1,7 +1,3 @@
-// ◈ BITE-OS modification of caelestia-shell 2.4.0's lock-screen fetch panel:
-// user@host chip, a rotating-quote prompt with a blinking caret, two-tone
-// aligned info rows and bordered colour swatches, on 2.4.0's own layout rules
-// (fit-to-height thresholds from Tokens.sizes.lock) and 2.4.0 token names.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -10,6 +6,7 @@ import Quickshell
 import Quickshell.Services.UPower
 import Caelestia
 import Caelestia.Config
+import Caelestia.I18n
 import qs.components
 import qs.components.effects
 import qs.services
@@ -265,7 +262,6 @@ StyledRect {
     Component {
         id: distroIcon
 
-        // the BITE-OS mark, from the user's own home (never a hard-coded /home/<name>)
         Image {
             source: "file://" + Quickshell.env("HOME") + "/.config/glitch/icons/logo-hero.png"
             fillMode: Image.PreserveAspectFit

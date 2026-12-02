@@ -1,12 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia Miroshnichenko).
-//  Desktop widget: your newest rice saves (2 by default -- set in the Widgets
-//  settings tab, independent of the vault's history limit), Save, and a
-//  hold-to-confirm Load that brings an older save back and applies it.
-//  Load = `rice restore <id>` + dots-switch.sh, which restarts this very
-//  shell, so it runs under `setsid -f`.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -51,7 +42,6 @@ Item {
             ? b[0].slice(4, 6) + "/" + b[0].slice(6, 8) + " " + b[1].slice(0, 2) + ":" + b[1].slice(2, 4) : "";
     }
 
-    // current vault save + this rice's snapshots, by their OWN saved= time
     Process {
         id: stateProc
         running: false
@@ -163,7 +153,6 @@ Item {
                     }
 
                     FillButton {
-                        // hold to confirm: brings this save back and restarts the shell
                         visible: !modelData.iscur
                         Layout.preferredWidth: Scaler.s(78)
                         Layout.preferredHeight: Scaler.s(30)

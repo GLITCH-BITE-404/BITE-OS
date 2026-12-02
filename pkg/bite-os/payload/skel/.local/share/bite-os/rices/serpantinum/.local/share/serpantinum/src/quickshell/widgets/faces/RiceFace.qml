@@ -1,18 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Desktop widget: rice + shell switcher with a Save button.
-//  Two looks, picked by `look` (Compact is a thin file that sets it):
-//    cards    header, big rice name, one hold-to-switch button per rice, Save
-//    compact  one slim row
-//
-//  Switching goes through dots-switch.sh, which swaps the shell with the rice
-//  -- it kills this very shell, so it runs under `setsid -f`. Save is a plain
-//  `rice save` of the active rice. The vault is read when the widget becomes
-//  visible and every few seconds while it stays visible; nothing runs hidden.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -36,7 +21,6 @@ Item {
     property real maxAspect: compact ? 8.0 : 3.0
     property bool isRound: false
 
-    // verified in Symbols NF + JetBrainsMono NF; set by codepoint, never retyped
     readonly property string icPalette: String.fromCodePoint(0xF03D8)
     readonly property string icSave:    String.fromCodePoint(0xF0193)
     readonly property string icSwap:    String.fromCodePoint(0xF04E1)
@@ -46,7 +30,6 @@ Item {
     property string activeShell: "…"
     property string statusLine: ""
     property bool busy: false
-    // BITE-OS: fills the cards look's middle (it used to be empty space)
     property string lastLabel: ""
     property string lastWhen: ""
     property int olderCount: 0
@@ -86,7 +69,6 @@ Item {
                     }
                     else if (l.indexOf("NSAVES=") === 0) root.olderCount = parseInt(l.slice(7)) || 0;
                 }
-                // only rebuild the buttons when the set of rices actually changed
                 let same = names.length === riceList.count;
                 for (let j = 0; same && j < names.length; j++) same = riceList.get(j).rname === names[j];
                 if (!same) {
@@ -134,7 +116,6 @@ Item {
         border.color: Qt.alpha(ThemeBackend.mauve, 0.25)
         clip: true
 
-        // ── cards look ──────────────────────────────────────────────────────
         ColumnLayout {
             visible: !root.compact
             anchors.fill: parent
@@ -188,7 +169,6 @@ Item {
                 }
             }
 
-            // last save + history size, instead of an empty gap
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -262,7 +242,6 @@ Item {
             }
         }
 
-        // ── compact look ────────────────────────────────────────────────────
         RowLayout {
             visible: root.compact
             anchors.fill: parent
@@ -303,7 +282,6 @@ Item {
             Repeater {
                 model: riceList
                 FillButton {
-                    // the live rice gets no button in the compact look
                     visible: model.rname !== root.activeRice
                     Layout.preferredHeight: Scaler.s(32)
                     Layout.alignment: Qt.AlignVCenter

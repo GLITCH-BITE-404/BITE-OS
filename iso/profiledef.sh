@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2034
-# ━━━ BITE-OS — archiso profile definition ━━━
-# This overlays the stock archiso `releng` profile. build-iso.sh copies releng
-# then drops these custom files on top.
 
 iso_name="bite-os"
 iso_label="BITE_OS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="BITE-OS <https://tiktok.com/@glitch_bite404>"
 iso_application="BITE-OS Live / Install Medium"
-# Derived from the bite-os package so the ISO filename can never disagree with
-# what is installed inside it -- the 1.0-vs-1.1-22 drift that shipped once.
-# ../pkg/bite-os/PKGBUILD resolves from both iso/ and the copied .build-profile/.
 _bite_pkgbuild="$(dirname "${BASH_SOURCE[0]}")/../pkg/bite-os/PKGBUILD"
 if [[ -f "$_bite_pkgbuild" ]]; then
     iso_version="$(awk -F= '/^pkgver=/{v=$2} /^pkgrel=/{r=$2} END{print v"."r}' "$_bite_pkgbuild")"

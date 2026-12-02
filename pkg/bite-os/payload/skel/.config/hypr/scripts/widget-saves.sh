@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-#  https://github.com/GLITCH-BITE-404/BITE-OS  ·  GPLv3 — keep this notice
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# widget-saves — named saves of the serpantinum desktop-widget layout (every
-# monitor), like rice saves but just for widgets.
-#
-# Kept OUTSIDE the rice vault on purpose: rice save / restore / load / switch
-# never touch this folder, so the list can't reset or reshuffle under you.
-#
-#   widget-saves.sh save [name]        save the current layout (manual save)
-#   widget-saves.sh list               newest first, TSV: id name when count kind
-#   widget-saves.sh load <id>          rebuild the widgets exactly as saved
-#                                      (auto-saves the current layout first, so
-#                                      a load can always be undone)
-#   widget-saves.sh delete <id>
-#   widget-saves.sh auto on|off|status auto-save when the layout changes
-#   widget-saves.sh auto-tick          called by serp-settings-sync on a change
-#
-# Loading goes through the shell's widget IPC (clear / add / variant) with
-# FRESH ids -- the shell keeps removed widgets in its model for a while, and
-# re-adding the same id made a later remove hit the dead copy.
 
 set -u
 
@@ -39,7 +17,6 @@ conf_set() {
     { [ -f "$CONF" ] && grep -v "^$1=" "$CONF"; echo "$1=$2"; } > "$CONF.tmp" && mv -f "$CONF.tmp" "$CONF"
 }
 
-# every monitor's layout.json -> {"<monitor>": [widgets...]}
 current_layouts() {
     local f mon args=()
     for f in "$STATE"/*/layout.json; do
@@ -54,20 +31,16 @@ current_layouts() {
 
 new_id() {
     local id; id="$(date +%Y%m%d-%H%M%S)"
-    # same-second collision: bump the time part (base 10 -- "095959" would be
-    # read as octal and error) and keep it 6 digits
     while [ -e "$DIR/$id.json" ]; do id="${id%-*}-$(printf '%06d' $(( 10#${id##*-} + 1 )))"; done
     echo "$id"
 }
 
 save() {
     local name="${1:-}" kind="${2:-manual}" layouts id
-    # names are shown in the UI: keep them printable and short
     name="$(printf '%s' "$name" | tr -d '\000-\037' | cut -c1-60)"
     layouts="$(current_layouts)"
     [ "$(jq '[.[] | length] | add // 0' <<<"$layouts")" -gt 0 ] || { echo "no widgets to save"; return 1; }
     if [ "$kind" = "auto" ]; then
-        # skip an auto save that would be identical to the newest save
         local newest; newest="$(ls -1t "$DIR"/*.json 2>/dev/null | head -n 1)"
         if [ -n "$newest" ] && [ "$(jq -cS '.layouts' "$newest")" = "$(jq -cS . <<<"$layouts")" ]; then return 0; fi
     fi
@@ -101,7 +74,6 @@ load() {
     local id="${1:-}" f
     [[ "$id" =~ ^[0-9]{8}-[0-9]+$ ]] || { echo "bad save id"; return 1; }
     f="$DIR/$id.json"; [ -f "$f" ] || { echo "save not found"; return 1; }
-    # a load can always be undone: park what's on screen now
     save "before loading $(jq -r '.name' "$f")" auto >/dev/null 2>&1
     local mon n=0
     for mon in $(jq -r '.layouts | keys[]' "$f"); do

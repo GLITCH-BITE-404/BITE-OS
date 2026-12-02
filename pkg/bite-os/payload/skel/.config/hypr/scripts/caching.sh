@@ -8,7 +8,6 @@ mkdir -p "$QS_CACHE_DIR" "$QS_STATE_DIR" "$QS_RUN_DIR" "$QS_LOG_DIR"
 SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 QS_DIR="$SCRIPT_DIR/quickshell"
 
-# Function to dynamically create and export cache directories for ANY module by request
 qs_ensure_cache() {
     local WIDGET_NAME="$1"
     local WIDGET_UPPER=$(echo "$WIDGET_NAME" | tr '[:lower:]' '[:upper:]')
@@ -24,7 +23,6 @@ qs_ensure_cache() {
     export "QS_RUN_${WIDGET_UPPER}=$WIDGET_RUN"
 }
 
-# Pre-initialize for all existing QML widget folders in the main directory
 if [ -d "$QS_DIR" ]; then
     for dir in "$QS_DIR"/*/; do
         [ -d "$dir" ] || continue

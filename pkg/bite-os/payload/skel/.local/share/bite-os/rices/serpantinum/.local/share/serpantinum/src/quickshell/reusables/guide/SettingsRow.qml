@@ -10,26 +10,20 @@ Rectangle {
 
     property var rootObj: null
 
-    readonly property var effectiveRootObj: {
-        if (rootObj) return rootObj;
-        let p = root.parent;
-        while (p) {
-            if (p.rootObj) return p.rootObj;
-            if (p.isGuidePopup) return p;
-            p = p.parent;
-        }
-        return null;
-    }
+    readonly property var effectiveRootObj: searchAnchor.effectiveRootObj
 
     function s(val) {
         let dummy = effectiveRootObj;
-        return (dummy && typeof dummy.s === "function") ? dummy.s(val) : val;
+        return (dummy && typeof dummy.s === "function") ? dummy.s(val) : Scaler.s(val);
     }
 
     property string settingId: ""
     property string searchTab: ""
     property string searchSubTab: ""
     property string searchKeywords: ""
+    property string section: ""
+
+    readonly property string effectiveSection: searchAnchor.effectiveSection
     property bool searchable: true
 
     property bool hiddenByConfig: false
@@ -46,17 +40,28 @@ Rectangle {
     property var heldGroups: []
     property int highlightLeadInMs: 0
 
-    readonly property string effectiveSettingId: {
-        if (settingId && settingId !== "") return settingId;
-        if (title && title !== "") {
-            return title.toLowerCase().replace(/[^a-z0-9_]/g, "_");
-        }
-        return "";
-    }
+    readonly property string effectiveSettingId: searchAnchor.effectiveSettingId
 
     property real highlightFlash: 0.0
     property int handledHighlightToken: -1
-    property string registeredSearchKey: ""
+    property alias registeredSearchKey: searchAnchor.registeredSearchKey
+
+    GuideSearchAnchor {
+        id: searchAnchor
+        targetItem: root
+        rootObj: root.rootObj
+        settingId: root.settingId
+        title: root.title
+        description: root.description
+        icon: root.icon
+        searchTab: root.searchTab
+        searchSubTab: root.searchSubTab
+        searchKeywords: root.searchKeywords
+        section: root.section
+        searchable: root.searchable
+        unavailable: root.hiddenByConfig
+        indexableCheck: function() { return root.isIndexable(); }
+    }
 
     function _releaseGroupList(groups) {
         for (let i = 0; i < groups.length; i++) {
@@ -103,22 +108,7 @@ Rectangle {
     }
 
     function isOwnTabLive() {
-        let r = effectiveRootObj;
-        if (!r || r.visible !== true) return false;
-        let tabIdx = -1;
-        let subIdx = -1;
-        let p = root.parent;
-        while (p) {
-            if (subIdx === -1 && p.subTabIndex !== undefined && p.subTabIndex !== null && p.subTabIndex >= 0)
-                subIdx = p.subTabIndex;
-            if (tabIdx === -1 && p.tabIndex !== undefined && p.tabIndex !== null && p.tabIndex >= 0)
-                tabIdx = p.tabIndex;
-            p = p.parent;
-        }
-        if (tabIdx < 0) return false;
-        if (tabIdx !== r.currentTab) return false;
-        if (subIdx >= 0 && subIdx !== r.currentSubTab) return false;
-        return true;
+        return searchAnchor.isOwnTabLive();
     }
 
     function isIndexable() {
@@ -154,28 +144,13 @@ Rectangle {
     }
 
     function ensureVisibleInFlickable() {
-        let p = root.parent;
-        let flick = null;
-        while (p) {
-            if (p.contentY !== undefined && p.contentHeight !== undefined) {
-                flick = p;
-                break;
-            }
-            p = p.parent;
-        }
-        if (flick) {
-            let targetPos = root.mapToItem(flick.contentItem, 0, 0);
-            if (targetPos) {
-                let viewTop = flick.contentY;
-                let viewBottom = flick.contentY + flick.height;
-                if (targetPos.y < viewTop || targetPos.y + root.height > viewBottom) {
-                    flick.contentY = Math.max(0, Math.min(targetPos.y - flick.height / 2 + root.height / 2, flick.contentHeight - flick.height));
-                }
-            }
-        }
+        searchAnchor.ensureVisibleInFlickable();
     }
 
+    signal highlightTriggered()
+
     function triggerHighlightAnimation() {
+        root.highlightTriggered();
         root.acquireRevealHolds();
         highlightAnimation.restart();
         root.ensureVisibleInFlickable();
@@ -203,7 +178,7 @@ Rectangle {
     }
 
     onVisibleChanged: {
-        searchRegTimer.restart();
+        searchAnchor.scheduleRegister();
         if (visible) {
             root.checkHighlight();
         }
@@ -234,115 +209,52 @@ Rectangle {
     }
 
     function resolveTabInfo() {
-        let tab = searchTab;
-        let subtab = searchSubTab;
-
-        if (tab !== "" && subtab !== "") {
-            return { tab: tab, subtab: subtab };
-        }
-
-        let p = root.parent;
-        let targetTabIdx = -1;
-        let targetSubTabIdx = -1;
-
-        while (p) {
-            if (targetSubTabIdx === -1 && p.subTabIndex !== undefined && p.subTabIndex !== null && p.subTabIndex >= 0) {
-                targetSubTabIdx = p.subTabIndex;
-            }
-            if (targetTabIdx === -1 && p.tabIndex !== undefined && p.tabIndex !== null && p.tabIndex >= 0) {
-                targetTabIdx = p.tabIndex;
-            }
-            p = p.parent;
-        }
-
-        let r = effectiveRootObj;
-        if (r && r.tabsModel && targetTabIdx >= 0 && targetTabIdx < r.tabsModel.length) {
-            let tModel = r.tabsModel[targetTabIdx];
-            if (tab === "") {
-                tab = tModel.key || tModel.id || "";
-            }
-            if (subtab === "" && tModel.subtabs && targetSubTabIdx >= 0 && targetSubTabIdx < tModel.subtabs.length) {
-                subtab = tModel.subtabs[targetSubTabIdx].key || tModel.subtabs[targetSubTabIdx].id || "";
-            }
-        }
-
-        return { tab: tab, subtab: subtab };
+        return searchAnchor.resolveTabInfo();
     }
 
     function registerWithSearch() {
-        let r = effectiveRootObj;
-        if (!r || typeof r.registerSearchItem !== "function") return;
-        if (!root.isIndexable()) {
-            unregisterFromSearch();
-            return;
-        }
-
-        let info = resolveTabInfo();
-        let searchKey = info.tab + "|" + info.subtab + "|" + root.effectiveSettingId;
-
-        if (root.registeredSearchKey !== "" && root.registeredSearchKey !== searchKey) {
-            r.unregisterSearchItem(root.registeredSearchKey);
-        }
-        root.registeredSearchKey = searchKey;
-
-        r.registerSearchItem({
-            key: searchKey,
-            id: root.effectiveSettingId,
-            title: root.title,
-            desc: root.description,
-            description: root.description,
-            tab: info.tab,
-            subtab: info.subtab,
-            icon: root.icon,
-            keywords: root.searchKeywords,
-            target: root,
-            unavailable: root.hiddenByConfig
-        });
+        searchAnchor.registerWithSearch();
     }
 
     function unregisterFromSearch() {
-        let r = effectiveRootObj;
-        if (!r || typeof r.unregisterSearchItem !== "function") return;
-        let keyToUnregister = root.registeredSearchKey;
-        if (!keyToUnregister || keyToUnregister === "") {
-            let info = resolveTabInfo();
-            if (root.effectiveSettingId !== "") {
-                keyToUnregister = info.tab + "|" + info.subtab + "|" + root.effectiveSettingId;
-            }
-        }
-        if (keyToUnregister && keyToUnregister !== "") {
-            r.unregisterSearchItem(keyToUnregister);
-            root.registeredSearchKey = "";
-        }
-    }
-
-    Timer {
-        id: searchRegTimer
-        interval: 10
-        repeat: false
-        onTriggered: root.registerWithSearch()
+        searchAnchor.unregisterFromSearch();
     }
 
     Component.onCompleted: {
-        searchRegTimer.restart();
         checkHighlight();
     }
     Component.onDestruction: {
         releaseRevealHolds();
-        unregisterFromSearch();
     }
 
-    onTitleChanged: searchRegTimer.restart()
-    onDescriptionChanged: searchRegTimer.restart()
-    onIconChanged: searchRegTimer.restart()
-    onSearchableChanged: searchRegTimer.restart()
-    onSearchTabChanged: searchRegTimer.restart()
-    onSearchSubTabChanged: searchRegTimer.restart()
-    onSettingIdChanged: searchRegTimer.restart()
-    onHiddenByConfigChanged: searchRegTimer.restart()
+    readonly property var blobPlacement: {
+        let child = root;
+        let p = root.parent;
+        let nested = false;
+        while (p) {
+            if (p.isBlobColumn) return { inBlob: true, nested: nested, holder: child, column: p };
+            if (p.isGroupSubWrapper) nested = true;
+            if (p.tabIndex !== undefined || p.isGuidePopup || p.isGuideTab) break;
+            child = p;
+            p = p.parent;
+        }
+        return { inBlob: false, nested: false, holder: null, column: null };
+    }
+    readonly property bool inBlob: blobPlacement.inBlob
+
+    readonly property bool blobDividerVisible: {
+        let pl = blobPlacement;
+        if (!pl.inBlob || pl.nested) return false;
+        let sibs = pl.column.children;
+        for (let i = 0; i < sibs.length; i++) {
+            if (sibs[i] === pl.holder) return false;
+            if (sibs[i].visible && sibs[i].height > 0.01) return true;
+        }
+        return false;
+    }
 
     property real cornerRadius: ThemeBackend.borderRadius
-    property color baseColor: Qt.alpha(ThemeBackend.surface0, 0.4)
+    property color baseColor: root.inBlob ? (root.blobPlacement.nested ? Qt.alpha(ThemeBackend.surface1, 0.25) : "transparent") : Qt.alpha(ThemeBackend.surface0, 0.4)
     property color hoverColor: Qt.alpha(ThemeBackend.surface1, 0.4)
     property color borderColor: "transparent"
     property int borderWidth: 0
@@ -359,11 +271,9 @@ Rectangle {
     property bool showIcon: icon !== ""
     property int iconSize: 32
     property int iconFontSize: 16
-    property int iconOffsetX: 0
-    property int iconOffsetY: 0
     property real iconCornerRadius: ThemeBackend.borderRadius
-    property color iconAccentColor: ThemeBackend.surface0
-    property color iconTextColor: "#ffffff"
+    property color iconAccentColor: "transparent"
+    property color iconTextColor: ThemeBackend.subtext0
     property bool iconInteractive: false
 
     property string title: ""
@@ -380,12 +290,12 @@ Rectangle {
     property Component customLeftContent: null
 
     property bool fillControlWidth: false
+    property real stackBelowWidth: 560
+    readonly property bool stacked: !root.fillControlWidth && root.width < root.s(root.stackBelowWidth)
     property bool showDivider: false
     property color dividerColor: Qt.alpha(ThemeBackend.surface1, 0.3)
 
     property bool clickable: false
-    property bool animateHeight: false
-    property int animationDuration: 250
 
     signal clicked()
     signal rightClicked()
@@ -395,26 +305,42 @@ Rectangle {
     property alias bottomContent: bottomCol.data
 
     radius: root.cornerRadius
-    color: {
+    readonly property color stateColor: {
         let base = (root.clickable && cardMa.containsMouse) ? root.hoverColor : root.baseColor;
         if (root.dimmed) base = Qt.alpha(base, base.a * 0.5);
         if (root.highlightFlash > 0.001) {
-            let k = root.dimmed ? 0.2 : 0.12;
+            let k = root.dimmed ? 0.2 : 0.16;
+            if (root.inBlob) {
+                if (base.a < 0.001) {
+                    let cardAlpha = 0.4;
+                    let overlayAlpha = k * cardAlpha / (1 - k + k * cardAlpha);
+                    return Qt.rgba(ThemeBackend.mauve.r, ThemeBackend.mauve.g, ThemeBackend.mauve.b, root.highlightFlash * overlayAlpha);
+                }
+            }
             return Qt.tint(base, Qt.rgba(ThemeBackend.mauve.r, ThemeBackend.mauve.g, ThemeBackend.mauve.b, root.highlightFlash * k));
         }
         return base;
     }
-    border.color: root.borderColor
-    border.width: root.borderWidth
+    readonly property bool glassActive: rowGlassLoader.item !== null && rowGlassLoader.item.active
+    color: root.glassActive ? (root.highlightFlash > 0.001 ? Qt.alpha(ThemeBackend.mauve, root.highlightFlash * 0.12) : "transparent") : stateColor
     clip: true
 
     implicitHeight: contentCol.implicitHeight + root.verticalPadding * 2
 
-    Behavior on color { ColorAnimation { duration: 180 } }
-    Behavior on border.color { ColorAnimation { duration: 180 } }
-    Behavior on implicitHeight {
-        enabled: root.animateHeight
-        NumberAnimation { duration: root.animationDuration; easing.type: Easing.OutCubic }
+    Behavior on color { ColorAnimation { duration: 150 } }
+
+    Loader {
+        id: rowGlassLoader
+        anchors.fill: parent
+        active: !root.inBlob || root.blobPlacement.nested
+        sourceComponent: GlassFill {
+            radius: root.cornerRadius
+            tintColor: ThemeBackend.surface0
+            tintAmount: (root.clickable && cardMa.containsMouse ? 0.34 : 0.26) * (root.dimmed ? 0.5 : 1.0)
+            press: root.clickable && cardMa.containsMouse ? 0.2 : 0
+            Behavior on press { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+            Behavior on tintAmount { NumberAnimation { duration: 150 } }
+        }
     }
 
     MouseArea {
@@ -444,30 +370,33 @@ Rectangle {
         spacing: root.innerSpacing
 
         opacity: root.dimmed ? 0.4 : 1.0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on opacity { NumberAnimation { duration: 150 } }
 
-        RowLayout {
+        GridLayout {
             id: mainRow
             layoutDirection: I18n.layoutDirection
             Layout.fillWidth: true
-            spacing: root.spacing
+            columnSpacing: root.spacing
+            rowSpacing: root.controlSpacing
+            columns: (iconBtn.visible ? 1 : 0) + (root.stacked ? 1 : 2)
 
-            IconButton {
+            Loader {
                 id: iconBtn
-                visible: root.showIcon && root.icon !== ""
-                enabled: root.iconInteractive
-                size: root.s(root.iconSize)
-                Layout.preferredWidth: visible ? root.s(root.iconSize) : 0
-                Layout.preferredHeight: visible ? root.s(root.iconSize) : 0
+                active: root.showIcon && root.icon !== ""
+                visible: active
+                Layout.preferredWidth: active ? root.s(root.iconSize) : 0
+                Layout.preferredHeight: active ? root.s(root.iconSize) : 0
                 Layout.alignment: Qt.AlignVCenter
-                cornerRadius: root.iconCornerRadius
-                buttonIcon: root.icon
-                iconFontSize: root.s(root.iconFontSize)
-                iconOffsetX: root.s(root.iconOffsetX)
-                iconOffsetY: root.s(root.iconOffsetY)
-                accentColor: root.dimmed ? ThemeBackend.surface1 : root.iconAccentColor
-                textColor: root.dimmed ? ThemeBackend.subtext0 : root.iconTextColor
-                onClicked: root.iconClicked()
+                sourceComponent: IconButton {
+                    enabled: root.iconInteractive
+                    size: root.s(root.iconSize)
+                    cornerRadius: root.iconCornerRadius
+                    buttonIcon: root.icon
+                    iconFontSize: root.s(root.iconFontSize)
+                    accentColor: root.dimmed ? ThemeBackend.surface1 : root.iconAccentColor
+                    textColor: root.dimmed ? ThemeBackend.subtext0 : root.iconTextColor
+                    onClicked: root.iconClicked()
+                }
             }
 
             Loader {
@@ -481,15 +410,31 @@ Rectangle {
 
             ColumnLayout {
                 id: textCol
+                readonly property bool titleOnly: root.effectiveDescription === ""
                 visible: !leftCustomLoader.active && (root.title !== "" || root.effectiveDescription !== "" || titleBadgeLoader.active)
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                Layout.minimumHeight: titleOnly ? Math.ceil(titleMetrics.height + root.textSpacing + descriptionMetrics.height) : 0
                 Layout.alignment: Qt.AlignVCenter
                 spacing: root.textSpacing
+
+                FontMetrics {
+                    id: titleMetrics
+                    font.family: root.fontFamily
+                    font.pixelSize: root.s(root.titlePixelSize)
+                    font.bold: root.titleBold
+                }
+
+                FontMetrics {
+                    id: descriptionMetrics
+                    font.family: root.fontFamily
+                    font.pixelSize: root.s(root.descriptionPixelSize)
+                }
 
                 RowLayout {
                     layoutDirection: I18n.layoutDirection
                     Layout.fillWidth: true
+                    Layout.fillHeight: textCol.titleOnly
                     spacing: root.s(6)
                     visible: root.title !== "" || titleBadgeLoader.active
 
@@ -527,8 +472,9 @@ Rectangle {
                     font.pixelSize: root.s(root.descriptionPixelSize)
                     color: root.dimmed ? ThemeBackend.subtext0 : root.descriptionColor
                     horizontalAlignment: I18n.textAlignment
-                    elide: root.wrapText ? Text.ElideNone : Text.ElideRight
-                    wrapMode: root.wrapText ? Text.WordWrap : Text.NoWrap
+                    elide: Text.ElideRight
+                    maximumLineCount: root.wrapText ? 99 : 2
+                    wrapMode: Text.WordWrap
                     visible: text !== ""
                 }
             }
@@ -541,7 +487,8 @@ Rectangle {
             RowLayout {
                 id: controlRow
                 enabled: !root.dimmed
-                Layout.fillWidth: root.fillControlWidth
+                Layout.fillWidth: root.fillControlWidth || root.stacked
+                Layout.columnSpan: root.stacked ? mainRow.columns : 1
                 Layout.alignment: root.fillControlWidth ? Qt.AlignVCenter : ((I18n.rtl ? Qt.AlignLeft : Qt.AlignRight) | Qt.AlignVCenter)
                 spacing: root.controlSpacing
             }
@@ -562,6 +509,17 @@ Rectangle {
             spacing: root.bottomSpacing
             visible: children.length > 0
         }
+    }
+
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: root.horizontalPadding
+        anchors.rightMargin: root.horizontalPadding
+        height: 1
+        color: root.dividerColor
+        visible: root.blobDividerVisible
     }
 
     MouseArea {

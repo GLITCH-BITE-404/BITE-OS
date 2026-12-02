@@ -1,23 +1,7 @@
 #!/bin/bash
-# bite-os-fix-boot — HARDENED. Forces every systemd-boot entry's "title" to
-# say BITE-OS, and NOTHING else.
-#
-# Safety contract — this script physically cannot lock you out:
-#   • Only the `title` line of an entry is ever changed.
-#   • Every entry is backed up to /var/lib/bite-os/boot-backup/ first.
-#   • After each edit the result is diffed against the original with title
-#     lines removed — if ANY other line differs, the edit is thrown away.
-#   • If an entry somehow loses its `linux` line, it is restored from backup.
-#   • loader.conf (default=, timeout=, the boot path) is NEVER touched.
 set -uo pipefail
 log() { echo "[bite-os-fix-boot] $*"; }
 
-# --- GRUB branding (installed systems use GRUB, not systemd-boot) -------------
-# Force the GRUB menu to say "BITE-OS" via GRUB_DISTRIBUTOR, then regenerate
-# grub.cfg. Branding STRING only: never edits grub.cfg by hand, never touches the
-# ESP/install path, only regenerates via the supported grub-mkconfig. Self-heals
-# if a grub package update reset /etc/default/grub. Runs regardless of whether
-# this box uses systemd-boot, so a GRUB-only install still gets branded.
 brand_grub() {
     local d=/etc/default/grub cfg
     [[ -f "$d" ]] && command -v grub-mkconfig >/dev/null 2>&1 || return 0
@@ -36,7 +20,6 @@ brand_grub() {
         || log "WARN: grub-mkconfig failed; GRUB_DISTRIBUTOR set, menu re-renders on next update"
 }
 
-# --- locate the systemd-boot entries directory --------------------------------
 ESP=""
 for c in /boot /efi /boot/efi; do
     [[ -d "$c/loader/entries" ]] && { ESP="$c"; break; }
@@ -48,19 +31,15 @@ shopt -s nullglob
 entries=("$ENTRIES_DIR"/*.conf)
 [[ ${#entries[@]} -eq 0 ]] && { log "no systemd-boot entries — branding GRUB only"; brand_grub; exit 0; }
 
-# --- back up every entry BEFORE touching anything -----------------------------
 BACKUP_DIR="/var/lib/bite-os/boot-backup/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP_DIR"
 cp -a "$ENTRIES_DIR"/*.conf "$BACKUP_DIR"/ 2>/dev/null || true
 log "backed up ${#entries[@]} entries -> $BACKUP_DIR"
-# keep only the 10 newest backups
 ls -1dt /var/lib/bite-os/boot-backup/*/ 2>/dev/null | tail -n +11 | xargs -r rm -rf
 
 changed=0
 for f in "${entries[@]}"; do
     base="$(basename "$f")"
-    # The entity name is always "BITE-OS". Kernel variants get a small
-    # parenthetical suffix. The words "cachyos"/"linux"/"arch" are never shown.
     case "$base" in
         *fallback*) new_title="BITE-OS (fallback)" ;;
         *zen*)      new_title="BITE-OS (Zen)" ;;
@@ -70,7 +49,6 @@ for f in "${entries[@]}"; do
         *)          new_title="BITE-OS" ;;
     esac
 
-    # Build a candidate with ONLY the title line changed.
     tmp="$(mktemp)"
     if grep -q '^[[:space:]]*title[[:space:]]' "$f"; then
         awk -v t="$new_title" '
@@ -81,8 +59,6 @@ for f in "${entries[@]}"; do
         { echo "title   $new_title"; cat "$f"; } > "$tmp"
     fi
 
-    # VERIFY: with all title lines stripped, candidate must be byte-identical
-    # to the original. If not, the edit touched something it must not — drop it.
     if diff <(grep -v '^[[:space:]]*title[[:space:]]' "$f") \
             <(grep -v '^[[:space:]]*title[[:space:]]' "$tmp") >/dev/null 2>&1; then
         if ! cmp -s "$f" "$tmp"; then
@@ -95,7 +71,6 @@ for f in "${entries[@]}"; do
     fi
     rm -f "$tmp"
 
-    # Final paranoia check: the entry MUST still boot a kernel.
     if ! grep -q '^[[:space:]]*linux[[:space:]]' "$f"; then
         log "ERROR: $base has no 'linux' line — restoring from backup"
         cp -a "$BACKUP_DIR/$base" "$f"
@@ -104,7 +79,6 @@ done
 
 (( changed == 0 )) && log "all entries already branded"
 
-# Installed systems also (or only) use GRUB — keep its menu branded too.
 brand_grub
 
 log "done — kernel paths, initrd, options and loader.conf left untouched"

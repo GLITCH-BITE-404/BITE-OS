@@ -10,6 +10,10 @@ Item {
     id: root
     anchors.fill: parent
 
+    property bool previewMode: false
+
+    readonly property bool christmasRunning: Festive.decorations && root.visible
+
     property real minWidth: 50
     property real minHeight: 50
     property real maxWidth: 99999
@@ -19,36 +23,36 @@ Item {
 
     property bool isVisVisible: visible
 
-    property bool isSubscribed: false
-
-    onIsVisVisibleChanged: updateSubscription()
-
-    function updateSubscription() {
-        if (isVisVisible && !isSubscribed) {
-            isSubscribed = true;
-            Cava.registerConsumer();
-        } else if (!isVisVisible && isSubscribed) {
-            isSubscribed = false;
-            Cava.unregisterConsumer();
-        }
-    }
-
-    Component.onCompleted: updateSubscription()
-
-    Component.onDestruction: {
-        if (isSubscribed) {
-            isSubscribed = false;
-            Cava.unregisterConsumer();
-        }
+    SubscriptionGate {
+        id: spectrumGate
+        target: Spectrum
+        acquire: "registerConsumer"
+        release: "unregisterConsumer"
+        wanted: root.isVisVisible
     }
 
     Visualizer {
+        id: vis
         anchors.fill: parent
-        active: root.isSubscribed
+        active: spectrumGate.active
         continuous: true
         count: 64
         rise: 0.25
         fall: 0.12
         maxLength: height * 0.92
+        color: Festive.decorations ? Festive.blue : ThemeBackend.mauve
+    }
+
+    Loader {
+        active: Festive.decorations
+        anchors.fill: parent
+        z: 5
+        sourceComponent: VisualizerChristmasDecor {
+            currentLevels: vis.currentLevels
+            levelCount: vis.levelCount
+            maxLength: vis.maxLength
+            continuous: true
+            running: root.christmasRunning
+        }
     }
 }

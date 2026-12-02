@@ -53,7 +53,7 @@ reproduces the system. Base = CachyOS.
 - [ ] SDDM/Plymouth `.bak-*` dirs are cruft — exclude from the package.
 - [ ] `bite-os-rebrand` references `/usr/share/bite-os/fastfetch.jsonc` which
       doesn't exist — either add it or drop the line.
-- [x] Rices shipped: `caelestia` (default) + `serpantinum` (2.2.7 since 2026-10-11, with the BITE-OS Style tab). ilyamiro removed 2026-09-07.
+- [x] Rices shipped: `caelestia` (default) + `serpantinum` (2.6.2 since 2026-12-02, with the BITE-OS Style tab). ilyamiro removed 2026-09-07.
 
 ## Next: Step 2 — wrap sections 2+3 into a `bite-os` PKGBUILD; sections 1 feeds
 the ISO `packages.x86_64`. See PLAN.md.

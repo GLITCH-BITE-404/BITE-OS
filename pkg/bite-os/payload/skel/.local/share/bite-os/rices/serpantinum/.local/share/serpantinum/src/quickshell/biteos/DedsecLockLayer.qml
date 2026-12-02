@@ -1,9 +1,3 @@
-// BITE-OS: Dedsec layer over the lock screen. Purely visual and click-through:
-// hex streams down the screen edges, a HUD in the corners, the clock glitches
-// every few seconds, a wrong password flashes ACCESS DENIED, unlock flashes
-// ACCESS GRANTED. Toggled by BiteStyle.lockLayer (BITE-OS tab).
-// Styles: BiteStyle.lockStyle dedsec (hex streams on the edges) | matrix
-// (rain across the screen); BiteStyle.unlockFx unzip | crt.
 import QtQuick
 import Quickshell
 import "../"
@@ -25,7 +19,6 @@ Item {
     readonly property color alarm: "#ff2e4d"
     readonly property string mono: "JetBrainsMono Nerd Font"
 
-    // ── hex streams on the left and right edges ─────────────────────────
     function hexLine(n) {
         let h = "0123456789ABCDEF", out = "";
         for (let i = 0; i < n; i++) out += h[Math.floor(Math.random() * 16)] + (i % 2 ? " " : "");
@@ -72,7 +65,6 @@ Item {
         }
     }
 
-    // ── matrix rain (lockStyle: matrix) ─────────────────────────────────
     Item {
         id: rain
         anchors.fill: parent
@@ -133,7 +125,6 @@ Item {
         }
     }
 
-    // ── corner HUD ──────────────────────────────────────────────────────
     component Hud: Text {
         id: hud
         property string full: ""
@@ -148,8 +139,6 @@ Item {
             onTriggered: hud.shown++
         }
 
-        // decrypt into new text: unresolved characters keep scrambling,
-        // resolved ones lock in left to right
         property bool decoding: false
         property string target: ""
         property string scrambled: ""
@@ -211,7 +200,6 @@ Item {
         opacity: 0.75
     }
 
-    // ── slow scan bar ───────────────────────────────────────────────────
     Rectangle {
         id: scanBar
         width: root.width
@@ -230,7 +218,6 @@ Item {
         }
     }
 
-    // ── clock glitch every few seconds ──────────────────────────────────
     Timer {
         interval: 5000
         repeat: true
@@ -254,7 +241,6 @@ Item {
         when: root.clockTarget !== null && root.visible
     }
 
-    // ── full-screen flash + banner ──────────────────────────────────────
     Rectangle {
         id: flash
         anchors.fill: parent
@@ -297,7 +283,6 @@ Item {
     }
 
     onFailedChanged: if (failed && visible) alert("ACCESS DENIED", root.alarm)
-    // ── ACCESS GRANTED: the screen unzips from the middle ───────────────
     property bool granting: false
     property real zip: 0
     Repeater {
@@ -332,15 +317,12 @@ Item {
         } }
         NumberAnimation { target: root; property: "zip"; to: 1; duration: 480; easing.type: Easing.OutCubic }
     }
-    // ── unlockFx: crt — the screen collapses to a line, then a dot ───────
     property real crt: 0     // 0 -> 1
     Item {
         id: crtFx
         anchors.fill: parent
         visible: root.crt > 0
-        // squeeze: black closes in from top and bottom to a line
         readonly property real squeeze: Math.min(1, root.crt / 0.45)
-        // then the line shrinks to a dot
         readonly property real shrink: Math.max(0, Math.min(1, (root.crt - 0.45) / 0.35))
         readonly property real lineH: Math.max(root.s(3), root.height * (1 - crtFx.squeeze) * 0.5)
         Rectangle { width: parent.width; height: root.height / 2 - crtFx.lineH / 2; color: "black" }

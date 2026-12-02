@@ -1,18 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  ◈ BITE-OS  ·  © 2026 GLITCH-BITE-404  ·  // THE SYSTEM BIT YOU
-//  https://github.com/GLITCH-BITE-404/BITE-OS
-//
-//  BITE-OS addition to serpantinum (upstream AGPL-3.0, (C) Illia
-//  Miroshnichenko). Desktop widget: matrix rain. The Binary and Glitch looks
-//  are thin files that reuse this one with different settings.
-//
-//  60fps budget: each column is ONE item whose y is animated, so a frame is
-//  just a transform per column. Glyphs change imperatively on one shared timer
-//  (~75 swaps/s), never through per-frame bindings. Glitch mode adds one ghost
-//  glyph per column and a second slow timer. Columns are capped, and
-//  everything stops while hidden. Katakana come from noto-fonts-cjk, which the
-//  ISO ships.
-// ─────────────────────────────────────────────────────────────────────────────
 import QtQuick
 import Quickshell
 import "../../reusables"
@@ -31,7 +16,6 @@ Item {
     property real maxAspect: 5.0
     property bool isRound: false
 
-    // ── look (overridden by the variant files) ──────────────────────────────
     property string glyphs: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:=*+<>"
     property string glyphFont: "Noto Sans CJK JP"
     property color cHead: ThemeBackend.text
@@ -60,7 +44,6 @@ Item {
                 id: col
                 required property int index
                 property int tailLen: 6 + Math.floor(Math.random() * 14)
-                // glitch mode: a short sideways jolt with a red or blue tint
                 property real jolt: 0
                 property color tint: "transparent"
 
@@ -98,8 +81,6 @@ Item {
                     }
                 }
 
-                // RGB-split ghost behind the head (glitch look only). Reading
-                // .text off the head item keeps it in step with flick().
                 Text {
                     visible: root.glitch
                     x: Math.round(root.cell * 0.12)
@@ -134,7 +115,6 @@ Item {
         }
     }
 
-    // one shared timer swaps a few random glyphs; no per-frame work
     Timer {
         interval: 80
         repeat: true
@@ -147,7 +127,6 @@ Item {
         }
     }
 
-    // glitch look: now and then one column jolts
     Timer {
         interval: 160
         repeat: true
