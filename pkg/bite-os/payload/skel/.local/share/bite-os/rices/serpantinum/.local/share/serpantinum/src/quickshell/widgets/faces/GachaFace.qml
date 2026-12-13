@@ -75,7 +75,7 @@ Item {
         radius: ThemeBackend.clampedBorderRadius
         color: Qt.alpha(ThemeBackend.crust, 0.9)
         border.width: 1
-        border.color: Qt.alpha(ThemeBackend.mauve, mouse.containsMouse ? 0.7 : 0.3)
+        border.color: Qt.alpha(ThemeBackend.mauve, hover.hovered ? 0.7 : 0.3)
         Behavior on border.color { ColorAnimation { duration: 150 } }
     }
 
@@ -164,7 +164,7 @@ Item {
         height: rollLabel.implicitHeight + Scaler.s(6)
         radius: height / 2
         color: Qt.alpha(ThemeBackend.crust, 0.8)
-        opacity: mouse.containsMouse && root.pool.length > 1 ? 1 : 0
+        opacity: hover.hovered && root.pool.length > 1 ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 150 } }
 
         Text {
@@ -177,12 +177,14 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
+    HoverHandler {
+        id: hover
         enabled: !root.previewMode
-        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.roll()
+    }
+
+    TapHandler {
+        enabled: !root.previewMode
+        onTapped: root.roll()
     }
 }
