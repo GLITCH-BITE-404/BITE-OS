@@ -534,6 +534,33 @@ QtObject {
                 }
             ]
         },
+        "glitchclock": {
+            name: "Glitch clock",
+            biteos: true,
+            category: "biteos",
+            icon: String.fromCodePoint(0xF0150),
+            iconOffsetX: 0,
+            defaultWidth: 360,
+            defaultHeight: 140,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/GlitchClockFace.qml", icon: "1", label: "Split" },
+                "scan": { file: "faces/GlitchClockScanFace.qml", icon: "2", label: "Scan", defaultWidth: 380, defaultHeight: 170 }
+            }
+        },
+        "gacha": {
+            name: "Gacha logo",
+            biteos: true,
+            category: "biteos",
+            icon: String.fromCodePoint(0xF02E9),
+            iconOffsetX: 0,
+            defaultWidth: 200,
+            defaultHeight: 200,
+            defaultVariant: "default",
+            variants: {
+                "default": { file: "faces/GachaFace.qml", icon: "1", label: "Card" }
+            }
+        },
         "dedsec": {
             name: "Dedsec monitor",
             biteos: true,
@@ -546,7 +573,8 @@ QtObject {
             variants: {
                 "default": { file: "faces/DedsecFace.qml", icon: "1", label: "Terminal" },
                 "bars": { file: "faces/DedsecBarsFace.qml", icon: "2", label: "Bars" },
-                "hex": { file: "faces/DedsecHexFace.qml", icon: "3", label: "Hex" }
+                "hex": { file: "faces/DedsecHexFace.qml", icon: "3", label: "Hex" },
+                "feed": { file: "faces/DedsecFeedFace.qml", icon: "4", label: "Feed", defaultWidth: 460, defaultHeight: 230 }
             }
         },
         "matrix": {
@@ -575,12 +603,15 @@ QtObject {
             defaultVariant: "default",
             variants: {
                 "default": { file: "faces/RiceFace.qml", icon: "1", label: "Cards" },
-                "compact": { file: "faces/RiceCompactFace.qml", icon: "2", label: "Compact" }
+                "compact": { file: "faces/RiceCompactFace.qml", icon: "2", label: "Compact" },
+                "saves": { file: "faces/RiceSavesFace.qml", icon: "3", label: "Saves", defaultWidth: 300, defaultHeight: 200 },
+                "layouts": { file: "faces/WidgetSavesFace.qml", icon: "4", label: "Layouts", defaultWidth: 320, defaultHeight: 220 }
             }
         },
         "ricesaves": {
             name: "Rice saves",
             biteos: true,
+            hidden: true,
             category: "biteos",
             icon: String.fromCodePoint(0xF02DA),
             iconOffsetX: 0,
@@ -594,6 +625,7 @@ QtObject {
         "widgetsaves": {
             name: "Widget layouts",
             biteos: true,
+            hidden: true,
             category: "biteos",
             icon: String.fromCodePoint(0xF0570),
             iconOffsetX: 0,

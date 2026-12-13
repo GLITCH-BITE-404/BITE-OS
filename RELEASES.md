@@ -16,6 +16,11 @@ already installed? `SUPER+U` updates you in place.
 **Added**
 - serpantinum **2.7.3** (from 2.6.2) with every BITE-OS feature kept — Bluetooth pairing in the shell, drag-to-reorder bar dock apps, localized Pictures/Videos folders, merged weather alerts, lower CPU and RAM use across popups and widgets
 - serpantinum-core **0.10.0** and serpantinum-gamma **0.7.1**, the versions 2.7.3 is built for
+- **Glitch clock** widget (Split and Scan looks) — RGB-split time with short glitch bursts
+- **Gacha logo** widget — click to roll a random logo from your glitch-fetch pool
+- Dedsec monitor **Feed** look — a live system log, with IP and MAC addresses masked so screenshots are safe to share
+- Rice saves and Widget layouts are now looks of the Rice switcher widget (existing layouts keep working)
+- BITE-OS widgets stay still in the widget picker and preset previews instead of animating there
 
 **Fixed**
 - serpantinum's own updater could show "Update available" and would replace the shell with plain upstream, dropping BITE-OS changes. It is off; `SUPER+U` updates everything

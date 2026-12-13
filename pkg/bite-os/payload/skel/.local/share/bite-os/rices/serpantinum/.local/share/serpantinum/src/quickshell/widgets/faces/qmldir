@@ -42,6 +42,10 @@ MatrixGlitchFace 1.0 MatrixGlitchFace.qml
 DedsecFace 1.0 DedsecFace.qml
 DedsecBarsFace 1.0 DedsecBarsFace.qml
 DedsecHexFace 1.0 DedsecHexFace.qml
+DedsecFeedFace 1.0 DedsecFeedFace.qml
+GlitchClockFace 1.0 GlitchClockFace.qml
+GlitchClockScanFace 1.0 GlitchClockScanFace.qml
+GachaFace 1.0 GachaFace.qml
 RiceFace 1.0 RiceFace.qml
 RiceCompactFace 1.0 RiceCompactFace.qml
 BiteWidgetConfig 1.0 BiteWidgetConfig.qml

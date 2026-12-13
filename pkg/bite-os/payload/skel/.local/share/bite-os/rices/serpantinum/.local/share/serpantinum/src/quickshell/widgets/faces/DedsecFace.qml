@@ -1,12 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import "../../reusables"
 import "../../"
 
 Item {
     id: root
     readonly property bool covered: BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
+    property bool previewMode: false
     anchors.fill: parent
     clip: true
 
@@ -97,7 +99,7 @@ Item {
         return "█".repeat(n) + "░".repeat(root.barCells - n);
     }
 
-    readonly property string titleClean: root.look === "hex" ? "xxd /dev/sys" : "sysmon"
+    readonly property string titleClean: root.look === "hex" ? "xxd /dev/sys" : (root.look === "feed" ? "journalctl -f" : "sysmon")
     property string titleShown: titleClean
     onTitleCleanChanged: titleShown = titleClean
     readonly property string junk: "#$%&@!?/<>*"
@@ -106,7 +108,7 @@ Item {
         id: glitchTimer
         interval: 3500 + Math.floor(Math.random() * 2500)
         repeat: true
-        running: root.visible && !root.covered
+        running: root.visible && !root.covered && !root.previewMode
         onTriggered: {
             let t = root.titleClean.split("");
             for (let k = 0; k < 2; k++) {
@@ -122,6 +124,38 @@ Item {
         interval: 90
         onTriggered: root.titleShown = root.titleClean
     }
+
+    readonly property int feedRows: Math.max(3, Math.floor((root.height - 2 * root.pad) / (root.fs * 1.45)) - 2)
+    property var feedLines: []
+    readonly property bool feedLive: root.look === "feed" && root.visible && !root.covered && !root.previewMode
+    readonly property string feedFilter: "LC_ALL=C sed -u -E 's/([0-9a-fA-F]{2}:){5,}[0-9a-fA-F]{2}/xx:xx/g; s/([0-9a-fA-F]{1,4}:){3,}[0-9a-fA-F:]+/x::x/g; s/([0-9]{1,3}[.]){3}[0-9]{1,3}/x.x.x.x/g'"
+
+    function pushFeed(line) {
+        let m = String(line).match(/^(\S+) ([^:]+): (.*)$/);
+        let entry = m ? { t: m[1], u: m[2].replace(/\[\d+\]$/, ""), msg: m[3] } : { t: "", u: "", msg: String(line) };
+        let fw = entry.msg.match(/^\[UFW (\w+)\] IN=(\S*).*?PROTO=(\S+)(?:.*?DPT=(\d+))?/);
+        if (fw) entry = { t: entry.t, u: "ufw", msg: fw[1].toLowerCase() + "ed " + fw[3] + (fw[4] ? " → :" + fw[4] : "") + (fw[2] ? " on " + fw[2] : "") };
+        let next = root.feedLines.concat([entry]);
+        if (next.length > 40) next = next.slice(next.length - 40);
+        root.feedLines = next;
+    }
+
+    Process {
+        id: feedProc
+        running: root.feedLive
+        command: ["bash", "-c", "journalctl -f -q -n 30 --no-hostname -o short-iso | stdbuf -oL cut -c12-19,26- | " + root.feedFilter]
+        stdout: SplitParser { onRead: data => root.pushFeed(data) }
+    }
+
+    Process {
+        id: feedOnce
+        running: false
+        command: ["bash", "-c", "journalctl -q -n 30 --no-hostname -o short-iso | cut -c12-19,26- | " + root.feedFilter]
+        stdout: SplitParser { onRead: data => root.pushFeed(data) }
+    }
+
+    onFeedLiveChanged: if (feedLive) feedLines = []
+    onPreviewModeChanged: if (previewMode && root.look === "feed" && !feedOnce.running) { root.feedLines = []; feedOnce.running = true; }
 
     component Mono: Text {
         font.family: root.mono
@@ -143,7 +177,7 @@ Item {
             text: "█"
             color: root.cAccent
             SequentialAnimation on opacity {
-                running: root.visible && !root.covered
+                running: root.visible && !root.covered && !root.previewMode
                 loops: Animation.Infinite
                 NumberAnimation { to: 0; duration: 80 }
                 PauseAnimation { duration: 450 }
@@ -295,6 +329,40 @@ Item {
                     }
                 }
             }
+        }
+
+        ColumnLayout {
+            visible: root.look === "feed"
+            anchors.fill: parent
+            anchors.margins: root.pad
+            spacing: Math.round(root.fs * 0.2)
+
+            Prompt {}
+
+            Repeater {
+                model: root.feedLines.slice(Math.max(0, root.feedLines.length - root.feedRows))
+
+                Row {
+                    id: feedRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: parent.width
+                    spacing: 0
+                    clip: true
+                    readonly property bool bad: modelData.u !== "ufw" && /(error|fail|denied|block|segfault|panic)/i.test(modelData.msg)
+                    Mono { text: feedRow.modelData.t + " "; color: root.cDim }
+                    Mono { text: feedRow.modelData.u + " "; font.bold: true; color: feedRow.bad ? root.cHot : root.cAccent }
+                    Mono {
+                        width: Math.max(0, feedRow.width - x)
+                        text: feedRow.modelData.msg
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            Cursor {}
         }
 
         ColumnLayout {
