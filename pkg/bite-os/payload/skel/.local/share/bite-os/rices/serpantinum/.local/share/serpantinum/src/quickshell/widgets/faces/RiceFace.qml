@@ -146,7 +146,7 @@ Item {
                     font.family: ThemeBackend.fontFamily
                     font.pixelSize: Scaler.s(10)
                     font.bold: true
-                    color: ThemeBackend.green
+                    color: ThemeBackend.mauve
                     opacity: 0.8
                 }
             }
@@ -220,10 +220,10 @@ Item {
                         buttonIcon: isActive ? root.icCheck : root.icSwap
                         textFontSize: Scaler.s(11)
                         iconFontSize: Scaler.s(14)
-                        accentColor: isActive ? ThemeBackend.green : ThemeBackend.mauve
+                        accentColor: isActive ? ThemeBackend.mauve : ThemeBackend.subtext0
                         baseColor: ThemeBackend.surface1
-                        hoverColor: Qt.alpha(isActive ? ThemeBackend.green : ThemeBackend.mauve, 0.15)
-                        textColor: isActive ? ThemeBackend.green : ThemeBackend.mauve
+                        hoverColor: Qt.alpha(isActive ? ThemeBackend.mauve : ThemeBackend.subtext0, 0.15)
+                        textColor: isActive ? ThemeBackend.mauve : ThemeBackend.subtext0
                         filledTextColor: ThemeBackend.crust
                         cornerRadius: ThemeBackend.borderRadius
                         fillDuration: 1200
@@ -239,7 +239,7 @@ Item {
                     iconFontSize: Scaler.s(15)
                     cornerRadius: ThemeBackend.borderRadius
                     accentColor: ThemeBackend.surface1
-                    textColor: ThemeBackend.green
+                    textColor: ThemeBackend.mauve
                     onTriggered: root.saveRice()
                 }
             }
@@ -312,7 +312,7 @@ Item {
                 iconFontSize: Scaler.s(14)
                 cornerRadius: ThemeBackend.borderRadius
                 accentColor: ThemeBackend.surface1
-                textColor: ThemeBackend.green
+                textColor: ThemeBackend.mauve
                 onTriggered: root.saveRice()
             }
         }

@@ -148,8 +148,8 @@ Item {
                                 implicitWidth: curTxt.implicitWidth + Scaler.s(12)
                                 implicitHeight: curTxt.implicitHeight + Scaler.s(4)
                                 radius: height / 2
-                                color: Qt.alpha(ThemeBackend.green, 0.18)
-                                Text { id: curTxt; anchors.centerIn: parent; text: "current"; font.family: ThemeBackend.fontFamily; font.pixelSize: Scaler.s(9); font.bold: true; color: ThemeBackend.green }
+                                color: Qt.alpha(ThemeBackend.mauve, 0.18)
+                                Text { id: curTxt; anchors.centerIn: parent; text: "current"; font.family: ThemeBackend.fontFamily; font.pixelSize: Scaler.s(9); font.bold: true; color: ThemeBackend.mauve }
                             }
                         }
                         Text { text: modelData.when; font.family: ThemeBackend.fontFamily; font.pixelSize: Scaler.s(10); color: ThemeBackend.subtext0 }
@@ -205,7 +205,7 @@ Item {
                     iconFontSize: Scaler.s(14)
                     cornerRadius: ThemeBackend.borderRadius
                     accentColor: ThemeBackend.surface1
-                    textColor: ThemeBackend.green
+                    textColor: ThemeBackend.mauve
                     onTriggered: root.saveRice()
                 }
             }

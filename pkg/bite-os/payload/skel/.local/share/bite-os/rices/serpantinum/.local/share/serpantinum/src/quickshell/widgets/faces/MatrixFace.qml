@@ -19,7 +19,7 @@ Item {
     property string glyphs: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:=*+<>"
     property string glyphFont: "Noto Sans CJK JP"
     property color cHead: ThemeBackend.text
-    property color cTrail: ThemeBackend.green
+    property color cTrail: ThemeBackend.mauve
     property bool glitch: false
     property bool previewMode: false
     property int pendingSteps: 1
@@ -51,6 +51,8 @@ Item {
     }
 
     onColsChanged: reset()
+    onCTrailChanged: reset()
+    onCHeadChanged: reset()
     onRowsChanged: reset()
     Component.onCompleted: reset()
 

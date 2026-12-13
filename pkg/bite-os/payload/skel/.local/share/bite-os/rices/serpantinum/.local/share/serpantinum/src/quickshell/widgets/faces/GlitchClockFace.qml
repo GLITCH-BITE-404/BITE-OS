@@ -65,7 +65,7 @@ Item {
             clip: true
 
             Rectangle { anchors.fill: parent; color: Qt.alpha(ThemeBackend.crust, 0.85) }
-            Digits { x: root.sliceShift; y: -root.sliceY; color: ThemeBackend.green }
+            Digits { x: root.sliceShift; y: -root.sliceY; color: ThemeBackend.mauve }
         }
     }
 
@@ -78,7 +78,7 @@ Item {
         text: "// " + (DateTime.fullDate !== "" ? DateTime.fullDate : DateTime.shortDate).toLowerCase()
         font.family: ThemeBackend.fontFamily
         font.pixelSize: root.dateH * 0.72
-        color: ThemeBackend.green
+        color: ThemeBackend.mauve
         verticalAlignment: Text.AlignVCenter
     }
 
@@ -86,6 +86,8 @@ Item {
         visible: root.look === "scan"
         anchors.fill: parent
         opacity: 0.12
+        property color tint: ThemeBackend.crust
+        onTintChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onVisibleChanged: if (visible) requestPaint()

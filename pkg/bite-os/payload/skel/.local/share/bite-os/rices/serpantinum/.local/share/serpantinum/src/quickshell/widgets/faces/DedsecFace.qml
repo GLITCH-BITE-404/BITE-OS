@@ -74,7 +74,7 @@ Item {
              : Math.round(root.temp) + "C";
     }
 
-    readonly property color cAccent: ThemeBackend.green
+    readonly property color cAccent: ThemeBackend.mauve
     readonly property color cWarn:   ThemeBackend.peach
     readonly property color cHot:    ThemeBackend.red
     readonly property color cDim:    ThemeBackend.subtext0
@@ -198,6 +198,8 @@ Item {
         Canvas {
             anchors.fill: parent
             opacity: 0.06
+            property color tint: root.cAccent
+            onTintChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
@@ -309,6 +311,8 @@ Item {
                             }
                             Canvas {
                                 anchors.fill: parent
+                                property color tint: ThemeBackend.crust
+                                onTintChanged: requestPaint()
                                 onWidthChanged: requestPaint()
                                 onHeightChanged: requestPaint()
                                 onPaint: {

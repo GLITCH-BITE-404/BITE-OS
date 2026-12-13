@@ -84,7 +84,7 @@ Item {
         radius: ThemeBackend.clampedBorderRadius
         color: ThemeBackend.surface0
         border.width: 1
-        border.color: Qt.alpha(ThemeBackend.green, 0.25)
+        border.color: Qt.alpha(ThemeBackend.mauve, 0.25)
 
         ColumnLayout {
             anchors.fill: parent
@@ -94,7 +94,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Scaler.s(6)
-                Text { text: root.icWidgets; font.family: "Iosevka Nerd Font"; font.pixelSize: Scaler.s(14); color: ThemeBackend.green }
+                Text { text: root.icWidgets; font.family: "Iosevka Nerd Font"; font.pixelSize: Scaler.s(14); color: ThemeBackend.mauve }
                 Text { text: "widget layouts"; font.family: ThemeBackend.fontFamily; font.pixelSize: Scaler.s(11); font.bold: true; color: ThemeBackend.subtext0 }
                 Item { Layout.fillWidth: true }
             }
@@ -186,7 +186,7 @@ Item {
                     iconFontSize: Scaler.s(14)
                     cornerRadius: ThemeBackend.borderRadius
                     accentColor: ThemeBackend.surface1
-                    textColor: ThemeBackend.green
+                    textColor: ThemeBackend.mauve
                     onTriggered: root.run("saving", "save")
                 }
             }

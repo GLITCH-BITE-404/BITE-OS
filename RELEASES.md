@@ -21,6 +21,7 @@ already installed? `SUPER+U` updates you in place.
 - Dedsec monitor **Feed** look — a live system log, with IP and MAC addresses masked so screenshots are safe to share
 - Rice saves and Widget layouts are now looks of the Rice switcher widget (existing layouts keep working)
 - BITE-OS widgets stay still in the widget picker and preset previews instead of animating there
+- BITE-OS widgets follow the theme's accent colour instead of always being green
 
 **Fixed**
 - serpantinum's own updater could show "Update available" and would replace the shell with plain upstream, dropping BITE-OS changes. It is off; `SUPER+U` updates everything

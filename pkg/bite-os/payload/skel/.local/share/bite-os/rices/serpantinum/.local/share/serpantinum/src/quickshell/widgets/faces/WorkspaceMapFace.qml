@@ -125,7 +125,7 @@ Item {
                                 model: Math.min(tile.wins.length, 6)
                                 Rectangle {
                                     width: Scaler.s(6); height: width; radius: width / 2
-                                    color: tile.focused ? root.cAccent : ThemeBackend.green
+                                    color: tile.focused ? root.cAccent : ThemeBackend.mauve
                                 }
                             }
                         }

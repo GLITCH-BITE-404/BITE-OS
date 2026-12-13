@@ -3,5 +3,5 @@ import "../../"
 
 MatrixFace {
     glitch: true
-    cTrail: ThemeBackend.mauve
+    cTrail: ThemeBackend.pink
 }

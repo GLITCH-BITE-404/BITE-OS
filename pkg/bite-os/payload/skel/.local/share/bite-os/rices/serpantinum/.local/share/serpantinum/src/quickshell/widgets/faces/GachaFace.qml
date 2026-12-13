@@ -75,7 +75,7 @@ Item {
         radius: ThemeBackend.clampedBorderRadius
         color: Qt.alpha(ThemeBackend.crust, 0.9)
         border.width: 1
-        border.color: Qt.alpha(ThemeBackend.green, mouse.containsMouse ? 0.7 : 0.3)
+        border.color: Qt.alpha(ThemeBackend.mauve, mouse.containsMouse ? 0.7 : 0.3)
         Behavior on border.color { ColorAnimation { duration: 150 } }
     }
 
@@ -173,7 +173,7 @@ Item {
             text: "󰑓 roll"
             font.family: ThemeBackend.fontFamily
             font.pixelSize: Scaler.s(11)
-            color: ThemeBackend.green
+            color: ThemeBackend.mauve
         }
     }
 

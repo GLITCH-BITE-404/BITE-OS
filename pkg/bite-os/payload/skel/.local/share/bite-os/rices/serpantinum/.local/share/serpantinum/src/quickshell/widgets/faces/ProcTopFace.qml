@@ -24,7 +24,7 @@ Item {
     BiteWidgetConfig { id: bcfg }
     readonly property int rowsN: Math.max(3, Math.min(10, Math.round(bcfg.get("procTop.rows", 6))))
 
-    readonly property color cAccent: ThemeBackend.green
+    readonly property color cAccent: ThemeBackend.mauve
     readonly property string mono: ThemeBackend.fontFamily
     readonly property real pad: Scaler.s(12)
     readonly property real fs: Math.max(Scaler.s(9), Math.min(Scaler.s(14), (root.height - 2 * pad) / ((rowsN + 1.6) * 1.5)))
@@ -76,6 +76,8 @@ Item {
         Canvas {
             anchors.fill: parent
             opacity: 0.05
+            property color tint: root.cAccent
+            onTintChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
