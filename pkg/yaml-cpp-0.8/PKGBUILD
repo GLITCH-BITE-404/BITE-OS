@@ -10,8 +10,8 @@ license=('MIT')
 depends=('glibc' 'libgcc' 'libstdc++')
 makedepends=('cmake' 'git')
 provides=("libyaml-cpp.so=0.8-64")
-source=("${pkgver}.tar.gz")
-sha256sums=('SKIP')
+source=("${pkgver}.tar.gz::https://github.com/jbeder/yaml-cpp/archive/refs/tags/${pkgver}.tar.gz")
+sha256sums=('fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16')
 
 prepare() {
     cd "yaml-cpp-${pkgver}"
