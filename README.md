@@ -204,22 +204,22 @@ The system maps directly to these custom core inputs for elite navigation:
 
 ## ◈ Download
 
-> ### ⬛ Latest build — 1.1.33 (`20261011`)
+> ### ⬛ Latest build — 1.1.36 (`20261213`)
 > This is the **current** ISO and supersedes every earlier upload — see
 > **[Releases](RELEASES.md)** for what's in it.
 
-> The ISO (~5.7 GiB) is hosted off-GitHub due to file-size limits.
+> The ISO (~5.2 GiB) is hosted off-GitHub due to file-size limits.
 
-**➡ [Download BITE-OS 1.1.33 (dedsec)](https://archive.org/download/bite-os-1.1.33-x86_64/bite-os-1.1.33-x86_64.iso)**
+**➡ [Download BITE-OS 1.1.36](https://archive.org/download/bite-os-1.1.36-x86_64/bite-os-1.1.36-x86_64.iso)**
 
-*(mirror / details page: [archive.org item](https://archive.org/details/bite-os-1.1.33-x86_64))*
+*(mirror / details page: [archive.org item](https://archive.org/details/bite-os-1.1.36-x86_64))*
 
-`SHA256`: `f7e2b7cf40ad2d3ede23927a639252bf14c40d037d0300be86c405f2a8ecfaae`
+`SHA256`: `a6eec7580d81a0a327cffd2e0f8ecce8fd89d10363386dafa361115c4fdf089c`
 
 Verify the download before flashing — anything that doesn't match this hash is not the ISO I built:
 
 ```bash
-sha256sum bite-os-1.1.33-x86_64.iso
+sha256sum bite-os-1.1.36-x86_64.iso
 ```
 
 This build ships **`bite-toys`** and its four toys preinstalled — see [Toys](#-toys).
