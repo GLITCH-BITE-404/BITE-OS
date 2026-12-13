@@ -353,6 +353,9 @@ Item {
                         if (item.widgetId !== undefined) {
                             item.widgetId = Qt.binding(() => String(widgetProxy.wId));
                         }
+                        if (item.inRedactor !== undefined) {
+                            item.inRedactor = true;
+                        }
                         if (item.imagePath !== undefined) {
                             item.imagePath = Qt.binding(() => widgetProxy.wImagePath);
                         }

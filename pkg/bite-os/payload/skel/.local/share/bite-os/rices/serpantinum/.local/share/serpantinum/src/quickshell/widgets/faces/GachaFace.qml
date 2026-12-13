@@ -10,6 +10,8 @@ Item {
     anchors.fill: parent
 
     property bool previewMode: false
+    property bool inRedactor: false
+    enabled: !root.previewMode && !root.inRedactor
 
     property real minWidth: 80
     property real minHeight: 80
@@ -179,12 +181,12 @@ Item {
 
     HoverHandler {
         id: hover
-        enabled: !root.previewMode
+        enabled: root.enabled
         cursorShape: Qt.PointingHandCursor
     }
 
     TapHandler {
-        enabled: !root.previewMode
+        enabled: root.enabled
         onTapped: root.roll()
     }
 }
