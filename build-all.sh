@@ -45,6 +45,10 @@ done
 grep -q 'DedsecLockLayer' "$SERP/src/quickshell/lock/LockScreen.qml" && ok "Dedsec lock layer wired" || bad "Dedsec lock layer not wired into LockScreen"
 grep -q 'category: "biteos"' "$SERP/src/quickshell/widgets/WidgetRegistry.qml" && ok "BITE-OS widgets in the widget picker" || bad "BITE-OS widget category missing"
 grep -q 'BiteOsTab.qml' "$SERP/src/quickshell/guide/GuidePopup.qml" && ok "BITE-OS settings tabs" || bad "BITE-OS settings tabs missing"
+[ -f "$SERP/src/assets/presets/bite-os.json" ] && grep -q 'BiteDefaultPreset {}' "$SERP/src/quickshell/Shell.qml" \
+    && ok "BITE-OS default preset shipped and wired" || bad "BITE-OS preset missing or not wired into Shell.qml"
+grep -qiE '/home/|petah|tikva|bezeq|ipapi|"location"' "$SERP/src/assets/presets/bite-os.json" && bad "BITE-OS preset contains private data" || ok "BITE-OS preset has no private data"
+find "$RICES/serpantinum/.local/state" -name first_launch.done 2>/dev/null | grep -q . && bad "serpantinum skel ships first_launch.done (default preset would never apply)" || ok "serpantinum first launch armed"
 grep -q 'FakeBattery' "$SERP/src/quickshell/singletons/info/SysData.qml" && ok "bitebat hooks" || bad "FakeBattery hooks missing"
 [ -f "$RICES/caelestia/.config/quickshell/caelestia/modules/nexus/pages/DotsVaultPage.qml" ] && ok "caelestia vault pages" || bad "caelestia DotsVaultPage missing"
 

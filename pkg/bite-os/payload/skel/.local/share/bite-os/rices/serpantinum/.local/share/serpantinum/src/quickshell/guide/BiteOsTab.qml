@@ -184,6 +184,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: rootObj.s(36)
             placeholderText: "name this save (optional)"
+            fontFamily: "Adwaita Mono"
+            fontPixelSize: rootObj.s(12)
             text: biteTabRoot.saveLabel
             onTextEdited: (t) => biteTabRoot.saveLabel = t
         }

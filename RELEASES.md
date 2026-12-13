@@ -22,6 +22,9 @@ already installed? `SUPER+U` updates you in place.
 - Rice saves and Widget layouts are now looks of the Rice switcher widget (existing layouts keep working)
 - BITE-OS widgets stay still in the widget picker and preset previews instead of animating there
 - BITE-OS widgets follow the theme's accent colour instead of always being green
+- **BITE-OS preset** ships with serpantinum: it's listed under Presets, and a new serpantinum profile gets it automatically after the welcome intro
+- App theming has a **Defaults** button that brings back the default themed apps
+- BITE-OS text boxes use a monospace font so typed text no longer overlaps with proportional theme fonts
 
 **Fixed**
 - serpantinum's own updater could show "Update available" and would replace the shell with plain upstream, dropping BITE-OS changes. It is off; `SUPER+U` updates everything

@@ -98,6 +98,7 @@ Item {
                 implicitHeight: rootObj.s(32)
                 text: kbRoot.filter
                 placeholderText: "filter by key or command…"
+                fontFamily: "Adwaita Mono"
                 baseColor: ThemeBackend.surface0
                 accentColor: ThemeBackend.green
                 textColor: ThemeBackend.text

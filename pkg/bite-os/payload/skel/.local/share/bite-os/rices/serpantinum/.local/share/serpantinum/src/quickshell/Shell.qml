@@ -62,6 +62,7 @@ ShellRoot {
     Lock {}
     WidgetRedactor {}
     LockRedactor {}
+    BiteDefaultPreset {}
 
     IdleLazyLoader {
         wanted: LauncherController.isVisible

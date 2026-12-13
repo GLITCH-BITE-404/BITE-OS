@@ -760,8 +760,9 @@ GuideTab {
         for (let mon in widgets) {
             let list = widgets[mon];
             let screen = mon === snapshotMon ? Quickshell.screens.find(s => s.name.replace(/[^a-zA-Z0-9_-]/g, "_") === mon) : null;
+            if (!screen && preset.isSystem && mon === snapshotMon && Quickshell.screens.length > 0) screen = Quickshell.screens[0];
             if (screen) list = CommunityPresets.fitWidgets(list, preset, preset.settings, screen);
-            widgetEntries.push({ mon: mon, list: list });
+            widgetEntries.push({ mon: screen ? screen.name.replace(/[^a-zA-Z0-9_-]/g, "_") : mon, list: list });
         }
 
         let lockData = preset.lockscreen || null;
