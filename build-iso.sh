@@ -30,6 +30,7 @@ fi
 echo "==> Overlaying BITE-OS customisations"
 cp -rf "$DISTRO/iso/." "$PROFILE/"
 mv /tmp/bite-pkgs.txt "$PROFILE/packages.x86_64"
+sed -i "s|@BITE_REPO@|$DISTRO/repo/x86_64|" "$PROFILE/pacman.conf"
 chmod +x "$PROFILE/airootfs/usr/local/bin/bite-os-live-setup" 2>/dev/null || true
 
 echo "==> Building ISO (this takes a while)"
