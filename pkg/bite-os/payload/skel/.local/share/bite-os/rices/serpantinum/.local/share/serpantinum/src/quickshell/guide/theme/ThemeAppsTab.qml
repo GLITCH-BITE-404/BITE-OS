@@ -126,6 +126,20 @@ GuideTab {
                             maxWidth: rootObj.s(160)
                             implicitHeight: rootObj.s(32)
                             cornerRadius: ThemeBackend.borderRadius
+                            buttonText: I18n.t("guide.theme.apps.defaults", "Defaults")
+                            buttonIcon: "󰦛"
+                            iconFontSize: rootObj.s(14)
+                            textFontSize: rootObj.s(12)
+                            accentColor: ThemeBackend.surface0
+                            textColor: ThemeBackend.text
+                            onClicked: AppTheming.restoreDefaults()
+                        }
+
+                        ClickButton {
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                            maxWidth: rootObj.s(160)
+                            implicitHeight: rootObj.s(32)
+                            cornerRadius: ThemeBackend.borderRadius
                             buttonText: I18n.t("guide.theme.apps.add.title")
                             buttonIcon: "󰐕"
                             iconFontSize: rootObj.s(14)

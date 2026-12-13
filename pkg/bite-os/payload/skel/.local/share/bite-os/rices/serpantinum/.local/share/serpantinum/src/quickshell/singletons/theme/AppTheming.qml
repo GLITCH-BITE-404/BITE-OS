@@ -93,6 +93,24 @@ Item {
         apply(false);
     }
 
+    function restoreDefaults() {
+        let next = [];
+        let defaults = [];
+        for (let i = 0; i < apps.length; i++) {
+            let entry = Object.assign({}, apps[i]);
+            entry.enabled = entry.default === true;
+            if (entry.enabled) defaults.push(entry.id);
+            next.push(entry);
+        }
+        apps = next;
+        let theme = Object.assign({}, Config.getSetting("theme", {}));
+        delete theme.apps;
+        Config.setSetting("theme", theme);
+        defaults.sort();
+        _pendingEnabled = defaults.length > 0 ? defaults.join(",") : "-";
+        apply(true);
+    }
+
     function openFolder(path) {
         AppMatcher.execDetached(["bash", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "_", path || userDir]);
     }
