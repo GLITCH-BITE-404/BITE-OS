@@ -1,7 +1,7 @@
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=35
+pkgrel=36
 pkgdesc="BITE-OS — identity, branding, rice system and tooling (CachyOS-based)"
 arch=('any')
 url="https://tiktok.com/@glitch_bite404"
@@ -11,7 +11,7 @@ depends=(
     'hyprland' 'quickshell-git>=0.3.2' 'sddm' 'plymouth' 'matugen' 'awww'
     'fastfetch' 'kitty' 'nwg-dock-hyprland' 'xdg-desktop-portal-hyprland'
     'caelestia-shell>=2.5.0' 'libcava>=1.0.0' 'qt6-m3shapes-git'
-    'serpantinum-core>=0.8.1' 'serpantinum-audio>=0.4.1' 'serpantinum-gamma>=0.7.0'
+    'serpantinum-core>=0.10.0' 'serpantinum-audio>=0.4.1' 'serpantinum-gamma>=0.7.1'
     'caelestia-cli' 'jq' 'curl' 'playerctl' 'swayosd'
     'cliphist' 'wl-clip-persist' 'bibata-cursor-git' 'hypridle'
     'ffmpeg' 'python' 'python-numpy' 'python-pillow' 'qt6-declarative' 'qt6-multimedia'

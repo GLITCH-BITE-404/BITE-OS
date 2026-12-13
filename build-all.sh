@@ -24,7 +24,9 @@ pkgver_of() { awk -F= '/^pkgver=/{print $2; exit}' "$1/PKGBUILD"; }
 step "Pre-flight"
 FAIL=0
 
-[ "$(cat "$SERP/version.txt" 2>/dev/null)" = "2.6.2" ] && ok "serpantinum 2.6.2" || bad "serpantinum tree is not 2.6.2"
+[ "$(cat "$SERP/version.txt" 2>/dev/null)" = "2.7.3" ] && ok "serpantinum 2.7.3" || bad "serpantinum tree is not 2.7.3"
+[ "$(awk '/^    function (scheduleInitialCheck|checkUpdate|download|restartToUpdate|_maybeNotify)\(\) \{$/{getline; if ($1=="return;") n++} END{print n+0}' "$SERP/src/quickshell/singletons/system/Updater.qml")" = 5 ] \
+    && ok "upstream self-updater disabled" || bad "serpantinum Updater.qml can self-update (would wipe BITE-OS changes)"
 [ "$(pkgver_of pkg/caelestia-shell)" = "2.5.0" ] && ok "caelestia-shell 2.5.0" || bad "pkg/caelestia-shell is not 2.5.0"
 diff -rq "$CAE" "$RICES/caelestia/.config/quickshell/caelestia" >/dev/null \
     && ok "caelestia live copy matches the vault copy" || bad "caelestia skel and vault copies differ"

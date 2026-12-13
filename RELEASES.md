@@ -11,6 +11,17 @@ already installed? `SUPER+U` updates you in place.
 
 ---
 
+## 1.1.36 — `20261213`
+
+**Added**
+- serpantinum **2.7.3** (from 2.6.2) with every BITE-OS feature kept — Bluetooth pairing in the shell, drag-to-reorder bar dock apps, localized Pictures/Videos folders, merged weather alerts, lower CPU and RAM use across popups and widgets
+- serpantinum-core **0.10.0** and serpantinum-gamma **0.7.1**, the versions 2.7.3 is built for
+
+**Fixed**
+- serpantinum's own updater could show "Update available" and would replace the shell with plain upstream, dropping BITE-OS changes. It is off; `SUPER+U` updates everything
+
+---
+
 ## 1.1.35 — `20261202`
 
 **Added**

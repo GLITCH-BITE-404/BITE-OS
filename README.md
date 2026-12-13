@@ -23,10 +23,10 @@ Built on the CachyOS base — riced to the teeth, engineered to never get in you
 
 ---
 
-> ## ⬛ Latest version — 1.1.35 (`20261202`)
+> ## ⬛ Latest version — 1.1.36 (`20261213`)
 >
 > **This is the newest ISO and replaces every earlier upload.** Both desktops
-> are on their newest upstream versions — serpantinum **2.6.2** and Caelestia
+> are on their newest upstream versions — serpantinum **2.7.3** and Caelestia
 > **2.5.0** on quickshell **0.3.2** — with every BITE-OS feature kept. Plus rice
 > auto-saves, theme-matched terminal colours, recovery keys that work even with
 > a broken shell, and `bitebat`. Full list in **[Releases](RELEASES.md)**.
