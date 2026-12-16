@@ -1,141 +1,118 @@
-<div align="center">
+# Releases
 
-# 📦 Releases
+Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-### Every BITE-OS build and what changed · `// THE SYSTEM BIT YOU`
+## 1.1.36 (20261213)
 
-</div>
-
-Newest first. Download the current ISO from the **[README](README.md#-download)**;
-already installed? `SUPER+U` updates you in place.
-
----
-
-## 1.1.36 — `20261213`
-
-**Added**
-- serpantinum **2.7.3** (from 2.6.2) with every BITE-OS feature kept — Bluetooth pairing in the shell, drag-to-reorder bar dock apps, localized Pictures/Videos folders, merged weather alerts, lower CPU and RAM use across popups and widgets
-- serpantinum-core **0.10.0** and serpantinum-gamma **0.7.1**, the versions 2.7.3 is built for
-- **Glitch clock** widget (Split and Scan looks) — RGB-split time with short glitch bursts
-- **Gacha logo** widget — click to roll a random logo from your glitch-fetch pool
-- Dedsec monitor **Feed** look — a live system log, with IP and MAC addresses masked so screenshots are safe to share
+Added:
+- serpantinum 2.7.3 (from 2.6.2): Bluetooth pairing in the shell, drag-to-reorder bar dock apps, localized Pictures/Videos folders, merged weather alerts, lower CPU and RAM use across popups and widgets
+- serpantinum-core 0.10.0 and serpantinum-gamma 0.7.1, the versions 2.7.3 is built for
+- Glitch clock widget (Split and Scan looks), RGB-split time with short glitch bursts
+- Gacha logo widget, click to roll a random logo from your glitch-fetch pool
+- Dedsec monitor Feed look, a live system log, with IP and MAC addresses masked so screenshots are safe to share
 - Rice saves and Widget layouts are now looks of the Rice switcher widget (existing layouts keep working)
 - BITE-OS widgets stay still in the widget picker and preset previews instead of animating there
 - BITE-OS widgets follow the theme's accent colour instead of always being green
-- **BITE-OS preset** ships with serpantinum: it's listed under Presets, and a new serpantinum profile gets it automatically after the welcome intro
-- App theming has a **Defaults** button that brings back the default themed apps
+- BITE-OS preset ships with serpantinum: it's listed under Presets, and a new serpantinum profile gets it automatically after the welcome intro
+- App theming has a Defaults button that brings back the default themed apps
 - BITE-OS text boxes use a monospace font so typed text no longer overlaps with proportional theme fonts
 
-**Fixed**
+Fixed:
 - serpantinum's own updater could show "Update available" and would replace the shell with plain upstream, dropping BITE-OS changes. It is off; `SUPER+U` updates everything
 
----
+## 1.1.35 (20261202)
 
-## 1.1.35 — `20261202`
-
-**Added**
-- serpantinum **2.6.2** (from 2.2.7) with every BITE-OS feature kept — lock-screen layout editor, presets, notes and snake widgets, circle usage gauges, a new audio engine with equalizer, a blue-light filter, faster system stats
-- Caelestia **2.5.0** (from 2.4.0) with every BITE-OS patch kept — a language setting in Nexus, smarter workspaces, optional seconds on the clock, a show-password toggle on the lock screen
-- quickshell **0.3.2**, built and pinned by BITE-OS
-- BITE-OS widgets now have their own **BITE-OS** section in the widget picker
-- The rice vault's **Auto saves**: every switch keeps a last-used copy, and the vault only changes when you save to it
+Added:
+- serpantinum 2.6.2 (from 2.2.7): lock-screen layout editor, presets, notes and snake widgets, circle usage gauges, a new audio engine with equalizer, a blue-light filter, faster system stats
+- Caelestia 2.5.0 (from 2.4.0): a language setting in Nexus, smarter workspaces, optional seconds on the clock, a show-password toggle on the lock screen
+- quickshell 0.3.2, built and pinned by BITE-OS
+- BITE-OS widgets now have their own BITE-OS section in the widget picker
+- The rice vault's Auto saves: every switch keeps a last-used copy, and the vault only changes when you save to it
 - Terminal colours follow the active rice's theme
 - Recovery keys that work even with a broken shell: `SUPER+SHIFT+R` restarts it, `SUPER+ESC` goes back to caelestia
-- `bitebat` — show any battery level in the shell (UI only; the real battery is never touched)
+- `bitebat`: show any battery level in the shell (UI only; the real battery is never touched)
 
-**Fixed**
+Fixed:
 - Folders opened in VSCodium instead of the file manager
 - `SUPER+P` pointed at a popup that no longer exists
 - EasyEffects no longer runs alongside the new built-in equalizer
-- `build-all.sh` sizes its compile jobs to your RAM — building no longer freezes 8 GB machines
+- `build-all.sh` sizes its compile jobs to your RAM so building no longer freezes 8 GB machines
 - The wallpaper picker was empty on systems whose Pictures folder isn't called "Pictures" (Hebrew and other languages)
-- The Matrix widget kept the shell at high CPU and made the desktop lag — it's redrawn far more cheaply now
+- The Matrix widget kept the shell at high CPU and made the desktop lag, it's redrawn far more cheaply now
 - BITE-OS widgets, and the snake widget, pause while windows cover the desktop
 
----
+## 1.1.33 (20261011)
 
-## 1.1.33 — `20261011`
+Added:
+- BITE-OS Style tab in settings (`SUPER+H`), BITE-OS's own glitch look for the shell, with an Off / Subtle / Loud switch
+- Popup effects: Blast (RGB-split outline and glitch slivers explode outward), Scan, Hex
+- Popup animations: Drop, Zoom, Flip (3D), Unfold (old-TV), Swing
+- Notifications that bite onto the screen (the card splits along a row of teeth and the jaws slam shut), plus Slice, Static and Pixel
+- New lock screens: Dedsec (HUD, hex streams, glitching clock, red `ACCESS DENIED`) and Matrix (rain across the whole screen)
+- Unlock effects: Unzip (the screen tears open while the HUD decrypts) and CRT off
+- serpantinum 2.2.7: lyrics on the desktop and in the music popup, right-click desktop menu, widget presets, search in settings, emoji picker, 11 new languages
 
-**Added**
-- **BITE-OS Style tab** in settings (`SUPER+H`) — BITE-OS's own glitch look for the shell, with an Off / Subtle / Loud switch
-- Popup effects: **Blast** (RGB-split outline and glitch slivers explode outward), **Scan**, **Hex**
-- Popup animations: **Drop**, **Zoom**, **Flip** (3D), **Unfold** (old-TV), **Swing**
-- Notifications that **bite** onto the screen — the card splits along a row of teeth and the jaws slam shut — plus **Slice**, **Static** and **Pixel**
-- New lock screens: **Dedsec** (HUD, hex streams, glitching clock, red `ACCESS DENIED`) and **Matrix** (rain across the whole screen)
-- Unlock effects: **Unzip** (the screen tears open while the HUD decrypts) and **CRT off**
-- serpantinum **2.2.7**: lyrics on the desktop and in the music popup, right-click desktop menu, widget presets, search in settings, emoji picker, 11 new languages
-
-**Fixed**
+Fixed:
 - The shell no longer flips right-to-left on Hebrew systems while its text stays English
 - Icons sit centred again, and the RAM icon is no longer an empty box
 
----
+## 1.1.31 (20260915)
 
-## 1.1.31 — `20260915`
-
-**Added**
-- Caelestia on stable **2.4.0** with all 27 BITE-OS patches kept; the rice switcher moved to **Nexus → Rice & shell**
-- serpantinum **2.1.5**: new battery and usage widgets, dock layer and scale options
-- **BITE-OS desktop widgets**: dedsec monitor, matrix rain, rice switcher, rice saves, widget layouts, workspace map, process top — plus a **Widgets** settings tab
-- **Widget saves** (named saves and auto-save) and **undo** for widget changes, with automatic layout backups
-- `SUPER+U` now updates the **rice** too — only the files you never edited
+Added:
+- Caelestia on stable 2.4.0 (all 27 of my patches still in); the rice switcher moved to Nexus → Rice & shell
+- serpantinum 2.1.5: new battery and usage widgets, dock layer and scale options
+- BITE-OS desktop widgets: dedsec monitor, matrix rain, rice switcher, rice saves, widget layouts, workspace map, process top, plus a Widgets settings tab
+- Widget saves (named saves and auto-save) and undo for widget changes, with automatic layout backups
+- `SUPER+U` now updates the rice too, but only the files you never edited
 - Media previous/next keys and `SUPER+M`
 
-**Fixed**
+Fixed:
 - Logout from serpantinum on plain Hyprland sessions
 - The rice list shows your current save on top with real save times; saving an unchanged rice no longer pushes older saves out
 - Settings sidebar: the BITE-OS, Keybinds and Widgets tabs are back, and About opens About
 - Centred icons
 - NVIDIA driver 615.71.09
 
----
+## 20260910
 
-## `20260910`
-
-**Added**
-- serpantinum **2.1.4**, merged with every BITE-OS change kept
+Added:
+- serpantinum 2.1.4
 - A dock with its own settings tab, notification sounds, Portuguese, bar autohide (`SUPER+A`)
 
-**Fixed**
+Fixed:
 - System-monitor pills read cleanly again (no more smudged icon inside the fill)
 - Edge panel could be dragged off screen
 - Dock, launcher, bluetooth, Wi-Fi-after-suspend and config race-condition fixes
 - The shell's update button still runs the BITE-OS updater, never upstream's installer
 
----
+## 20260909
 
-## `20260909`
-
-**Added**
-- **New login screen**, `bite-os-fluid` — the old theme still ships beside it
+Added:
+- New login screen, `bite-os-fluid`, the old theme still ships beside it
 - A liquid "bottle" password field: characters float as dots, bubble up when revealed, slide off when deleted
 - Live CPU, RAM, time-of-day and keyboard-layout gauges before you log in
 - Account switcher, session arrows and a settings panel (reveal style, effects, lite mode)
 
-**Fixed**
+Fixed:
 - Keyboard layouts are read from your system config instead of assumed
 
----
+## 20260907
 
-## `20260907`
-
-**Added**
-- **serpantinum** replaces ilyamiro as the second desktop (caelestia stays the default)
-- **BITE-OS** settings tab: save the rice, roll back, switch rices
-- **Keybinds** settings tab: edit any shortcut in place, with snapshots and JSON checks
+Added:
+- serpantinum replaces ilyamiro as the second desktop (caelestia stays the default)
+- BITE-OS settings tab: save the rice, roll back, switch rices
+- Keybinds settings tab: edit any shortcut in place, with snapshots and JSON checks
 - Widget positions save themselves into the rice vault
 
-**Fixed**
+Fixed:
 - Workspace switching on stock Hyprland
-- The shell's updater can no longer wipe your install — it runs the BITE-OS updater
+- The shell's updater can no longer wipe your install, it runs the BITE-OS updater
 - Media buttons dim when the player can't skip
 - quickshell rebuilt for Qt 6.11.2 (neither shell would start before)
 
----
+## 20260906
 
-## `20260906`
-
-**Fixed**
+Fixed:
 - The wallpaper picker applies the picture you pick (`swww` → `awww`)
 - Video wallpapers come back as videos after a reboot
 - Video wallpapers no longer duplicate or leave unkillable ghosts
@@ -143,19 +120,17 @@ already installed? `SUPER+U` updates you in place.
 - Spamming the rice-swap key is safe
 - The swap shortcut no longer opens the launcher on top of you
 
----
+## 20260903
 
-## `20260903`
-
-**Added**
+Added:
 - Choose which user to log in as (click the name or press ↑/↓)
-- **Switch User** in the lock-screen power menu
+- Switch User in the lock-screen power menu
 - `bite-icons-fix` to repair missing icons on an existing system
 
-**Fixed**
-- Weather shows real weather again — and no longer needs an API key
+Fixed:
+- Weather shows real weather again and no longer needs an API key
 - Keyboard layouts no longer duplicate themselves
 - Blank placeholder icons in system apps
 - A fresh install boots with a top bar
 - The caelestia browser key opens Firefox
-- Links and credits point at **GLITCH-BITE-404**
+- Links and credits point at GLITCH-BITE-404

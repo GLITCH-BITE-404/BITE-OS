@@ -1,18 +1,13 @@
-# BITE-OS — core source
+# src
 
-The full system payload (rices, themes, Quickshell UI) is large and staged from
-a running BITE-OS install, so it isn't committed to this repo. The scripts here
-are the **core engineered logic** of BITE-OS — readable and auditable on their
-own, with no build step required.
+Copies of the main BITE-OS scripts so you can read them without digging through `pkg/bite-os/payload`. The real ones are what ships in the package, these are just here for reference.
 
-| File | What it does |
-|---|---|
-| `dots-switch.sh` | Hot-swaps between the two complete desktops (`caelestia` ⇄ `serpantinum`). Backs up the live config before every swap and arms a 30-second watchdog that auto-reverts if the new desktop fails to come up — so you can't get locked out. |
-| `bite-os-healthcheck.sh` | Self-repair. Runs at every login, detects a wiped or broken config and rebuilds it from the vault automatically. |
-| `settings_watcher.sh` | Backs the live GUI settings panel. Watches `settings.json` and regenerates the Hyprland config (keybinds, language, weather, startup apps) from templates, then hot-reloads — no text-file editing. |
-| `rice` | The rice vault tool. `rice save` persists edits into the vault; dot-switching restores from it. |
-
-These are copies of the live scripts shipped inside the ISO. They are MIT
-licensed — see [`../LICENSE`](../LICENSE).
-
-`// THE SYSTEM BIT YOU` — GLITCH-BITE-404
+- `dots-switch.sh` swaps between caelestia and serpantinum, backs up first, and reverts if the new shell doesn't start within 30s
+- `rice` the rice vault (`save`, `load`, `rollback`)
+- `bite-os-healthcheck.sh` runs at login, rebuilds a broken config from the vault
+- `settings_watcher.sh` / `serp-settings-sync.sh` turn the settings panel into hyprland config and reload it
+- `keybind-edit.sh` backs the keybind editor in settings
+- `shell-recover.sh` restarts serpantinum when it dies (`SUPER+SHIFT+R`)
+- `bite-lock.sh` locks the screen, falls back to hyprlock or swaylock if the shell is dead
+- `update_notifier.sh` checks for updates in the background
+- `bite-toys` the toy manager

@@ -1,17 +1,13 @@
-# BITE-OS Icon Pool
+# icons
 
-Drop image files here. The executor picks one at random on every shell launch.
+glitch-fetch picks one of these at random every time a terminal opens.
 
-## Naming convention (this is the gacha matcher — keep it strict)
+The prefix decides the layout:
 
-| Prefix  | Aspect    | Template auto-selected      |
-|---------|-----------|-----------------------------|
-| `sq_*`  | square    | `templates/centered.jsonc`  |
-| `wd_*`  | wide      | `templates/side-by-side.jsonc` |
-| `tl_*`  | tall      | `templates/vertical.jsonc`  |
+- `sq_*` square, uses `templates/centered.jsonc`
+- `wd_*` wide, uses `templates/side-by-side.jsonc`
+- `tl_*` tall, uses `templates/vertical.jsonc`
 
-Examples: `sq_skull.png`, `wd_neon_grid.png`, `tl_tower.png`
+e.g. `sq_skull.png`, `wd_neon_grid.png`, `tl_tower.png`
 
-> Why a prefix instead of detecting dimensions at runtime?
-> Because spawning `identify` / `file` on every prompt costs ~5–15 ms per
-> launch. Filename classification is **O(1) and zero-fork**. Sharp as a blade.
+It goes by the filename instead of checking the image size because running `identify` on every terminal launch was noticeably slower.
