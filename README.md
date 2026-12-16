@@ -98,6 +98,14 @@ It installs offline, no internet needed.
 
 BITE-OS itself is a normal pacman package (`bite-os`) from a signed `[bite-os]` repo hosted on GitHub Releases, so `sudo pacman -Syu` works too.
 
+**New signing key (December 2026).** I lost the old repo key, so updates are now signed with a new one. If `SUPER+U` complains about a signature, run this once:
+
+```bash
+curl -sLO https://raw.githubusercontent.com/GLITCH-BITE-404/BITE-OS/main/repo/bite-os-repo.pub
+sudo pacman-key --add bite-os-repo.pub
+sudo pacman-key --lsign-key 36EA0F8054CE84BFE0F22CD9552A846E46ADCC41
+```
+
 **Installed from an ISO older than 1.1.31 (20260915)?** Those use Caelestia 1.6.1, which the current package can't run on, so you need to reinstall from the new ISO. Until then, comment out the `[bite-os]` section in `/etc/pacman.conf` and normal CachyOS updates will keep working.
 
 ## Building it
