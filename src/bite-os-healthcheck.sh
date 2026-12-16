@@ -8,62 +8,43 @@ LOG="$STATE_DIR/healthcheck.log"
 mkdir -p "$STATE_DIR"
 
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
+binds() { local n; n="$(grep -c '^\s*bind' "$1" 2>/dev/null)"; echo "${n:-0}"; }
+healthy() { [ -s "$1/hyprland.conf" ] && [ "$(binds "$1/config/keybindings.conf")" -ge 5 ]; }
+
 : > "$LOG"
-log "=== BITE-OS health check ==="
+log "health check"
 
-ACTIVE="$(cat "$RICES/.active" 2>/dev/null || echo '')"
-log "active rice: ${ACTIVE:-unknown}"
+ACTIVE="$(cat "$RICES/.active" 2>/dev/null)"
+[ -n "$ACTIVE" ] || ACTIVE="$(cat "$STATE_DIR/active-shell" 2>/dev/null)"
+case "$ACTIVE" in
+    caelestia|serpantinum) log "active rice: $ACTIVE" ;;
+    *) log "active rice unknown (${ACTIVE:-none}), skipping"; exit 0 ;;
+esac
 
-ILYA="$RICES/ilyamiro/.config/hypr"
-vault_ok=1
-for t in keybinds env autostart settings monitors; do
-    if [ ! -s "$ILYA/templates/$t.conf.template" ]; then
-        log "VAULT: missing/empty template $t.conf.template"; vault_ok=0
-    fi
-done
-if [ -f "$ILYA/settings.json" ]; then
-    kb_count="$(jq '.keybinds | length' "$ILYA/settings.json" 2>/dev/null || echo 0)"
-    log "VAULT: settings.json keybinds = ${kb_count:-0}"
-    [ "${kb_count:-0}" -lt 1 ] && vault_ok=0
-else
-    log "VAULT: settings.json MISSING"; vault_ok=0
-fi
-[ "$vault_ok" -eq 1 ] && log "VAULT: ilyamiro snapshot OK" || log "VAULT: ilyamiro snapshot DEGRADED"
+vault_ok=0
+healthy "$RICES/$ACTIVE/.config/hypr" && vault_ok=1
+log "vault copy: $([ "$vault_ok" -eq 1 ] && echo ok || echo broken)"
 
-if [ "$ACTIVE" = "ilyamiro" ]; then
-    KB="$HYPR/config/keybindings.conf"
-    binds="$(grep -c '^bind' "$KB" 2>/dev/null || echo 0)"
-    log "LIVE: keybindings.conf has $binds bind lines"
-
-    if [ "${binds:-0}" -lt 5 ]; then
-        log "REPAIR: keybinds look wiped — recompiling from settings.json"
-        bash "$HYPR/scripts/settings_watcher.sh" --compile >> "$LOG" 2>&1
-        binds="$(grep -c '^bind' "$KB" 2>/dev/null || echo 0)"
-        log "REPAIR: after recompile = $binds bind lines"
-
-        if [ "${binds:-0}" -lt 5 ] && [ "$vault_ok" -eq 1 ]; then
-            log "REPAIR: still broken — restoring ilyamiro from vault snapshot"
-            "$HOME/.config/glitch/bin/rice" load ilyamiro >> "$LOG" 2>&1
-            hyprctl reload >> "$LOG" 2>&1
-            binds="$(grep -c '^bind' "$KB" 2>/dev/null || echo 0)"
-            log "REPAIR: after vault restore = $binds bind lines"
-        fi
-
-        if [ "${binds:-0}" -ge 5 ]; then
-            log "REPAIR: success"
-            notify-send -a "BITE-OS" "Config repaired" \
-                "Keybinds were wiped and have been restored automatically." 2>/dev/null || true
-        else
-            log "REPAIR: FAILED — manual recovery needed (Super+Ctrl+D to swap, or 'rice rollback')"
-            notify-send -a "BITE-OS" -u critical "Config repair failed" \
-                "Press Super+Ctrl+D to swap dots, or run 'rice rollback' from a TTY." 2>/dev/null || true
-        fi
-    else
-        log "LIVE: config healthy, no action"
-    fi
-else
-    log "LIVE: active rice is not ilyamiro — skipping live repair"
+if healthy "$HYPR"; then
+    log "live config ok"
+    exit 0
 fi
 
-log "=== health check done ==="
+log "live config broken ($(binds "$HYPR/config/keybindings.conf") binds), recompiling"
+[ -x "$HYPR/scripts/settings_watcher.sh" ] && bash "$HYPR/scripts/settings_watcher.sh" --compile >> "$LOG" 2>&1
+
+if ! healthy "$HYPR" && [ "$vault_ok" -eq 1 ]; then
+    log "still broken, loading $ACTIVE from the vault"
+    "$HOME/.config/glitch/bin/rice" load "$ACTIVE" >> "$LOG" 2>&1
+    hyprctl reload >> "$LOG" 2>&1
+fi
+
+if healthy "$HYPR"; then
+    log "repaired"
+    notify-send -a "BITE-OS" "Config repaired" "Your config was broken and got restored." 2>/dev/null || true
+else
+    log "repair failed"
+    notify-send -a "BITE-OS" -u critical "Config repair failed" \
+        "Press Super+Esc to switch desktops, or run 'rice rollback' from a TTY." 2>/dev/null || true
+fi
 exit 0

@@ -79,28 +79,18 @@ TRYV3=/etc/calamares/scripts/try-v3
 if [ -f "$TRYV3" ]; then
     cat > "$TRYV3" <<'TRYV3_EOF'
 #!/bin/bash
-# BITE-OS safe rewrite of cachyos-calamares' try-v3.
-# Upstream unconditionally `mv`d /etc/pacman.conf to .bak and swapped in
-# /etc/pacman-more.conf to enable CPU-arch (v3/v4/znver) repos. On BITE-OS's
-# archiso base that split config does not exist, so the original failed its
-# seds, WIPED the target's pacman.conf with the mv, then died exit 1 — aborting
-# the install. This version is a strict no-op unless a real, non-empty
-# /etc/pacman-more.conf is present, and never moves pacman.conf away unless it
-# can be replaced.
+# BITE-OS safe rewrite
 set -u
 
 pacman_conf="/etc/pacman.conf"
 pacman_conf_cachyos="/etc/pacman-more.conf"
 pacman_conf_path_backup="${pacman_conf}.bak"
 
-# Safety guard: without CachyOS's split config there is nothing to swap, and
-# BITE-OS already ships a correct pacman.conf. Exit cleanly so the step passes.
 if [ ! -s "$pacman_conf_cachyos" ]; then
     echo "try-v3: no $pacman_conf_cachyos present — keeping existing pacman.conf (BITE-OS repos already set)."
     exit 0
 fi
 
-# A real pacman-more.conf exists -> preserve upstream CachyOS arch behaviour.
 check_v3="$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep 'x86-64-v3 (' | awk '{print $1}')"
 check_v4="$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep 'x86-64-v4 (' | awk '{print $1}')"
 check_znver4_znver5="$(gcc -march=native -Q --help=target 2>&1 | head -n 37 | grep -E '(znver4|znver5)')"
@@ -123,8 +113,6 @@ else
     echo "x86-64-v3/v4 not detected — using baseline CachyOS repos"
 fi
 
-# Only swap if the source is still present and non-empty after the seds, so we
-# can never strand the target without a pacman.conf.
 if [ -s "$pacman_conf_cachyos" ]; then
     echo "backup old config"
     mv -f "$pacman_conf" "$pacman_conf_path_backup"
@@ -176,7 +164,7 @@ BPS=/etc/calamares/scripts/bootloader-post-setup
 if [ -f "$BPS" ] && ! grep -q 'BITE-OS: removable grub fallback' "$BPS"; then
     cat >> "$BPS" <<'BPS_EOF'
 
-# --- BITE-OS: removable grub fallback (VirtualBox/QEMU EFI drop NVRAM entries) ---
+# BITE-OS: removable grub fallback
 if command -v grub-install >/dev/null 2>&1 && ! pacman -Qq limine 2>/dev/null; then
     if [ -d /sys/firmware/efi ]; then
         esp="$(findmnt -no TARGET /boot/efi 2>/dev/null)"; [ -n "$esp" ] || esp=/boot/efi
@@ -245,8 +233,6 @@ fi
 if ! grep -q '^\[cachyos\]' /etc/pacman.conf; then
     cat >> /etc/pacman.conf <<'EOF'
 
-# CachyOS upstream (GENERIC x86_64 — no v3/v4 so it runs on every CPU).
-# Needed so linux-cachyos + cachyos-* packages keep updating after install.
 [cachyos]
 Include = /etc/pacman.d/cachyos-mirrorlist
 EOF
@@ -262,8 +248,7 @@ if [ -s "$REPO_PUBKEY" ]; then
     if ! grep -q '^\[bite-os\]' /etc/pacman.conf; then
         cat >> /etc/pacman.conf <<'EOF'
 
-# BITE-OS rice updates (signed) — delivers GLITCH-BITE-404's own changes,
-# on top of the normal CachyOS/Arch upstream.
+# BITE-OS updates
 [bite-os]
 SigLevel = Required
 Server = https://github.com/GLITCH-BITE-404/BITE-OS/releases/download/repo
@@ -289,8 +274,6 @@ echo "[customize_airootfs] caelestia stack pinned: $(grep -E '^\s*IgnorePkg' /et
 
 install -Dm755 /dev/stdin /usr/local/bin/bite-spaceship-power <<'SPACESHIP_EOF'
 #!/usr/bin/env bash
-# BITE-OS spaceship power helper (ROOT, via NOPASSWD sudo). ondemand|pinned|off
-# Portable across intel_pstate + amd_pstate/generic cpufreq; every write guarded.
 set -u
 PSTATE=/sys/devices/system/cpu/intel_pstate
 set_node() { for f in /sys/devices/system/cpu/cpu*/cpufreq/"$1"; do [ -w "$f" ] && echo "$2" > "$f" 2>/dev/null; done; return 0; }
@@ -321,15 +304,11 @@ SPACESHIP_EOF
 
 install -d -m 0750 /etc/sudoers.d
 cat > /etc/sudoers.d/bite-spaceship <<'SUDO_EOF'
-# group-based so it works for any installed username (not just the builder's)
 %wheel ALL=(root) NOPASSWD: /usr/local/bin/bite-spaceship-power ondemand, /usr/local/bin/bite-spaceship-power pinned, /usr/local/bin/bite-spaceship-power off
 SUDO_EOF
 chmod 440 /etc/sudoers.d/bite-spaceship
 
 cat > /etc/sudoers.d/bite-power <<'SUDO_EOF'
-# BITE-OS power modes (glitch-power.sh, run from the battery/system panel):
-# CPU frequency cap, governor and turbo, without a password prompt.
-# Group-based so it works for any installed username.
 %wheel ALL=(root) NOPASSWD: /usr/bin/cpupower frequency-set -u *, /usr/bin/cpupower frequency-set -g *, /usr/bin/tee /sys/devices/system/cpu/intel_pstate/no_turbo
 SUDO_EOF
 chmod 440 /etc/sudoers.d/bite-power
@@ -341,7 +320,6 @@ SCX_EOF
 systemctl enable scx_loader.service 2>/dev/null || true
 echo "[customize_airootfs] perf stack wired — bite-spaceship-power + power-mode sudoers + scx_lavd"
 
-#     (pacman file conflict). Instead we carry our version as an overlay asset and
 if [ -f /usr/share/bite-os/skel-config.fish ]; then
     mkdir -p /etc/skel/.config/fish
     cp -f /usr/share/bite-os/skel-config.fish /etc/skel/.config/fish/config.fish
@@ -350,7 +328,6 @@ else
     echo "[customize_airootfs] WARN: /usr/share/bite-os/skel-config.fish missing — new users would get the cachyos fish config" >&2
 fi
 
-#     (pacman file conflict). Force the content here, after pacstrap, so SDDM and
 if [ -d /usr/share/icons/Bibata-Modern-Classic ]; then
     mkdir -p /usr/share/icons/default
     cat > /usr/share/icons/default/index.theme <<'CURSOR_EOF'
@@ -375,23 +352,23 @@ command -v grub-install >/dev/null || { echo "[customize_airootfs] FATAL: grub n
 [ -f /etc/mkinitcpio.d/linux.preset ] && [ -f /etc/mkinitcpio.d/linux-cachyos.preset ] || { echo "[customize_airootfs] FATAL: expected both linux + linux-cachyos presets (the live build needs linux.preset=archiso for the live initramfs; the installer builds only linux-cachyos and purges linux.preset on the target)" >&2; exit 1; }
 for I in /etc/calamares/modules/initcpio.conf /usr/share/calamares/modules/initcpio.conf; do
     [ -f "$I" ] || continue
-    grep -qE '^kernel:[[:space:]]*linux-cachyos$' "$I" || { echo "[customize_airootfs] FATAL: $I is not 'kernel: linux-cachyos' — the installer would run mkinitcpio -P and die on the live archiso linux.preset. Re-check section 3c-a." >&2; exit 1; }
+    grep -qE '^kernel:[[:space:]]*linux-cachyos$' "$I" || { echo "[customize_airootfs] FATAL: $I is not 'kernel: linux-cachyos' — the installer would run mkinitcpio -P and die on the live archiso linux.preset." >&2; exit 1; }
 done
 if [ -f /etc/calamares/scripts/try-v3 ]; then
-    grep -q 'BITE-OS safe rewrite' /etc/calamares/scripts/try-v3 || { echo "[customize_airootfs] FATAL: try-v3 present but NOT our safe rewrite — it would wipe the target pacman.conf. cachyos-calamares layout changed; re-check section 3c." >&2; exit 1; }
-    grep -Eq '^[[:space:]]*if \[ ! -s "\$pacman_conf_cachyos" \]' /etc/calamares/scripts/try-v3 || { echo "[customize_airootfs] FATAL: try-v3 is missing its missing-file guard — re-check section 3c." >&2; exit 1; }
+    grep -q 'BITE-OS safe rewrite' /etc/calamares/scripts/try-v3 || { echo "[customize_airootfs] FATAL: try-v3 present but NOT our safe rewrite — it would wipe the target pacman.conf. cachyos-calamares layout changed" >&2; exit 1; }
+    grep -Eq '^[[:space:]]*if \[ ! -s "\$pacman_conf_cachyos" \]' /etc/calamares/scripts/try-v3 || { echo "[customize_airootfs] FATAL: try-v3 is missing its missing-file guard" >&2; exit 1; }
 fi
 for chk in '/usr/local/bin/remove-nvidia#shellprocess-before.conf' '/usr/local/bin/removeun#shellprocess-before.conf' '/usr/local/bin/dmcheck#shellprocess.conf'; do
     cmd="${chk%%#*}"; cfg="/etc/calamares/modules/${chk##*#}"
     [ -f "$cfg" ] || continue
     if grep -q "command: \"$cmd\"" "$cfg"; then
-        echo "[customize_airootfs] FATAL: $cfg still calls $cmd un-neutralised — offline install will abort. Re-check section 3c." >&2; exit 1
+        echo "[customize_airootfs] FATAL: $cfg still calls $cmd un-neutralised — offline install will abort." >&2; exit 1
     fi
 done
 if [ -f /etc/calamares/modules/shellprocess.conf ]; then
-    grep -q 'mkinitcpio.conf.d/archiso.conf' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf did not get the archiso-initramfs cleanup injected — installed system would boot to an emergency shell. cachyos-calamares layout changed; re-check section 3c." >&2; exit 1; }
-    grep -q '"mkinitcpio -P"' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the post-install 'mkinitcpio -P' rebuild — re-check section 3c." >&2; exit 1; }
-    grep -q 'bite-os-apply-skel' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the bite-os-apply-skel rice guarantee — a user named 'bite' would get a home without the rice (emergency Hyprland, no dots). Re-check section 3d-1c." >&2; exit 1; }
+    grep -q 'mkinitcpio.conf.d/archiso.conf' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf did not get the archiso-initramfs cleanup injected — installed system would boot to an emergency shell. cachyos-calamares layout changed" >&2; exit 1; }
+    grep -q '"mkinitcpio -P"' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the post-install 'mkinitcpio -P' rebuild" >&2; exit 1; }
+    grep -q 'bite-os-apply-skel' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the bite-os-apply-skel rice guarantee — a user named 'bite' would get a home without the rice (emergency Hyprland, no dots)." >&2; exit 1; }
 fi
 [ -x /usr/local/bin/bite-os-apply-skel ] || { echo "[customize_airootfs] FATAL: /usr/local/bin/bite-os-apply-skel missing/not executable — the post-install rice guarantee can't run" >&2; exit 1; }
 if [ ! -s /etc/skel/.config/hypr/hyprland.conf ]; then

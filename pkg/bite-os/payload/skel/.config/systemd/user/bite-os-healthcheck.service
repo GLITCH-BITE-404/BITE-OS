@@ -6,7 +6,6 @@ PartOf=graphical-session.target
 [Service]
 Type=oneshot
 ExecStart=%h/.config/glitch/bin/bite-os-healthcheck.sh
-# Never let a failed health check block the session.
 SuccessExitStatus=0 1
 
 [Install]

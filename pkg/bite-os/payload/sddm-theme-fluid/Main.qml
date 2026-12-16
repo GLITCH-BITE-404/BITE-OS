@@ -1,16 +1,4 @@
-// =====================================================================
-//  BITE-OS "fluid" greeter
-//
-//  Motion ported from the Serpantinum (ilyamiro) OVERLAY family --
-//  screenshot region select, Floating/quickactions, Network/Volume popups.
-//
-//  Vocabulary:
-//    - Easing.OutExpo, 350-600ms, is the primary curve. Geometry glides.
-//    - Direct manipulation is INSTANT; indirect change is animated.
-//    - A selection box snaps between targets, follows the mouse, and
-//      everything outside it dims -- region-select, reused as login focus.
-//    - Liquid fill: one shared wave phase, bezier surface, clipped card.
-// =====================================================================
+// motion based on serpantinum by ilyamiro
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -21,9 +9,6 @@ Rectangle {
     height: 1080
     color: "#11111b"
 
-    // ---------------------------------------------------------------
-    // Theme
-    // ---------------------------------------------------------------
     function cfg(key, fallback) {
         var v = config[key]
         return (v !== undefined && v !== null && String(v).length > 0) ? String(v) : fallback
@@ -50,14 +35,6 @@ Rectangle {
     readonly property real scaleFactor: height / 1080
     function s(v) { return Math.round(v * root.scaleFactor) }
 
-    // ---------------------------------------------------------------
-    // LOGIN PLUMBING
-    //
-    // lastUser is EMPTY on a fresh install (sddm has no state yet), so fall
-    // back to the first real account in userModel -- without this,
-    // sddm.login() is called with "" and every password is rejected.
-    // DO NOT remove this fallback.
-    // ---------------------------------------------------------------
     readonly property string defaultUser: (userModel.lastUser && userModel.lastUser.length > 0)
         ? userModel.lastUser
         : (userModel.count > 0
@@ -74,9 +51,6 @@ Rectangle {
 
     property int sessionIndex: sessionModel.lastIndex
 
-    // SDDM's SessionModel roles run Directory, File, Type, Name, Exec, Comment
-    // from Qt.UserRole+1, so the name is UserRole+4. DisplayRole returns
-    // undefined here, which produced "Unable to assign [undefined] to QString".
     readonly property int sessionNameRole: Qt.UserRole + 4
 
     function nameOfSession(i) {
@@ -117,7 +91,6 @@ Rectangle {
     property bool busy: false
     property bool revealed: false
 
-    // idle = nothing typed for a moment; ambient bubbles only drift up then
     property bool idle: false
     Timer {
         id: idleTimer
@@ -126,7 +99,6 @@ Rectangle {
     }
     function poke() { root.idle = false; idleTimer.restart() }
 
-    // ---- failure escalation ----
     readonly property int maxFails: 5
     property bool lockedOut: false
     property int lockRemaining: 0
@@ -156,7 +128,6 @@ Rectangle {
         }
     }
 
-    // failures also age out on their own
     Timer {
         interval: 120000
         repeat: true
@@ -198,9 +169,6 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------------
-    // OVERLAY STATE
-    // ---------------------------------------------------------------
     property real reveal: 0.0
     property real contentReveal: 0.0
     property real mainOpacity: 1.0
@@ -247,9 +215,6 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------------
-    // SHARED WAVE PHASE  (drives every liquid surface)
-    // ---------------------------------------------------------------
     property real globalWavePhase: 0.0
     NumberAnimation on globalWavePhase {
         from: 0; to: Math.PI * 2
@@ -258,11 +223,8 @@ Rectangle {
         running: root.fxLive
     }
 
-    // Reveal staggering. Toggling reveal replays every character from the
-    // start; typing a new one while revealed lets it surface immediately.
     property int revealBase: 0
 
-    // washes the box out when the characters go back under
     property real cleanProg: 0.0
     NumberAnimation {
         id: cleanAnim
@@ -277,7 +239,6 @@ Rectangle {
         else cleanAnim.restart()
     }
 
-    // ---- settings (session-local; the greeter has nowhere to persist) ----
     property bool settingsOpen: false
     property bool userListOpen: false
 
@@ -294,14 +255,6 @@ Rectangle {
     property bool ambientFx: true       // idle soap bubbles + glow pulses
     property bool reduceMotion: false   // kill continuous repaints
 
-    // ---------------------------------------------------------------
-    // SYSTEM STATS
-    //
-    // The greeter has no process API, so these come from /proc via QML's
-    // XMLHttpRequest. Qt6 gates file:// reads behind QML_XHR_ALLOW_FILE_READ,
-    // so without that in sddm's environment the CPU/RAM gauges simply read
-    // "n/a" and sit empty -- nothing else in the theme depends on them.
-    // ---------------------------------------------------------------
     property bool statsOk: false
     property real cpuLevel: 0.0
     property real ramLevel: 0.0
@@ -369,12 +322,6 @@ Rectangle {
         onTriggered: root.sampleStats()
     }
 
-
-    // SDDM's KeyboardModel is an X11/XKB component. On a Wayland greeter it
-    // reports enabled=false with zero layouts, so the theme cannot list or
-    // switch layouts through it -- verified against the running greeter.
-    // The layouts themselves are configured system-wide in vconsole.conf and
-    // toggled by XKB itself (grp:alt_shift_toggle), below SDDM entirely.
     readonly property bool kbApiWorks: (typeof keyboard !== "undefined")
                                        && keyboard.enabled
                                        && keyboard.layouts
@@ -400,7 +347,6 @@ Rectangle {
         }
     }
 
-    // KEY=value files: /etc/vconsole.conf, /etc/default/keyboard
     function parseEnvStyle(txt) {
         var lines = txt.split("\n")
         var lay = null, opt = null
@@ -415,7 +361,6 @@ Rectangle {
         root.applyXkb(lay, opt)
     }
 
-    // xorg InputClass: Option "XkbLayout" "us,il"
     function parseXorgStyle(txt) {
         var lay = null, opt = null
         var mL = txt.match(/Option\s+"XkbLayout"\s+"([^"]*)"/)
@@ -425,9 +370,6 @@ Rectangle {
         root.applyXkb(lay, opt)
     }
 
-    // Read whatever this machine actually uses. Nothing here is specific to
-    // any language -- the layouts come from the system's own config, in the
-    // order systemd/xorg would consult them. First file that answers wins.
     function readKeyboardConf() {
         readFile("/etc/vconsole.conf", function(txt) {
             if (txt) root.parseEnvStyle(txt)
@@ -452,14 +394,10 @@ Rectangle {
         return "--"        // unknown: do not invent a layout
     }
 
-    // fraction of the day elapsed -- the TIME gauge's fill
     readonly property real dayLevel: (clock.now.getHours() * 3600
                                       + clock.now.getMinutes() * 60
                                       + clock.now.getSeconds()) / 86400
 
-    // ---------------------------------------------------------------
-    // FOCUS SELECTION  (glides between targets, and follows the mouse)
-    // ---------------------------------------------------------------
     property int focusIndex: 1
     property int powerIndex: 0
     readonly property var focusables: [userChip, pwWrap, sessionChip, powerRow]
@@ -491,7 +429,6 @@ Rectangle {
     Behavior on selW { enabled: root.animateChanges; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
     Behavior on selH { enabled: root.animateChanges; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
 
-    // Mouse attraction: hovering a target pulls the box to it.
     function attract(i) {
         if (root.busy || root.isUnlocking || root.isPlayingIntro) return
         root.focusIndex = i
@@ -515,9 +452,6 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------------
-    // LAYER 0 -- wallpaper
-    // ---------------------------------------------------------------
     Image {
         id: wallpaper
         anchors.fill: parent
@@ -539,9 +473,6 @@ Rectangle {
         scale: 1.0 + 0.03 * (1.0 - root.reveal)
     }
 
-    // ---------------------------------------------------------------
-    // MAIN CONTENT
-    // ---------------------------------------------------------------
     Item {
         id: selLayer
         anchors.fill: parent
@@ -554,7 +485,6 @@ Rectangle {
             opacity: root.contentReveal
             transform: Translate { y: root.s(16) * (1.0 - root.contentReveal) }
 
-            // clock, top-left
             ColumnLayout {
                 anchors.left: parent.left
                 anchors.top: parent.top
@@ -592,7 +522,6 @@ Rectangle {
                 onHeightChanged: root.bumpGeom()
                 onYChanged: root.bumpGeom()
 
-                // ============ [0] user ============
                 RowLayout {
                     id: userChip
                     Layout.alignment: Qt.AlignHCenter
@@ -627,7 +556,6 @@ Rectangle {
                         }
                     }
 
-                    // the current user shrinks while the list is open
                     Rectangle {
                         id: avatar
                         Layout.preferredWidth: root.userListOpen ? root.s(34) : root.s(52)
@@ -668,7 +596,6 @@ Rectangle {
                         }
                     }
 
-                    // clicking the user opens the list
                     MouseArea {
                         anchors.fill: parent
                         enabled: root.multiUser
@@ -709,12 +636,10 @@ Rectangle {
                     }
                 }
 
-                // ============ [1] the bottle ============
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: root.s(10)
 
-                    // mirror of the button strip, so the bottle stays centred
                     Item {
                         Layout.preferredWidth: root.s(90)
                         Layout.preferredHeight: 1
@@ -728,16 +653,9 @@ Rectangle {
                     HoverHandler { onHoveredChanged: if (hovered) root.attract(1) }
 
                     property real shakeX: 0
-                    // tilt: the bottle tips when a character is poured out
-                    // Holding backspace keeps the bottle tipped instead of
-                    // replaying a tilt per keystroke; it rights itself once you
-                    // stop. A wrong password dumps it much further.
                     property bool deleting: false
                     property bool dumping: false
 
-                    // not readonly: a Behavior cannot attach to a readonly property
-                    // Keep this small. At 10 degrees the bottle swung out of
-                    // its own selection box and read as floppy rather than tipped.
                     property real tilt: dumping ? 11 : (deleting ? 4.5 : 0)
                     Behavior on tilt { NumberAnimation { duration: 430; easing.type: Easing.OutExpo } }
 
@@ -770,13 +688,11 @@ Rectangle {
                         NumberAnimation { target: pwWrap; property: "shakeX"; to: 0; duration: 350; easing.type: Easing.OutExpo }
                     }
 
-                    // pour-out: tip the bottle, let a drop fall, settle back
                     SequentialAnimation {
                         id: spillAnim
                         ScriptAction { script: { pwWrap.dumping = true; dumpHold.restart() } }
                     }
 
-                    // the removed character pours out over the low lip
                     function dragOutLast(glyph) {
                         pwWrap.deleting = true
                         delHold.restart()
@@ -807,7 +723,6 @@ Rectangle {
                         Behavior on border.color { ColorAnimation { duration: 250 } }
                     }
 
-                    // ---- the liquid ----
                     Canvas {
                         id: pwFluid
                         anchors.fill: parent
@@ -816,15 +731,8 @@ Rectangle {
                         renderStrategy: Canvas.Immediate
 
                         readonly property real cardRadius: root.s(14)
-                        // the reveal never recolours the liquid -- only the
-                        // bubbles and the characters they carry turn green
                         readonly property color fillCol: root.errorText.length > 0 ? root.cRed : root.cAccent
 
-                        // The level is what grows with a long password -- the
-                        // characters never scroll away, the bottle just fills.
-                        // never empty: the hidden dots float *in* the liquid,
-                        // and a long password raises the level rather than
-                        // scrolling characters out of view
                         property real level: pwInput.text.length > 0
                                              ? Math.min(0.30 + 0.70 * (pwInput.text.length / 18.0), 1.0)
                                              : 0.0
@@ -883,9 +791,6 @@ Rectangle {
                         onFillColChanged: requestPaint()
                     }
 
-                    // Deleting tips the bottle and the character slides along
-                    // the liquid to the low lip, then falls off the edge and is
-                    // gone. Pooled, so holding backspace overlaps cleanly.
                     property int ghostSlot: 0
 
                     Repeater {
@@ -916,7 +821,6 @@ Rectangle {
                                 slideAnim.restart()
                             }
 
-                            // the dot, when the password is hidden
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: root.s(11); height: root.s(11)
@@ -924,7 +828,6 @@ Rectangle {
                                 visible: !gh.asChar
                                 color: root.errorText.length > 0 ? root.cRed : root.cAccent
                             }
-                            // the character, when revealed
                             Text {
                                 anchors.centerIn: parent
                                 visible: gh.asChar
@@ -940,7 +843,6 @@ Rectangle {
                                 property real startX: 0
                                 property real startY: 0
 
-                                // 1. slide down the tilted surface to the lip
                                 ParallelAnimation {
                                     NumberAnimation {
                                         target: gh; property: "x"
@@ -956,7 +858,6 @@ Rectangle {
                                     }
                                 }
 
-                                // 2. tip over the edge and fall away
                                 ParallelAnimation {
                                     NumberAnimation {
                                         target: gh; property: "y"
@@ -1008,11 +909,6 @@ Rectangle {
                         }
                     }
 
-                    // ---- ambient soap bubbles ----
-                    //
-                    // Only while there is liquid and nothing is happening.
-                    // Each bubble waits a random spell, then maybe launches --
-                    // so they arrive irregularly rather than in a stream.
                     Item {
                         anchors.fill: parent
                         z: 4
@@ -1033,7 +929,6 @@ Rectangle {
 
                                 width: size; height: size
                                 x: originX
-                                // rises from the surface and clears the box
                                 y: surfaceY - prog * (surfaceY + root.s(34))
                                 opacity: prog <= 0 ? 0
                                        : (prog > 0.82 ? (1 - prog) / 0.18 : Math.min(1, prog / 0.12)) * 0.8
@@ -1061,7 +956,6 @@ Rectangle {
                                     repeat: true
                                     running: root.ambientFx && root.idle && root.fxLive && pwFluid.level > 0.01
                                     onTriggered: {
-                                        // not a stream, not once in a lifetime
                                         if (floatUp.running) return
                                         if (Math.random() > 0.45) return
                                         soap.size = root.s(4 + Math.floor(Math.random() * 4))
@@ -1073,11 +967,6 @@ Rectangle {
                         }
                     }
 
-                    // ---- the "clean" flood ----
-                    //
-                    // Un-revealing washes the box out with the same wave wipe
-                    // Serpantinum uses for the Super+L lock intro: five bezier
-                    // layers, each staggered 7% behind the last.
                     Canvas {
                         id: cleanCanvas
                         anchors.fill: parent
@@ -1089,7 +978,6 @@ Rectangle {
 
                         readonly property var amps: [1.5, 1.3, 1.1, 0.9, 0.6]
                         readonly property var offs: [0.0, 0.5, 1.0, 1.5, 2.0]
-                        // fully opaque: the point is you cannot see through it
                         readonly property var layerColors: [
                             Qt.rgba(0.07, 0.06, 0.11, 1.0),
                             Qt.rgba(0.11, 0.09, 0.18, 1.0),
@@ -1109,18 +997,12 @@ Rectangle {
                             var amp0 = root.s(14)
                             var pi = Math.PI
 
-                            // Opaque, and each layer is a BAND following its own
-                            // front -- the wave hides the characters as it passes
-                            // and leaves clean box behind it.
                             var band = w * 0.62
 
                             for (var i = 4; i >= 0; i--) {
                                 var prog = (rev - i * 0.07) * 1.62
                                 if (prog <= 0) continue
 
-                                // do NOT clamp: a clamped front stops moving and
-                                // leaves a band parked on the right until the
-                                // animation ends. Let it run off the edge.
                                 var sp = Math.pow(prog, 1.4)
                                 var cx = w * sp * 1.42          // front runs off the edge
                                 var backX = cx - band
@@ -1150,12 +1032,6 @@ Rectangle {
                         }
                     }
 
-                    // ---- one slot per character ----
-                    //
-                    // Hidden, every slot is a dot. Pressing reveal runs a wave
-                    // left to right: the dot rises, pops, and the character
-                    // drops out of the burst and settles back on the surface.
-                    // t = 0 is a dot at rest, t = 1 is a revealed character.
                     Item {
                         id: charRow
                         anchors.fill: parent
@@ -1163,7 +1039,6 @@ Rectangle {
 
                         readonly property real slotSize: root.s(21)
                         readonly property real step: root.s(23)
-                        // keep clear of the buttons on the right
                         readonly property real usableW: width - root.s(40)
                         readonly property int maxSlots: Math.max(1, Math.floor(usableW / step))
                         readonly property int shown: Math.min(pwInput.text.length, maxSlots)
@@ -1182,28 +1057,22 @@ Rectangle {
                                 height: charRow.slotSize
                                 x: charRow.startX + index * charRow.step - width / 2
 
-                                // 0 = dot, 1 = revealed character
                                 property real t: 0.0
 
                                 readonly property real pRise: 0.45
                                 readonly property real pPop:  0.56
                                 readonly property real pFall: 1.0
 
-                                // the liquid surface, in pwWrap coordinates
                                 readonly property real surfaceY: pwFluid.y + pwFluid.fillY
 
-                                // hidden: the dot floats submerged, below the surface
                                 readonly property real restY: Math.min(
                                         pwWrap.height - height - root.s(6),
                                         surfaceY + root.s(10))
 
-                                // it pops clear of the box, not inside it
                                 readonly property real riseY: -height - root.s(10)
 
-                                // revealed: the character settles ON the surface
                                 readonly property real landY: Math.max(root.s(4), surfaceY - height * 0.62)
 
-                                // ride the liquid surface once settled
                                 readonly property real waveY: {
                                     if (t > 0.001 && t < 0.999) return 0
                                     var xn = charRow.shown > 1 ? index / (charRow.shown - 1) : 0.5
@@ -1215,7 +1084,6 @@ Rectangle {
                                 y: {
                                     if (t <= 0) return restY
                                     if (t < pRise) {
-                                        // a bubble leaving liquid speeds up
                                         var u = t / pRise
                                         u = u * u * (3 - 2 * u)             // smoothstep
                                         return restY + (riseY - restY) * u
@@ -1226,7 +1094,6 @@ Rectangle {
                                     return riseY + (landY - riseY) * v
                                 }
 
-                                // ---- the wave, one character at a time ----
                                 SequentialAnimation {
                                     id: revealAnim
                                     PauseAnimation {
@@ -1260,7 +1127,6 @@ Rectangle {
                                     function onRevealedChanged() { slot.play() }
                                 }
 
-                                // ---- dot ----
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: root.s(11) + root.s(10) * Math.min(1, slot.t / slot.pRise)
@@ -1273,7 +1139,6 @@ Rectangle {
                                     border.width: slot.t > 0.02 ? 1 : 0
                                     border.color: Qt.rgba(0.72, 0.93, 0.70, 0.80)
 
-                                    // bubble glint, only once it has lifted
                                     Rectangle {
                                         width: parent.width * 0.26
                                         height: width
@@ -1284,10 +1149,6 @@ Rectangle {
                                         visible: slot.t > 0.15
                                     }
 
-                                    // pop in when first typed.
-                                    // target must be the dot itself -- `parent`
-                                    // here is the slot, which left every dot at
-                                    // scale 0, i.e. invisible.
                                     id: dotShape
                                     scale: 0
                                     Component.onCompleted: dotPop.start()
@@ -1299,7 +1160,6 @@ Rectangle {
                                     }
                                 }
 
-                                // ---- burst ----
                                 Rectangle {
                                     anchors.centerIn: parent
                                     readonly property real burst: {
@@ -1317,7 +1177,6 @@ Rectangle {
                                     visible: opacity > 0.01
                                 }
 
-                                // ---- the character ----
                                 Text {
                                     anchors.centerIn: parent
                                     text: slot.glyph
@@ -1337,7 +1196,6 @@ Rectangle {
                         }
                     }
 
-                    // overflow marker -- past this the bottle just fills higher
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: parent.right
@@ -1359,7 +1217,6 @@ Rectangle {
                         opacity: 0.7
                     }
 
-                    // busy sweep
                     Rectangle {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: root.s(3)
@@ -1374,12 +1231,10 @@ Rectangle {
                     }
                 }
 
-                    // ---- controls, outside the bottle ----
                     RowLayout {
                         spacing: root.s(6)
                         Layout.alignment: Qt.AlignVCenter
 
-                        // reveal toggle
                         Rectangle {
                             id: eyeBtn
                             Layout.preferredWidth: root.s(40)
@@ -1413,7 +1268,6 @@ Rectangle {
                             }
                         }
 
-                        // settings
                         Rectangle {
                             id: gearBtn
                             Layout.preferredWidth: root.s(40)
@@ -1453,7 +1307,6 @@ Rectangle {
                     }
                 }
 
-                // ---- settings panel ----
                 Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: root.s(460)
@@ -1487,7 +1340,6 @@ Rectangle {
                                 color: root.cAccent
                             }
 
-                            // style
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: root.s(8)
@@ -1533,7 +1385,6 @@ Rectangle {
                                 Item { Layout.fillWidth: true }
                             }
 
-                            // speed
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: root.s(8)
@@ -1580,7 +1431,6 @@ Rectangle {
                                 Item { Layout.fillWidth: true }
                             }
 
-                            // keyboard layout -- actually switches it
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: root.s(8)
@@ -1637,7 +1487,6 @@ Rectangle {
                                 Item { Layout.fillWidth: true }
                             }
 
-                            // effects
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: root.s(8)
@@ -1684,7 +1533,6 @@ Rectangle {
                                 Item { Layout.fillWidth: true }
                             }
 
-                            // toggles
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: root.s(8)
@@ -1734,7 +1582,6 @@ Rectangle {
                     }
                 }
 
-                // ============ [2] session ============
                 RowLayout {
                     id: sessionChip
                     Layout.alignment: Qt.AlignHCenter
@@ -1769,8 +1616,6 @@ Rectangle {
                         }
                     }
 
-                    // fixed width: a longer session name used to resize the
-                    // row and shove the whole column sideways on each click
                     Text {
                         Layout.preferredWidth: root.s(300)
                         horizontalAlignment: Text.AlignHCenter
@@ -1810,7 +1655,6 @@ Rectangle {
                     }
                 }
 
-                // ============ [3] power ============
                 RowLayout {
                     id: powerRow
                     Layout.alignment: Qt.AlignHCenter
@@ -1858,7 +1702,6 @@ Rectangle {
                                 Behavior on color { ColorAnimation { duration: 250 } }
                             }
 
-                            // glow ring on hover so the label is legible
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -root.s(3)
@@ -1874,8 +1717,6 @@ Rectangle {
                                 id: pwrMa
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                // hovering a button both pulls the box here and
-                                // picks which button is armed
                                 onEntered: { root.attract(3); root.powerIndex = parent.index }
                                 onClicked: { root.attract(3); root.powerIndex = parent.index; root.activateFocus() }
                             }
@@ -1884,7 +1725,6 @@ Rectangle {
                 }
             }
 
-            // ============ gauge row ============
             RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -1952,7 +1792,6 @@ Rectangle {
                 }
             }
 
-            // status bar
             Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -1981,7 +1820,6 @@ Rectangle {
             }
         }
 
-        // --- user list: floats over the layout, takes no space in it ---
         Item {
             id: userListLayer
             anchors.fill: parent
@@ -2076,7 +1914,6 @@ Rectangle {
             }
         }
 
-        // --- dim outside the selection ---
         Item {
             id: dimLayer
             anchors.fill: parent
@@ -2108,7 +1945,6 @@ Rectangle {
             }
         }
 
-        // --- the selection box ---
         Item {
             id: selBox
             x: root.selX
@@ -2128,7 +1964,6 @@ Rectangle {
                 Behavior on border.color { ColorAnimation { duration: 250 } }
             }
 
-            // soft breathing glow
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: -root.s(3)
@@ -2188,9 +2023,6 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------------
-    // Clock + keys
-    // ---------------------------------------------------------------
     QtObject {
         id: clock
         property var now: new Date()
@@ -2226,8 +2058,6 @@ Rectangle {
         }
     }
 
-    // One handler only -- QML rejects a second Component.onCompleted on the
-    // same object with "Property value set multiple times".
     Component.onCompleted: {
         root.readKeyboardConf()
         pwInput.forceActiveFocus()

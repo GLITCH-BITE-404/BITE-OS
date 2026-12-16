@@ -1,7 +1,3 @@
-// Liquid-fill gauge card. Same technique as the Serpantinum lock screen:
-// a bezier surface driven by a shared phase, clipped to a rounded card,
-// vertical gradient. One shared phase keeps every gauge in sync and each
-// card repaints only while it is actually on screen.
 import QtQuick
 
 Item {
@@ -28,13 +24,11 @@ Item {
     implicitHeight: s(62)
 
     readonly property real cardRadius: s(12)
-    // ease the level so a jumpy reading still glides
     property real animLevel: 0.0
     Behavior on animLevel { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
     onLevelChanged: animLevel = Math.max(0, Math.min(1, level))
     Component.onCompleted: animLevel = Math.max(0, Math.min(1, level))
 
-    // outer glow ring, tinted by whatever the gauge measures
     Rectangle {
         anchors.fill: parent
         anchors.margins: -g.s(3)

@@ -1,4 +1,3 @@
-# BITE-OS service presets — enabled on install
 enable systemd-oomd.service
 enable ananicy-cpp.service
 enable irqbalance.service

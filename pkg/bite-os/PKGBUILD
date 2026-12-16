@@ -1,8 +1,8 @@
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=36
-pkgdesc="BITE-OS — identity, branding, rice system and tooling (CachyOS-based)"
+pkgrel=37
+pkgdesc="BITE-OS branding, rices and tools"
 arch=('any')
 url="https://tiktok.com/@glitch_bite404"
 license=('GPL3')
@@ -53,15 +53,11 @@ package() {
     install -d "$pkgdir/usr/share/plymouth/themes"
     cp -a plymouth/.   "$pkgdir/usr/share/plymouth/themes/"
     install -d "$pkgdir/usr/share/sddm/themes"
-    cp -a sddm-theme       "$pkgdir/usr/share/sddm/themes/bite-os"
     cp -a sddm-theme-fluid "$pkgdir/usr/share/sddm/themes/bite-os-fluid"
     install -Dm644 sddm-conf/10-bite-os.conf "$pkgdir/etc/sddm.conf.d/10-bite-os.conf"
 
     install -Dm644 sddm-service-conf/10-bite-os-qml-file-read.conf \
         "$pkgdir/usr/lib/systemd/system/sddm.service.d/10-bite-os-qml-file-read.conf"
-
-    # conflict. It's instead force-set to Bibata in customize_airootfs.sh after
-    # pacstrap (overwrites the file in place; no ownership conflict).
 
     install -Dm644 xdg/mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
 

@@ -1,7 +1,5 @@
 [Unit]
 Description=BITE-OS live environment setup
-# Must run AFTER the filesystem is fully ready (incl. overlay copy-up) and
-# BEFORE any login manager touches /home/bite.
 After=local-fs.target systemd-tmpfiles-setup.service
 Before=sddm.service display-manager.service systemd-user-sessions.service
 DefaultDependencies=no
