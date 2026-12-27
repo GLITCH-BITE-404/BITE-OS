@@ -16,7 +16,16 @@ lock_via_hyprlock() { command -v hyprlock >/dev/null 2>&1 || return 1
 lock_via_swaylock() { command -v swaylock >/dev/null 2>&1 || return 1
                       swaylock -f -c 0b0b0fee >/dev/null 2>&1; sleep 0.5
                       pgrep -x swaylock >/dev/null; }
-lock_via_loginctl() { command -v loginctl >/dev/null 2>&1 && loginctl lock-session; }
+lock_via_qml()      { local qml="$HOME/.config/hypr/scripts/quickshell/Lock.qml"
+                      [ -f "$qml" ] || return 1
+                      setsid -f "$QS_BIN" -p "$qml" >/dev/null 2>&1; sleep 1
+                      pgrep -f "$QS_BIN -p $qml" >/dev/null; }
+
+fallback_running() {
+    pgrep -x 'hyprlock|swaylock' >/dev/null || pgrep -f "$QS_BIN -p .*scripts/quickshell/Lock\.qml" >/dev/null
+}
+
+fallback_running && exit 0
 
 if shell_alive && lock_via_shell; then
     exit 0
@@ -24,9 +33,9 @@ fi
 
 hyprctl notify -1 3000 "rgb(ffaa00)" "◈ shell lock unavailable — fallback locker" >/dev/null 2>&1
 
+lock_via_qml && exit 0
 lock_via_hyprlock && exit 0
 lock_via_swaylock && exit 0
-lock_via_loginctl && exit 0
 
 hyprctl notify -1 6000 "rgb(ff5555)" "◈ LOCK FAILED — no locker available" >/dev/null 2>&1
 exit 1

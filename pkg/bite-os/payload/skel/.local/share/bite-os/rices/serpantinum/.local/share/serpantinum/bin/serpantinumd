@@ -212,6 +212,50 @@ configure_vulkan() {
     fi
 }
 
+rotate_shell_log() {
+    local i
+    mkdir -p "$SHELL_LOG_DIR"
+    for i in 4 3 2 1; do
+        [ -f "$SHELL_LOG_DIR/shell.log.$i" ] && mv -f "$SHELL_LOG_DIR/shell.log.$i" "$SHELL_LOG_DIR/shell.log.$((i + 1))"
+    done
+    [ -f "$SHELL_LOG_DIR/shell.log" ] && mv -f "$SHELL_LOG_DIR/shell.log" "$SHELL_LOG_DIR/shell.log.1"
+    ( umask 077; : > "$SHELL_LOG_DIR/shell.log" )
+}
+
+start_shell() {
+    rotate_shell_log
+    if [ -t 1 ]; then
+        setsid quickshell -p "$MAIN_QML" 9>&- &
+    else
+        setsid quickshell -p "$MAIN_QML" 9>&- >> "$SHELL_LOG_DIR/shell.log" 2>&1 &
+    fi
+    QS_PID=$!
+}
+
+wait_shell() {
+    SHELL_STATUS=0
+    while true; do
+        wait "$QS_PID" 2>/dev/null
+        SHELL_STATUS=$?
+        kill -0 "$QS_PID" 2>/dev/null || break
+    done
+}
+
+compositor_alive() {
+    local display="${WAYLAND_DISPLAY:-wayland-0}"
+    [[ "$display" == /* ]] || display="$XDG_RUNTIME_DIR/$display"
+    [ -S "$display" ]
+}
+
+relock() {
+    local i
+    for i in {1..40}; do
+        sleep 0.25
+        quickshell -p "$MAIN_QML" ipc call lock activateStatic && return 0
+    done
+    return 1
+}
+
 if [ "$COMMAND" == "start" ]; then
     exec 9>"/tmp/serpantinumd.lock"
 
@@ -299,10 +343,37 @@ if [ "$COMMAND" == "start" ]; then
         export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES-$(wallpaper_decoder)}"
     fi
     [ "$USE_VULKAN" = true ] && configure_vulkan
-    setsid quickshell -p "$MAIN_QML" 9>&- &
-    QS_PID=$!
 
-    while kill -0 "$QS_PID" 2>/dev/null; do
-        wait "$QS_PID" 2>/dev/null
+    SHELL_LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/bite-os/logs"
+    LOCK_MARK="$QS_RUN_DIR/lock/locked"
+    MAX_CRASHES=5
+    CRASH_WINDOW=60
+    crashes=()
+
+    while true; do
+        start_shell
+        wait_shell
+        [ "$SHELL_STATUS" -eq 0 ] || [ "$SHELL_STATUS" -eq 130 ] || [ "$SHELL_STATUS" -eq 143 ] && break
+        compositor_alive || break
+
+        was_locked=false
+        [ -e "$LOCK_MARK" ] && was_locked=true
+        echo "quickshell exited with status $SHELL_STATUS" >> "$SHELL_LOG_DIR/shell.log"
+
+        now=$SECONDS
+        recent=()
+        for crash in "${crashes[@]}"; do
+            [ $(( now - crash )) -lt "$CRASH_WINDOW" ] && recent+=("$crash")
+        done
+        crashes=("${recent[@]}" "$now")
+        if [ "${#crashes[@]}" -ge "$MAX_CRASHES" ]; then
+            hyprctl notify -1 10000 "rgb(ff5555)" "shell keeps crashing, log is in $SHELL_LOG_DIR" >/dev/null 2>&1
+            [ "$was_locked" = true ] && setsid -f "$HOME/.config/hypr/scripts/bite-lock.sh" 9>&- >/dev/null 2>&1
+            break
+        fi
+
+        sleep "${#crashes[@]}" 9>&- &
+        wait $!
+        [ "$was_locked" = true ] && relock 9>&- >/dev/null 2>&1 &
     done
 fi
