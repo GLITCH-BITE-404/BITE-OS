@@ -35,7 +35,8 @@ If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [
 It started as me bricking my install and rebuilding it from a TTY (long story, it's in [LAFFY.md](LAFFY.md)), so a lot of it is about not being able to break it again.
 
 - **Two desktops.** caelestia and serpantinum, both fully set up. `SUPER+ESC` swaps between them. It backs up your config before every swap, and if the new one doesn't come up in 30 seconds it switches back on its own.
-- **Rice vault.** `rice save`, `rice load`, `rice rollback`. Snapshots the whole desktop so you can mess around and go back.
+- **Rice menu.** Type `rice` or open My Rice from the launcher. Save your desktop, go back to your last save, or switch.
+- **Share your look.** The same menu makes a small file with your colours, bar, widgets and wallpaper. Someone else opens it with `rice try`, and can undo it. It has no scripts in it, so it can't run anything on their PC.
 - **Self repair.** A check runs at login and rebuilds the config from the vault if it's wiped or broken.
 - **`SUPER+U` updates everything** (kernel, apps, AUR, the rice) and puts the BITE-OS branding back after, so it doesn't turn back into plain CachyOS. Rice files you edited yourself are left alone.
 - **BITE-OS Style** in serpantinum settings: glitchy popup effects, notifications that bite onto the screen, Dedsec and Matrix lock screens. All shaders, nothing runs when it's idle.

@@ -5,11 +5,14 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 ## 1.1.40 (20261227)
 
 Added:
+- `rice` opens a simple menu: save your desktop, go back, switch, share your look, try someone else's. It's also in the launcher as My Rice
+- Share your look as one small file. Clipboard, notes, location and scripts are never in it, and trying one can be undone
 - `SUPER+U` shows how many updates there are and asks what you want: everything, BITE-OS only, or just the rice files
 - It checks if a full update can go through before starting. If packages you hold back are in the way it tells you which ones
 - It never replaces a package with an older one
 
 Fixed:
+- The `rice` command from the README didn't exist unless you typed the full path
 - caelestia's special workspaces (`SUPER+D`, `SUPER+R`, `SUPER+M`) did nothing since 1.1.38 because the caelestia-cli in the repo was too old. It's 1.1.4 now
 - Newer app2unit, hyprshade, pywalfox and VSCodium in the repo
 

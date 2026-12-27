@@ -35,6 +35,9 @@ package() {
     install -m755 bin/bite-toys              "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-boot-guard     "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-fix-hyprland   "$pkgdir/usr/bin/"
+    install -m755 bin/rice                   "$pkgdir/usr/bin/"
+    install -Dm755 looks/look.py             "$pkgdir/usr/lib/bite-os/look.py"
+    install -Dm644 applications/bite-os-rice.desktop "$pkgdir/usr/share/applications/bite-os-rice.desktop"
 
     install -Dm644 systemd/bite-os-boot-guard.service "$pkgdir/usr/lib/systemd/system/bite-os-boot-guard.service"
 

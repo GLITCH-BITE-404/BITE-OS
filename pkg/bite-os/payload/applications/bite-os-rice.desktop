@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=My Rice
+Comment=Save, switch and share your desktop
+Exec=kitty -e rice
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;
+Keywords=rice;look;theme;share;save;

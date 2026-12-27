@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+TOOL="$HOME/.config/glitch/bin/rice"
+[ -x "$TOOL" ] || TOOL=/etc/skel/.config/glitch/bin/rice
+SWITCH="$HOME/.config/glitch/bin/dots-switch.sh"
+LOOK="${BITE_LOOK:-/usr/lib/bite-os/look.py}"
+LOOKS="$HOME/.local/share/bite-os/looks"
+DL="$(xdg-user-dir DOWNLOAD 2>/dev/null)"
+[ -n "$DL" ] && [ "$DL" != "$HOME" ] || DL="$HOME/Downloads"
+
+B=$'\e[1m'; D=$'\e[2m'; C=$'\e[38;2;0;255;204m'; R=$'\e[0m'
+
+sure() { local a; read -rp "$1 [y/N] " a || return 1; [[ "${a,,}" == y || "${a,,}" == yes ]]; }
+now() { "$TOOL" current 2>/dev/null; }
+
+share() {
+    local name="${1:-}"
+    [ -n "$name" ] || read -rp "Give it a name: " name || return 1
+    "$LOOK" share "$name" "$DL"
+}
+
+try() {
+    local file="${1:-}" files=() i
+    if [ -z "$file" ]; then
+        mapfile -t files < <(find "$DL" -maxdepth 1 -name '*.bitelook' -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2- | head -9)
+        if [ "${#files[@]}" -gt 0 ]; then
+            echo "Looks in your downloads folder:"
+            for i in "${!files[@]}"; do echo "   $((i + 1))  $(basename "${files[$i]}" .bitelook)"; done
+            read -rp "Pick a number, or drop a file here: " file || return 1
+            [[ "$file" =~ ^[1-9]$ ]] && file="${files[$((file - 1))]:-}"
+        else
+            read -rp "Drop the .bitelook file here and press Enter: " file || return 1
+        fi
+        file="${file#"${file%%[![:space:]]*}"}"; file="${file%"${file##*[![:space:]]}"}"
+        file="${file#\'}"; file="${file%\'}"; file="${file/#\~/$HOME}"
+    fi
+    [ -f "$file" ] || { echo "Can't find that file."; return 1; }
+    echo
+    "$LOOK" info "$file" || return 1
+    echo "It can't run anything on your PC, and you can undo it."
+    sure "Try it?" || { echo "OK, nothing changed."; return 0; }
+    "$LOOK" try "$file"
+}
+
+save_now() {
+    local r; r="$(now)"
+    echo "This replaces your saved $r with how it looks right now. The old save is kept too."
+    sure "Save it?" || { echo "OK, nothing saved."; return 0; }
+    "$TOOL" save "$r" --force >/dev/null && { "$LOOK" keep; echo "Saved."; }
+}
+
+go_back() {
+    local r; r="$(now)"
+    echo "This puts back your saved $r. Changes you made since then go away (a backup is kept)."
+    sure "Go back?" || { echo "OK, nothing changed."; return 0; }
+    DOTS_FROM_VAULT=1 bash "$SWITCH" "$r" >/dev/null 2>&1 && echo "Done."
+}
+
+menu() {
+    local r other pick
+    while :; do
+        r="$(now)"; other=serpantinum; [ "$r" = serpantinum ] && other=caelestia
+        echo
+        echo "${C}${B}BITE-OS rice${R}   you're on ${B}$r${R}"
+        echo
+        echo "   1  Save my desktop how it is now"
+        echo "   2  Go back to my last save"
+        echo "   3  Switch to $other  ${D}(SUPER+ESC)${R}"
+        echo "   4  Share my look  ${D}(makes a file you can send)${R}"
+        echo "   5  Try someone's look"
+        [ -f "$LOOKS/before.json" ] && echo "   6  Undo the look I tried"
+        echo "   q  Close"
+        echo
+        read -rp "> " pick || return 0
+        echo
+        case "$pick" in
+            1) save_now ;;
+            2) go_back ;;
+            3) bash "$SWITCH" "$other" >/dev/null 2>&1 && echo "Done." ;;
+            4) share ;;
+            5) try ;;
+            6) "$LOOK" undo ;;
+            q|Q|"") return 0 ;;
+            *) echo "Type a number from the list, or q." ;;
+        esac
+    done
+}
+
+case "${1:-}" in
+    "") menu ;;
+    share) shift; share "$@" ;;
+    try) shift; try "$@" ;;
+    undo-look) "$LOOK" undo ;;
+    help|--help|-h)
+        echo "rice              open the menu"
+        echo "rice share [name] make a file of your look"
+        echo "rice try [file]   try someone's look"
+        echo "rice undo-look    undo it"
+        echo
+        "$TOOL" help ;;
+    *) exec "$TOOL" "$@" ;;
+esac
