@@ -79,22 +79,20 @@ Variants {
                 }
             }
 
-            sourceComponent: Rectangle {
-                color: Qt.rgba(0, 0, 0, 0.6)
-
-                MatrixRain {
-                    anchors.fill: parent
-                    opacity: 0.8
-                    running: Hypr.monitorFor(win.screen)?.activeWorkspace?.toplevels.values.every(t => t.lastIpcObject?.floating) ?? true
-                }
+            sourceComponent: HackDesktop {
+                running: Hypr.monitorFor(win.screen)?.activeWorkspace?.toplevels.values.every(t => t.lastIpcObject?.floating) ?? true
             }
+        }
+
+        HackIntro {
+            screen: win.modelData
         }
 
         Loader {
             id: clockLoader
 
             asynchronous: true
-            active: Config.background.desktopClock.enabled
+            active: Config.background.desktopClock.enabled && !BiteStyle.rain
 
             anchors.margins: Tokens.padding.extraLargeIncreased
             anchors.leftMargin: Tokens.padding.extraLargeIncreased + Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness)

@@ -83,10 +83,10 @@ PageBase {
         }
 
         ToggleRow {
-            text: qsTr("Matrix rain on the desktop")
-            subtext: qsTr("Super+B turns it on and off too")
+            text: qsTr("Hacker mode")
+            subtext: qsTr("Hacker wallpaper and live panels, also on Super+B")
             checked: BiteStyle.rain
-            onToggled: BiteStyle.save("rain", checked)
+            onToggled: BiteStyle.setHacker(checked)
         }
 
         ToggleRow {

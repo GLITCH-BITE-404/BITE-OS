@@ -109,7 +109,7 @@ PageBase {
             last: true
             icon: "bolt"
             text: qsTr("BITE-OS style")
-            subtext: qsTr("Lock screen, matrix rain, glitch and power buttons")
+            subtext: qsTr("Hacker mode, lock screen, glitch and power buttons")
             onClicked: root.nState.openSubPage(4)
         }
 

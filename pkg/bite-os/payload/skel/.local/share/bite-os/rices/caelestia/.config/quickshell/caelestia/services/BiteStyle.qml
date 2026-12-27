@@ -14,6 +14,8 @@ Singleton {
     property bool holdPower: true
     property bool rain: false
 
+    signal hacked
+
     readonly property bool calm: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool glitchOn: glitch !== "off"
     readonly property real glitchPeak: glitch === "loud" ? 1.0 : 0.6
@@ -39,6 +41,12 @@ Singleton {
         root.rain = o.rain === true;
     }
 
+    function setHacker(on: bool): void {
+        root.save("rain", on);
+        if (on)
+            root.hacked();
+    }
+
     function save(key: string, value: var): void {
         root[key] = value;
         const o = {
@@ -61,7 +69,7 @@ Singleton {
 
     IpcHandler {
         function toggleRain(): void {
-            root.save("rain", !root.rain);
+            root.setHacker(!root.rain);
         }
 
         target: "biteStyle"
