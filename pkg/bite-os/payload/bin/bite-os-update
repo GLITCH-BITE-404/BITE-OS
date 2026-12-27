@@ -25,11 +25,10 @@ exec > >(tee -a "$LOG") 2>&1
 banner
 
 echo "${C_CYAN}==> Checking for updates...${C_RESET}"
-sudo pacman -Sy >/dev/null 2>&1 || true
 if command -v checkupdates >/dev/null 2>&1; then
     PENDING="$(checkupdates 2>/dev/null | wc -l)"
 else
-    PENDING="$(pacman -Qu 2>/dev/null | wc -l)"
+    PENDING="unknown"
 fi
 AURHELPER=""
 for h in paru yay; do command -v "$h" >/dev/null 2>&1 && { AURHELPER="$h"; break; }; done
@@ -44,7 +43,7 @@ rice_update() {
     bite-os-rice-update || true
 }
 
-if [ "${PENDING:-0}" -eq 0 ] && [ -z "$AURHELPER" ]; then
+if [ "$PENDING" = 0 ] && [ -z "$AURHELPER" ]; then
     echo "${C_CYAN}Your system is already up to date.${C_RESET}"
     rice_update
     echo; read -rp "Press Enter to close..."; exit 0
