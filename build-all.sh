@@ -65,6 +65,18 @@ grep -qF 'install -Dm644 cursor/index.theme' pkg/bite-os/PKGBUILD && bad "PKGBUI
 [ -f iso/airootfs/usr/local/bin/bite-os-verify-install ] && grep -qF 'bite-os-verify-install' iso/profiledef.sh \
     && ok "install verify guard" || bad "bite-os-verify-install missing or not executable"
 
+PAY=pkg/bite-os/payload
+[ -s $PAY/hypr/hyprland.lua ] && [ -s $PAY/hypr/loader.lua ] && [ -x $PAY/compat/hyprctl ] \
+    && ok "hyprland config loader" || bad "hyprland loader missing (0.57+ ignores hyprland.conf)"
+if command -v luac >/dev/null; then
+    luac -p $PAY/hypr/*.lua && ok "loader syntax" || bad "loader has a syntax error"
+fi
+find "$SKEL" -name hyprland.lua | grep -q . && bad "skel ships a hyprland.lua (it would override the loader)"
+[ -x $PAY/bin/bite-os-boot-guard ] && [ -s $PAY/systemd/bite-os-boot-guard.service ] && ok "boot guard" || bad "boot guard missing"
+qt_here="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"; qt_repo="$(pacman -Si qt6-base 2>/dev/null | awk '/^Version/{print $3; exit}')"
+[ "${qt_here%%-*}" = "${qt_repo%%-*}" ] && ok "Qt ${qt_here%%-*} matches the repos" \
+    || bad "Qt here is $qt_here but the ISO gets $qt_repo, quickshell would be built for the wrong Qt (sudo pacman -Syu first)"
+
 [ "$FAIL" -ne 0 ] && die "Pre-flight failed."
 echo "${c_g}All checks passed.${c_0}"
 

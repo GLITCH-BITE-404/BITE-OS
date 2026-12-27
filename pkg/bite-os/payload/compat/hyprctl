@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+
+REAL=/usr/bin/hyprctl
+flags=()
+rest=()
+batch=0
+quiet=0
+orig=("$@")
+
+while [ $# -gt 0 ]; do
+    if [ ${#rest[@]} -eq 0 ]; then
+        case "$1" in
+            -i|--instance) flags+=("$1" "${2:-}"); shift; [ $# -gt 0 ] && shift; continue ;;
+            --batch) batch=1; shift; continue ;;
+            -q|--quiet) quiet=1; shift; continue ;;
+            --) shift; continue ;;
+            -*) flags+=("$1"); shift; continue ;;
+        esac
+    elif [ "$1" = "--" ]; then
+        shift; continue
+    fi
+    rest+=("$1")
+    shift
+done
+
+legacy() {
+    case "$1" in
+        "dispatch hl."*|"dispatch function"*|"dispatch bite."*) return 1 ;;
+        "dispatch "*|"keyword "*) return 0 ;;
+    esac
+    return 1
+}
+
+quote() { printf '[=====[%s]=====]' "$1"; }
+
+run_one() {
+    local cmd="$1" kind body code out
+    if legacy "$cmd"; then
+        kind="${cmd%% *}"
+        body="${cmd#* }"
+        body="${body#"${body%%[![:space:]]*}"}"
+        if [ "$kind" = dispatch ]; then
+            code="return bite.dispatch($(quote "$body"))"
+        else
+            code="bite.keyword($(quote "${body%% *}"), $(quote "$([[ "$body" == *" "* ]] && printf '%s' "${body#* }")"))"
+        fi
+        out="$("$REAL" "${flags[@]}" eval "$code")"
+        [[ "$out" == "eval is only supported"* ]] && exec "$REAL" "${orig[@]}"
+        [ "$quiet" = 1 ] || printf '%s\n' "$out"
+        [ "$out" = ok ]
+    else
+        out="$("$REAL" "${flags[@]}" --batch "$cmd")"
+        [ "$quiet" = 1 ] || printf '%s\n' "$out"
+    fi
+}
+
+all="${rest[*]}"
+
+if [ "$batch" = 0 ]; then
+    legacy "$all" || exec "$REAL" "${orig[@]}"
+    run_one "$all"
+    exit
+fi
+
+[[ "$all" =~ (^|\;)[[:space:]]*(dispatch|keyword)[[:space:]] ]] || exec "$REAL" "${orig[@]}"
+IFS=';' read -r -d '' -a parts <<< "$all" || true
+status=0
+for p in "${parts[@]}"; do
+    p="${p#"${p%%[![:space:]]*}"}"
+    p="${p%"${p##*[![:space:]]}"}"
+    [ -n "$p" ] || continue
+    run_one "$p" || status=1
+done
+exit $status

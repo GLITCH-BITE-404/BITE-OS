@@ -8,7 +8,7 @@ url="https://tiktok.com/@glitch_bite404"
 license=('GPL3')
 
 depends=(
-    'hyprland' 'quickshell-git>=0.3.2' 'sddm' 'plymouth' 'matugen' 'awww'
+    'hyprland>=0.56' 'quickshell-git>=0.3.2' 'sddm' 'plymouth' 'matugen' 'awww'
     'fastfetch' 'kitty' 'nwg-dock-hyprland' 'xdg-desktop-portal-hyprland'
     'caelestia-shell>=2.5.0' 'libcava>=1.0.0' 'qt6-m3shapes-git'
     'serpantinum-core>=0.10.0' 'serpantinum-audio>=0.4.1' 'serpantinum-gamma>=0.7.1'
@@ -33,6 +33,15 @@ package() {
     install -m755 bin/bite-os-update         "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-rice-update    "$pkgdir/usr/bin/"
     install -m755 bin/bite-toys              "$pkgdir/usr/bin/"
+    install -m755 bin/bite-os-boot-guard     "$pkgdir/usr/bin/"
+    install -m755 bin/bite-os-fix-hyprland   "$pkgdir/usr/bin/"
+
+    install -Dm644 systemd/bite-os-boot-guard.service "$pkgdir/usr/lib/systemd/system/bite-os-boot-guard.service"
+
+    install -Dm644 hypr/hyprland.lua  "$pkgdir/etc/xdg/hypr/hyprland.lua"
+    install -Dm644 hypr/loader.lua    "$pkgdir/usr/share/bite-os/hypr/loader.lua"
+    install -Dm644 hypr/fallback.conf "$pkgdir/usr/share/bite-os/hypr/fallback.conf"
+    install -Dm755 compat/hyprctl     "$pkgdir/usr/lib/bite-os/compat/hyprctl"
 
     install -d "$pkgdir/usr/share/bite-os/toys"
     cp -a toys/. "$pkgdir/usr/share/bite-os/toys/"

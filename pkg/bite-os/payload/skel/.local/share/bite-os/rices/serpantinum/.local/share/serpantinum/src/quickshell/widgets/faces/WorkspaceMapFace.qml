@@ -146,7 +146,7 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Hyprland.dispatch("workspace " + tile.wsId)
+                            onClicked: Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = \"" + tile.wsId + "\" })" : "workspace " + tile.wsId)
                         }
                     }
                 }

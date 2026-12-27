@@ -376,6 +376,33 @@ if [ ! -s /etc/skel/.config/hypr/hyprland.conf ]; then
     exit 1
 fi
 
+for f in /etc/xdg/hypr/hyprland.lua /usr/share/bite-os/hypr/loader.lua /usr/share/bite-os/hypr/fallback.conf /usr/lib/bite-os/compat/hyprctl /usr/bin/bite-os-boot-guard; do
+    [ -s "$f" ] || { echo "[customize_airootfs] FATAL: missing $f" >&2; exit 1; }
+done
+[ ! -e /etc/skel/.config/hypr/hyprland.lua ] || { echo "[customize_airootfs] FATAL: /etc/skel has a hyprland.lua, it would replace the BITE-OS config" >&2; exit 1; }
+
+verify_hypr() {
+    local home="$1" t out
+    t="$(mktemp -d)"
+    cp -a "$home/.config" "$t/"
+    mkdir -p "$t/run"
+    chown -R bite:bite "$t"
+    chmod 700 "$t" "$t/run"
+    out="$(runuser -u bite -- env -i PATH=/usr/bin HOME="$t" XDG_RUNTIME_DIR="$t/run" BITE_HYPR_STRICT=1 timeout 60 /usr/bin/Hyprland --verify-config 2>&1)"
+    local rc=$?
+    rm -rf "$t"
+    [ "$rc" -eq 0 ] && return 0
+    printf '%s\n' "$out" | tail -20 >&2
+    return 1
+}
+HYPR_VER="$(pacman -Q hyprland)"
+for h in /etc/skel /etc/skel/.local/share/bite-os/rices/serpantinum /etc/skel/.local/share/bite-os/rices/caelestia; do
+    verify_hypr "$h" || { echo "[customize_airootfs] FATAL: $HYPR_VER does not accept the config in $h, the desktop would come up empty" >&2; exit 1; }
+    echo "[customize_airootfs] $HYPR_VER accepts $h"
+done
+
+systemctl enable bite-os-boot-guard.service || { echo "[customize_airootfs] FATAL: could not enable the boot guard" >&2; exit 1; }
+
 if ls /usr/lib/libboost_python314.so.1.89.0 >/dev/null 2>&1; then
     ldconfig
     echo "[customize_airootfs] Boost 1.89 compat libs present; ldconfig refreshed"

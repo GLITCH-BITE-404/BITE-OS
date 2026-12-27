@@ -1,0 +1,119 @@
+#!/bin/bash
+set -uo pipefail
+[[ $EUID -eq 0 ]] || { echo "bite-os-boot-guard: run as root"; exit 2; }
+CHECK_ONLY=0; [[ "${1:-}" == "--check" ]] && CHECK_ONLY=1
+if [[ -d /run/archiso ]] || grep -qE '(^| )archiso(basedir|label)=' /proc/cmdline 2>/dev/null; then
+    echo "[bite-os-boot-guard] live session — nothing to guard"; exit 0
+fi
+log() { echo "[bite-os-boot-guard] $*"; command -v systemd-cat >/dev/null 2>&1 && echo "$*" | systemd-cat -t bite-os-boot-guard -p info; }
+broken=0; repaired=0
+
+for mp in /boot /efi /boot/efi; do
+    awk -v m="$mp" '$1 !~ /^#/ && $2 == m {f=1} END {exit !f}' /etc/fstab 2>/dev/null || continue
+    mountpoint -q "$mp" && continue
+    if (( CHECK_ONLY )); then log "BROKEN: $mp is in fstab but not mounted"; broken=1; continue; fi
+    mount "$mp" && log "mounted $mp" || { log "FATAL: cannot mount $mp — not touching anything"; exit 1; }
+done
+
+LOADER="" ESP=""
+for c in /boot /efi /boot/efi; do
+    if [[ -d "$c/loader/entries" && -e "$c/EFI/systemd/systemd-bootx64.efi" ]]; then LOADER=sdboot; ESP=$c; break; fi
+done
+[[ -z "$LOADER" && -f /boot/grub/grub.cfg ]] && LOADER=grub
+
+shopt -s nullglob
+declare -a fixed_bases=()
+for preset in /etc/mkinitcpio.d/*.preset; do
+    base=$(basename "$preset" .preset)
+    pacman -Qq "$base" >/dev/null 2>&1 || continue
+    moddir=""
+    for pb in /usr/lib/modules/*/pkgbase; do
+        [[ "$(<"$pb")" == "$base" && -f "${pb%/pkgbase}/vmlinuz" ]] && { moddir=${pb%/pkgbase}; break; }
+    done
+    [[ -n "$moddir" ]] || { log "$base: no modules dir with a vmlinuz — skipping"; continue; }
+    kver=${moddir##*/}
+
+    IFS='|' read -r kimg image uki conf < <(
+        ALL_kver="" ALL_config="" default_image="" default_uki=""
+        . "$preset" >/dev/null 2>&1
+        echo "${ALL_kver}|${default_image}|${default_uki}|${ALL_config:-}")
+    [[ -n "$kimg" ]] || kimg="/boot/vmlinuz-$base"
+
+    ok=1
+    if [[ -n "$uki" ]]; then
+        [[ -s "$uki" ]] || { log "$base: UKI $uki missing"; ok=0; }
+    else
+        { [[ -s "$kimg" ]] && cmp -s "$kimg" "$moddir/vmlinuz"; } || { log "$base: $kimg missing or not matching $kver"; ok=0; }
+        [[ -n "$image" && ! -s "$image" ]] && { log "$base: $image missing"; ok=0; }
+    fi
+    if (( ok )); then
+        if [[ $LOADER == sdboot ]] && ! grep -qsE "^\s*linux\s+/?$(basename "$kimg")\s*$" "$ESP"/loader/entries/*.conf; then
+            log "$base: no systemd-boot entry"; broken=1; fixed_bases+=("$base")
+        fi
+        continue
+    fi
+    broken=1
+    (( CHECK_ONLY )) && continue
+
+    log "repairing $base ($kver)"
+    if [[ -n "$uki" ]]; then
+        mkinitcpio -p "$base" >/dev/null 2>&1 && { repaired=1; fixed_bases+=("$base"); } || log "WARNING: mkinitcpio -p $base failed"
+        continue
+    fi
+    tmp=$(mktemp "${image:-/boot/initramfs-$base.img}.guard.XXXXXX") || { log "cannot create temp file"; continue; }
+    args=(-k "$moddir/vmlinuz" -g "$tmp")
+    [[ -n "$conf" ]] && args+=(-c "$conf")
+    if mkinitcpio "${args[@]}" >/dev/null 2>&1 && [[ -s "$tmp" ]]; then
+        install -Dm644 "$moddir/vmlinuz" "$kimg"
+        mv -f "$tmp" "${image:-/boot/initramfs-$base.img}"
+        repaired=1; fixed_bases+=("$base")
+        log "$base: restored $kimg + initramfs"
+    else
+        rm -f "$tmp"
+        log "WARNING: initramfs build for $base failed — left existing files alone"
+    fi
+done
+
+if (( ! CHECK_ONLY )) && (( ${#fixed_bases[@]} )); then
+    case $LOADER in
+        sdboot)
+            if command -v sdboot-manage >/dev/null 2>&1; then
+                sdboot-manage autogen >/dev/null 2>&1 || log "WARNING: sdboot-manage autogen failed"
+            fi
+            for base in "${fixed_bases[@]}"; do
+                grep -qsE "^\s*linux\s+/?vmlinuz-$base\s*$" "$ESP"/loader/entries/*.conf && continue
+                opts=$(cat /etc/kernel/cmdline 2>/dev/null)
+                [[ -n "$opts" ]] || opts=$(grep -hm1 '^options' "$ESP"/loader/entries/*.conf 2>/dev/null | sed 's/^options[[:space:]]*//')
+                [[ -n "$opts" ]] || { log "WARNING: no kernel options known — cannot write an entry for $base"; continue; }
+                {
+                    echo "title   BITE-OS // $base"
+                    echo "linux   /vmlinuz-$base"
+                    [[ -f "$ESP/intel-ucode.img" ]] && echo "initrd  /intel-ucode.img"
+                    [[ -f "$ESP/amd-ucode.img" ]] && echo "initrd  /amd-ucode.img"
+                    echo "initrd  /initramfs-$base.img"
+                    echo "options $opts"
+                } > "$ESP/loader/entries/$base.conf"
+                log "wrote missing entry $base.conf"
+            done
+            for f in /usr/bin/bite-os-fix-boot /usr/local/bin/bite-os-fix-boot; do
+                [[ -x $f ]] && { "$f" >/dev/null 2>&1; break; }
+            done ;;
+        grub)
+            grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 && log "grub.cfg regenerated" \
+                || log "WARNING: grub-mkconfig failed" ;;
+    esac
+    sync
+fi
+
+if [[ $LOADER == sdboot && ! -s "$ESP/EFI/systemd/systemd-bootx64.efi" ]]; then
+    log "BROKEN: systemd-boot binary missing from $ESP (not auto-fixed by design: run 'sudo bootctl install')"
+    broken=1
+fi
+if (( CHECK_ONLY )); then
+    (( broken )) && { log "boot is BROKEN (run: sudo bite-os-boot-guard)"; exit 1; }
+    log "boot OK ($LOADER)"; exit 0
+fi
+if (( repaired )); then log "repair done ($LOADER)"
+elif (( broken )); then log "issues found, see above"
+else log "boot OK (${LOADER:-unknown loader})"; fi
+exit 0

@@ -1,0 +1,17 @@
+[Unit]
+Description=BITE-OS boot guard (restores missing kernels/initramfs)
+RequiresMountsFor=/boot /boot/efi /efi
+DefaultDependencies=no
+After=local-fs.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bite-os-boot-guard
+ExecStop=/usr/bin/bite-os-boot-guard
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target
