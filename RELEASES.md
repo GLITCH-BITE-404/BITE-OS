@@ -2,6 +2,13 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.39 (20261227)
+
+Fixed:
+- Tapping `SUPER` didn't open the launcher on caelestia with Hyprland 0.56
+- `SUPER+W` on caelestia opened an empty workspace instead of the wallpaper picker
+- The keybind table in the README was wrong for caelestia
+
 ## 1.1.38 (20261227)
 
 Added:

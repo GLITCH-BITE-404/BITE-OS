@@ -16,9 +16,9 @@ My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way t
 
 </div>
 
-## Latest: 1.1.38 (20261227)
+## Latest: 1.1.39 (20261227)
 
-Hyprland 0.57 stopped reading `hyprland.conf`, which broke every rice out there including this one. 1.1.38 makes BITE-OS work on it without touching your config files. It also restarts the shell if it crashes and repairs a missing kernel on new installs. Full list is in [RELEASES.md](RELEASES.md).
+Hyprland 0.57 stopped reading `hyprland.conf`, which broke every rice out there including this one. BITE-OS works on it since 1.1.38, without touching your config files. It also restarts the shell if it crashes and repairs a missing kernel on new installs. Full list is in [RELEASES.md](RELEASES.md).
 
 If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [Updating](#updating).
 

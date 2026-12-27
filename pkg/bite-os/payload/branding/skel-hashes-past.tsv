@@ -5,6 +5,8 @@
 001e439271dc62d9dddba4dac403a04a16dbd860	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/nexus/pages/DotsAutoSavesPage.qml
 001e95de4d6591e1eccfee1da5dd34638dfe5d34	.config/quickshell/caelestia/components/images/CachingIconImage.qml
 001e95de4d6591e1eccfee1da5dd34638dfe5d34	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/components/images/CachingIconImage.qml
+002605687c9f2f3e5da23c2cd1b49a17d75ffbd2	.config/hypr/hyprland/keybinds.conf
+002605687c9f2f3e5da23c2cd1b49a17d75ffbd2	.local/share/bite-os/rices/caelestia/.config/hypr/hyprland/keybinds.conf
 0043cd4dce2073b742805bfc61abea829fa483dc	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/syspanel/SystemPanelSliders.qml
 004c1f33c348d99ea18163f1b808296cca81287b	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/guide/display/qmldir
 005775947f2132c52bc71df8d0cc61c8c9db4f83	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/WidgetSavesFace.qml
@@ -353,6 +355,8 @@
 162a53a12e489f89d13d0e18a96d196fdec717a5	.local/share/bite-os/rices/caelestia/.config/quickshell/ilyamiro-shell/Lock.qml
 162a53a12e489f89d13d0e18a96d196fdec717a5	.local/share/bite-os/rices/ilyamiro/.config/hypr/scripts/quickshell/Lock.qml
 163fa76b15777af08319f1661b72852492ec177e	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/bar/faces/workspaces/SidePacmanFace.qml
+1645947a4d27e4ce0450ea1da774d886d8a3657d	.config/quickshell/caelestia/modules/launcher/Content.qml
+1645947a4d27e4ce0450ea1da774d886d8a3657d	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/launcher/Content.qml
 1660ef6e30c44e6fe37336aaf48ffe15d51cf878	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/scripts/migrate_niri_overview.sh
 1666da3dfa87ab0abede2a209f33db69ec0b3100	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/reusables/display/SettledCanvas.qml
 168c2cda09adffc63165a2cb20448f19cb9e6967	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/singletons/theme/AppTheming.qml
@@ -2274,6 +2278,8 @@
 8308f98121ce157be4e28d2a8e69fef0b7f77526	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/BatteryMonitor.qml
 8331813d9087b36d5768ea82b460202430afd597	.config/quickshell/caelestia/utils/NetworkConnection.qml
 8331813d9087b36d5768ea82b460202430afd597	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/utils/NetworkConnection.qml
+835221abbcf0383746e4b224240c2cdf6e8d9387	.config/quickshell/caelestia/modules/Shortcuts.qml
+835221abbcf0383746e4b224240c2cdf6e8d9387	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/Shortcuts.qml
 836e55949cf3e4801d6aedd6133080c101d8c0de	.config/hypr/templates/env.conf.template
 836e55949cf3e4801d6aedd6133080c101d8c0de	.local/share/bite-os/rices/caelestia/.config/hypr/templates/env.conf.template
 836e55949cf3e4801d6aedd6133080c101d8c0de	.local/share/bite-os/rices/ilyamiro/.config/hypr/templates/env.conf.template
@@ -3352,6 +3358,8 @@ bab16205eef751e418d5fb8dc07c6a87f9580f7d	.local/share/bite-os/rices/serpantinum/
 baca115ea4149dc47790bca647f3f83005cb8a91	.config/quickshell/caelestia/modules/bar/popouts/Bluetooth.qml
 baca115ea4149dc47790bca647f3f83005cb8a91	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/bar/popouts/Bluetooth.qml
 bae585100a43443e865ece79da624226b2f983e0	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/shaders/effects/lock_drop.frag
+bb3749b76517b1a1e31f02b8c366138e6efccb69	.config/quickshell/caelestia/components/ScreenState.qml
+bb3749b76517b1a1e31f02b8c366138e6efccb69	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/components/ScreenState.qml
 bb390c3e500d322b9b2d1e1119b6bb2813637270	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/network/LoadingDots.qml
 bb4c08beb16deaf66643d9379e42686dc26437ba	.config/hypr/scripts/volume_listener.sh
 bb4c08beb16deaf66643d9379e42686dc26437ba	.local/share/bite-os/rices/caelestia/.config/hypr/scripts/volume_listener.sh
