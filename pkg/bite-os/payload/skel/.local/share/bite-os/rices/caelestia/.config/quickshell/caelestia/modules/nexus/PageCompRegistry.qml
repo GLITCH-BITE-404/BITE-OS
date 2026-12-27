@@ -187,6 +187,12 @@ QtObject {
                 Component {
                     DotsAutoSavesPage {}
                 }
+                Component {
+                    DotsSharePage {}
+                }
+                Component {
+                    DotsStylePage {}
+                }
             }
         },
 

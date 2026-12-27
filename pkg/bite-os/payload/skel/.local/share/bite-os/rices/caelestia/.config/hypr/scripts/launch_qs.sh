@@ -14,3 +14,13 @@ if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
 fi
 
 setsid -f qs -c caelestia -n -d >/dev/null 2>&1
+
+(
+    for _ in 1 2 3 4 5 6 7 8; do
+        sleep 1
+        pgrep -x "mako|swaync|dunst" >/dev/null || continue
+        systemctl --user stop mako.service swaync.service dunst.service >/dev/null 2>&1
+        pkill -x "mako|swaync|dunst"
+    done
+) >/dev/null 2>&1 </dev/null &
+disown

@@ -12,7 +12,15 @@ LOG="/tmp/dots-switch.log"
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >> "$LOG"; }
 
 notify() {
+    busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 || return 0
     notify-send -a "$APP" -i "applications-graphics" "$1" "$2" 2>/dev/null || true
+}
+free_notifications() {
+    systemctl --user stop mako.service swaync.service dunst.service >/dev/null 2>&1
+    pkill -x mako 2>/dev/null
+    pkill -x swaync 2>/dev/null
+    pkill -x dunst 2>/dev/null
+    return 0
 }
 
 SWAP_LOCK="${STATE_DIR}/dots-switch.lock"
@@ -243,6 +251,7 @@ swap_to() {
     else
         log "step 6: ${target} shell painted after $((waited / 10))s"
     fi
+    free_notifications
     sleep 2
 
     if [[ "$target" == "caelestia" ]]; then

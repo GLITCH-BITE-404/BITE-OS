@@ -7,6 +7,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.controls
+import qs.components.biteos
 import qs.services
 import qs.utils
 
@@ -19,12 +20,32 @@ Column {
     rightPadding: CUtils.clamp(padding - Config.border.thickness, 0, padding)
     spacing: Tokens.spacing.large
 
+    layer.enabled: glitch.active
+    layer.effect: glitch.effect
+
+    Component.onCompleted: glitch.burst(1.0, 120)
+
+    GlitchBurst {
+        id: glitch
+    }
+
+    SessionButton {
+        id: lock
+
+        icon: "lock"
+        hold: 0
+        command: ["loginctl", "lock-session"]
+
+        KeyNavigation.down: logout
+    }
+
     SessionButton {
         id: logout
 
         icon: Config.session.icons.logout
         command: Config.session.commands.logout
 
+        KeyNavigation.up: lock
         KeyNavigation.down: shutdown
 
         Component.onCompleted: forceActiveFocus()
@@ -44,6 +65,8 @@ Column {
 
         icon: Config.session.icons.shutdown
         command: Config.session.commands.shutdown
+        hold: 1400
+        danger: true
 
         KeyNavigation.up: logout
         KeyNavigation.down: hibernate
@@ -84,6 +107,11 @@ Column {
         id: button
 
         required property list<string> command
+        property int hold: 900
+        property bool danger: false
+        property bool fired: false
+        property real fill: 0
+        readonly property bool needsHold: BiteStyle.holdPower && hold > 0
 
         function exec(): void {
             if (!SessionManager.exec(command))
@@ -98,7 +126,64 @@ Column {
         inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
         radius: pressed ? Tokens.rounding.medium : activeFocus ? Tokens.rounding.extraLarge : Tokens.rounding.largeIncreased
         font: Tokens.font.icon.builders.large.scale(1.3).build()
-        onClicked: exec()
+        onClicked: {
+            if (!needsHold)
+                exec();
+            else if (!fired)
+                Toaster.toast(qsTr("Hold the button"), qsTr("Keep it pressed until it fills up"), "touch_app");
+        }
+        onPressedChanged: {
+            if (!needsHold)
+                return;
+            if (pressed) {
+                fired = false;
+                drain.stop();
+                charge.restart();
+            } else {
+                charge.stop();
+                drain.restart();
+            }
+        }
+
+        Item {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: parent.height * button.fill
+            clip: true
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: button.height
+                radius: button.radius
+                color: button.danger ? Colours.palette.m3error : Colours.palette.m3primary
+                opacity: 0.55
+            }
+        }
+
+        NumberAnimation {
+            id: charge
+
+            target: button
+            property: "fill"
+            to: 1
+            duration: button.hold
+            onFinished: {
+                button.fired = true;
+                button.exec();
+            }
+        }
+
+        NumberAnimation {
+            id: drain
+
+            target: button
+            property: "fill"
+            to: 0
+            duration: 250
+        }
 
         Keys.onEnterPressed: exec()
         Keys.onReturnPressed: exec()

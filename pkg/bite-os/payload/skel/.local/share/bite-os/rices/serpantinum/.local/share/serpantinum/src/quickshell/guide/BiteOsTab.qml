@@ -99,12 +99,17 @@ Item {
         property string label: ""
         stdout: StdioCollector {
             onStreamFinished: {
-                void this.text;
                 biteTabRoot.busy = false;
-                biteTabRoot.statusLine = actionProc.label + " — done";
+                biteTabRoot.statusLine = this.text.trim().endsWith("BITE_OK") ? actionProc.label : "That didn't work, nothing was changed";
                 biteTabRoot.refresh();
             }
         }
+    }
+
+    function loadSave(from) {
+        biteTabRoot.statusLine = "Loading… the shell restarts in a moment";
+        Quickshell.execDetached(["setsid", "-f", "bash", "-c",
+            from + " ~/.config/glitch/bin/dots-switch.sh \"$(cat ~/.local/share/bite-os/rices/.active)\" >/dev/null 2>&1"]);
     }
 
     function runAction(label, cmd) {
@@ -112,7 +117,7 @@ Item {
         biteTabRoot.busy = true;
         biteTabRoot.statusLine = label + " …";
         actionProc.label = label;
-        actionProc.command = ["bash", "-c", cmd];
+        actionProc.command = ["bash", "-c", "{ " + cmd + "\n} 2>&1 && echo BITE_OK"];
         actionProc.running = true;
     }
 
@@ -172,7 +177,7 @@ Item {
         }
 
         Text {
-            text: "Save keeps your keybinds, theme and layout in the vault. Without it a rice swap reverts them."
+            text: "A save is a copy of your desktop's settings: keybinds, bar, theme, widgets and lock screen. It does not include your personal files, your apps, or which wallpaper is set."
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             font.family: ThemeBackend.fontFamily
@@ -193,7 +198,7 @@ Item {
         FillButton {
             Layout.fillWidth: true
             Layout.preferredHeight: rootObj.s(38)
-            buttonText: "Save this rice"
+            buttonText: "Save my desktop"
             buttonIcon: "󰆓"
             accentColor: ThemeBackend.green
             baseColor: ThemeBackend.surface0
@@ -207,7 +212,7 @@ Item {
             onTriggered: {
                 let lbl = biteTabRoot.saveLabel.replace(/'/g, "'\\''");
                 let m = lbl.trim() !== "" ? (" -m '" + lbl + "'") : "";
-                biteTabRoot.runAction("Saved rice",
+                biteTabRoot.runAction("Saved",
                     "~/.config/glitch/bin/rice save \"$(cat ~/.local/share/bite-os/rices/.active)\"" + m + " --force");
                 biteTabRoot.saveLabel = "";
             }
@@ -216,7 +221,7 @@ Item {
         FillButton {
             Layout.fillWidth: true
             Layout.preferredHeight: rootObj.s(38)
-            buttonText: "Roll back last swap"
+            buttonText: "Go back to my last save"
             buttonIcon: "󰕌"
             accentColor: ThemeBackend.peach
             baseColor: ThemeBackend.surface0
@@ -227,12 +232,11 @@ Item {
             textFontSize: rootObj.s(12)
             iconFontSize: rootObj.s(16)
             fillDuration: 1400
-            onTriggered: biteTabRoot.runAction("Rolled back",
-                "~/.config/glitch/bin/rice rollback")
+            onTriggered: biteTabRoot.loadSave("DOTS_FROM_VAULT=1")
         }
 
         Text {
-            text: "Saved states"
+            text: "My saves"
             font.family: ThemeBackend.fontFamily
             font.weight: Font.Bold
             font.pixelSize: rootObj.s(13)
@@ -298,7 +302,7 @@ Item {
                                 }
                             }
                             Text {
-                                text: model.iscur ? (model.swhen + "   live in the vault now") : (model.swhen + "   " + model.sid)
+                                text: model.iscur ? (model.swhen + "   your last save") : (model.swhen + "   " + model.sid)
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: rootObj.s(10)
                                 color: ThemeBackend.subtext0
@@ -309,15 +313,14 @@ Item {
                             visible: !model.iscur
                             Layout.preferredWidth: rootObj.s(92)
                             Layout.preferredHeight: rootObj.s(30)
-                            buttonText: "Restore"
+                            buttonText: "Load"
                             buttonIcon: "󰕌"
                             textFontSize: rootObj.s(11)
                             iconFontSize: rootObj.s(13)
                             cornerRadius: ThemeBackend.borderRadius
                             accentColor: ThemeBackend.surface0
                             textColor: ThemeBackend.peach
-                            onTriggered: biteTabRoot.runAction("Restored " + model.sid,
-                                "~/.config/glitch/bin/rice restore '" + model.sid + "'")
+                            onTriggered: biteTabRoot.loadSave("DOTS_SRC=\"$HOME/.local/share/bite-os/rices/_replaced/" + model.sid + "\"")
                         }
 
                         ClickButton {
@@ -347,7 +350,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 0
                 Text {
-                    text: "Keep this many snapshots"
+                    text: "Keep this many old saves"
                     font.family: ThemeBackend.fontFamily
                     font.pixelSize: rootObj.s(12)
                     color: ThemeBackend.text
@@ -391,7 +394,7 @@ Item {
         }
 
         Text {
-            text: "Switch rice"
+            text: "Switch desktop"
             font.family: ThemeBackend.fontFamily
             font.weight: Font.Bold
             font.pixelSize: rootObj.s(13)

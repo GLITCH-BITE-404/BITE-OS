@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
 import qs.components.containers
+import qs.components.biteos
 import qs.services
 import qs.utils
 
@@ -60,6 +61,32 @@ Variants {
                 anchors.fill: parent
                 screen: win.modelData
                 wallpaper: wallpaper
+            }
+        }
+
+        Loader {
+            id: rainLoader
+
+            property real shown: BiteStyle.rain ? 1 : 0
+
+            anchors.fill: parent
+            active: shown > 0
+            opacity: shown
+
+            Behavior on shown {
+                NumberAnimation {
+                    duration: 400
+                }
+            }
+
+            sourceComponent: Rectangle {
+                color: Qt.rgba(0, 0, 0, 0.6)
+
+                MatrixRain {
+                    anchors.fill: parent
+                    opacity: 0.8
+                    running: Hypr.monitorFor(win.screen)?.activeWorkspace?.toplevels.values.every(t => t.lastIpcObject?.floating) ?? true
+                }
             }
         }
 

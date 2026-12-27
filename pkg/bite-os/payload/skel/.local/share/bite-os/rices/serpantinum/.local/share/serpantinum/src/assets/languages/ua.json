@@ -54,8 +54,9 @@
       "notifications_main": "Сповіщення",
       "notifications_styles": "Стилі",
       "biteos": "BITE-OS",
-      "biteos_vault": "Vault",
+      "biteos_vault": "Save & go back",
       "biteos_autosaves": "Auto saves",
+      "biteos_share": "Share",
       "keybinds": "Keybinds",
       "bitewidgets": "BITE Widgets",
       "bitestyle": "BITE-OS Style"

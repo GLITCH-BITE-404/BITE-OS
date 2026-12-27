@@ -77,9 +77,8 @@ Item {
         property string label: ""
         stdout: StdioCollector {
             onStreamFinished: {
-                void this.text;
                 autoRoot.busy = false;
-                autoRoot.statusLine = actionProc.label + " — done";
+                autoRoot.statusLine = this.text.trim().endsWith("BITE_OK") ? actionProc.label : "That didn't work, nothing was changed";
                 autoRoot.refresh();
             }
         }
@@ -90,7 +89,7 @@ Item {
         autoRoot.busy = true;
         autoRoot.statusLine = label + " …";
         actionProc.label = label;
-        actionProc.command = ["bash", "-c", cmd];
+        actionProc.command = ["bash", "-c", "{ " + cmd + "\n} 2>&1 && echo BITE_OK"];
         actionProc.running = true;
     }
 
@@ -113,8 +112,8 @@ Item {
         }
 
         Text {
-            text: "Copies taken automatically: how each rice was when you last left it, and a copy before every switch. "
-                + "Load one to go back to it, or save it to the vault to make it that rice's known-good fallback."
+            text: "Copies made for you: how each desktop was when you last left it, and one before every switch. "
+                + "Load puts it on your screen. Keep makes it your last save."
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             font.family: ThemeBackend.fontFamily
@@ -219,7 +218,7 @@ Item {
                             visible: row.known
                             Layout.preferredWidth: rootObj.s(row.confirming ? 104 : 96)
                             Layout.preferredHeight: rootObj.s(30)
-                            buttonText: row.confirming ? "Replace?" : "To vault"
+                            buttonText: row.confirming ? "Replace?" : "Keep"
                             buttonIcon: "󰆓"
                             textFontSize: rootObj.s(11)
                             iconFontSize: rootObj.s(13)
@@ -229,7 +228,7 @@ Item {
                             onTriggered: {
                                 if (!row.confirming) { autoRoot.confirmDir = model.dir; return; }
                                 autoRoot.confirmDir = "";
-                                autoRoot.runAction("Saved to vault as " + model.rice,
+                                autoRoot.runAction("Saved as your " + model.rice,
                                     "~/.config/glitch/bin/rice promote " + autoRoot.shq(model.dir) + " " + autoRoot.shq(model.rice)
                                     + " -m " + autoRoot.shq("from auto save " + model.swhen));
                             }

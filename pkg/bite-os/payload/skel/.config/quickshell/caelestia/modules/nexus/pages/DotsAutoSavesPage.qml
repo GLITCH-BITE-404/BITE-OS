@@ -83,7 +83,7 @@ PageBase {
             stdout: StdioCollector {
                 onStreamFinished: {
                     root.busy = false;
-                    root.statusLine = action.label + " — done";
+                    root.statusLine = text.trim().endsWith("BITE_OK") ? action.label : qsTr("That didn't work, nothing was changed");
                     root.refresh();
                 }
             }
@@ -92,7 +92,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.medium
-            text: root.statusLine || qsTr("Copies taken automatically: how each rice was when you last left it, and a copy before every switch. Load one to go back to it, or save it to the vault to make it that rice's known-good fallback.")
+            text: root.statusLine || qsTr("Copies made for you: how each desktop was when you last left it, and one before every switch. Load puts it on your screen. Keep makes it your last save.")
             color: root.statusLine ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
             wrapMode: Text.WordWrap
         }
@@ -180,7 +180,7 @@ PageBase {
                     IconTextButton {
                         visible: copyRow.known
                         icon: "save"
-                        text: copyRow.confirming ? qsTr("Replace?") : qsTr("To vault")
+                        text: copyRow.confirming ? qsTr("Replace?") : qsTr("Keep")
                         type: copyRow.confirming ? IconTextButton.Filled : IconTextButton.Tonal
                         disabled: root.busy
                         onClicked: {
@@ -190,11 +190,11 @@ PageBase {
                             }
                             root.confirmDir = "";
                             root.busy = true;
-                            action.label = qsTr("Saved to vault as %1").arg(copyRow.modelData.rice);
+                            action.label = qsTr("Saved as your %1").arg(copyRow.modelData.rice);
                             root.statusLine = action.label + " …";
                             action.command = ["bash", "-c",
                                 "~/.config/glitch/bin/rice promote " + root.shq(copyRow.modelData.dir) + " "
-                                + root.shq(copyRow.modelData.rice) + " -m " + root.shq("from auto save " + copyRow.modelData.when)];
+                                + root.shq(copyRow.modelData.rice) + " -m " + root.shq("from auto save " + copyRow.modelData.when) + " && echo BITE_OK"];
                             action.running = true;
                         }
                     }

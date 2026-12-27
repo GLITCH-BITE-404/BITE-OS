@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
 import qs.components.images
+import qs.components.biteos
 import qs.services
 
 WlSessionLockSurface {
@@ -65,6 +66,9 @@ WlSessionLockSurface {
                 property: "opacity"
                 to: 0
                 type: Anim.StandardLarge
+            }
+            PauseAnimation {
+                duration: BiteStyle.lockStyle === "plain" ? 0 : 560
             }
             SequentialAnimation {
                 PauseAnimation {
@@ -213,6 +217,12 @@ WlSessionLockSurface {
         }
     }
 
+    MatrixRain {
+        anchors.fill: parent
+        visible: BiteStyle.lockStyle === "matrix"
+        opacity: background.opacity * 0.6
+    }
+
     Item {
         id: lockContent
 
@@ -275,5 +285,10 @@ WlSessionLockSurface {
             opacity: 0
             scale: 0
         }
+    }
+
+    LockLayer {
+        failed: root.pam.state === Pam.Failed || root.pam.state === Pam.MaxTries
+        unlocking: root.unlocking
     }
 }

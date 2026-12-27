@@ -396,6 +396,15 @@ def main():
         _, look, wall = open_look(args[0])
         print(f"{look['name']}, a look for {look['desktop']}")
         print("Changes: " + ", ".join(describe(look, wall is not None)))
+    elif cmd == "list" and len(args) == 1:
+        files = sorted(Path(args[0]).glob("*.bitelook"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]
+        for f in files:
+            try:
+                _, look, wall = open_look(f)
+            except Problem:
+                continue
+            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(look, wall is not None))]))
+        print("UNDO\t" + ("1" if (LOOKS / "before.json").exists() else "0"))
     elif cmd == "try" and len(args) == 1:
         try_look(args[0])
     elif cmd == "undo":

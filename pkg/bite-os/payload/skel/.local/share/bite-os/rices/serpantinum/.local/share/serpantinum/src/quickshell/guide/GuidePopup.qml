@@ -809,8 +809,9 @@ Item {
             separatorBefore: true,
             file: "BiteOsTab.qml",
             subtabs: [
-                { id: "BiteVault", key: "biteos_vault", name: "Vault", icon: "󰆓", file: "BiteOsTab.qml" },
-                { id: "BiteAutoSaves", key: "biteos_autosaves", name: "Auto saves", icon: "󰁯", file: "BiteAutoSavesTab.qml" }
+                { id: "BiteVault", key: "biteos_vault", name: "Save & go back", icon: "󰆓", file: "BiteOsTab.qml" },
+                { id: "BiteAutoSaves", key: "biteos_autosaves", name: "Auto saves", icon: "󰁯", file: "BiteAutoSavesTab.qml" },
+                { id: "BiteShare", key: "biteos_share", name: "Share", icon: "󰒖", file: "BiteShareTab.qml" }
             ]
         },
         { id: "Keybinds", key: "keybinds", name: "Keybinds", icon: "󰌌", file: "KeybindsTab.qml" },

@@ -11,6 +11,15 @@ import qs.modules.nexus
 Singleton {
     id: root
 
+    property var toggled: null
+
+    function toggle(): void {
+        if (toggled)
+            toggled.destroy();
+        else
+            toggled = nexusComp.createObject(dummy);
+    }
+
     function create(parent: Item, props: var): void {
         nexusComp.createObject(parent ?? dummy, props);
     }

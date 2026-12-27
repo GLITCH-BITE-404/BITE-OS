@@ -39,7 +39,7 @@ It started as me bricking my install and rebuilding it from a TTY (long story, i
 - **Share your look.** The same menu makes a small file with your colours, bar, widgets and wallpaper. Someone else opens it with `rice try`, and can undo it. It has no scripts in it, so it can't run anything on their PC.
 - **Self repair.** A check runs at login and rebuilds the config from the vault if it's wiped or broken.
 - **`SUPER+U` updates everything** (kernel, apps, AUR, the rice) and puts the BITE-OS branding back after, so it doesn't turn back into plain CachyOS. Rice files you edited yourself are left alone.
-- **BITE-OS Style** in serpantinum settings: glitchy popup effects, notifications that bite onto the screen, Dedsec and Matrix lock screens. All shaders, nothing runs when it's idle.
+- **BITE-OS Style** in the settings of both desktops: Dedsec and Matrix lock screens and glitchy menus, plus popup effects and notifications that bite onto the screen in serpantinum. All shaders, nothing runs when it's idle.
 - **BITE-OS widgets** for the desktop: dedsec monitor, matrix rain, glitch clock, gacha logo, rice switcher, process top and a few more.
 - **glitch-fetch**, my fastfetch replacement in bash. Rolls a random logo every time you open a terminal and lays it out based on the image shape (`sq_`, `wd_`, `tl_` prefixes).
 - **Video wallpapers** through mpvpaper with VAAPI. They pause when something is fullscreen, and there's only ever one wallpaper process no matter how fast you spam the picker.
@@ -57,6 +57,7 @@ On my laptop (Intel iGPU) it idles around 5-7% CPU with a video wallpaper and st
 | files | `SUPER + E` | `SUPER + E` |
 | close window | `SUPER + Q` | `ALT + F4` |
 | wallpaper picker | `SUPER + W` | `SUPER + W` |
+| settings | `SUPER + H` | `SUPER + H` |
 | lock | `SUPER + L` | `SUPER + L` |
 | update BITE-OS | `SUPER + U` | `SUPER + U` |
 | switch desktop | `SUPER + ESC` | `SUPER + ESC` |

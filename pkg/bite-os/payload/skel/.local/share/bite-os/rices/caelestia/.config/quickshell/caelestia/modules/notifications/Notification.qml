@@ -9,6 +9,7 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.components.effects
+import qs.components.biteos
 import qs.services
 import qs.utils
 
@@ -31,6 +32,7 @@ StyledRect {
     Component.onCompleted: {
         x = 0;
         modelData.lock(this);
+        glitch.burst(0.8, 160);
     }
     Component.onDestruction: modelData.unlock(this)
 
@@ -38,6 +40,13 @@ StyledRect {
         Anim {
             easing: Tokens.anim.emphasizedDecel
         }
+    }
+
+    layer.enabled: glitch.active
+    layer.effect: glitch.effect
+
+    GlitchBurst {
+        id: glitch
     }
 
     MouseArea {

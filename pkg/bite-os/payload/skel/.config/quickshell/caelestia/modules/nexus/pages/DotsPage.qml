@@ -101,23 +101,43 @@ PageBase {
         }
 
         SectionHeader {
+            text: qsTr("Effects")
+        }
+
+        NavRow {
+            first: true
+            last: true
+            icon: "bolt"
+            text: qsTr("BITE-OS style")
+            subtext: qsTr("Lock screen, matrix rain, glitch and power buttons")
+            onClicked: root.nState.openSubPage(4)
+        }
+
+        SectionHeader {
             text: qsTr("Saves")
         }
 
         NavRow {
             first: true
             icon: "inventory_2"
-            text: qsTr("Vault")
-            subtext: qsTr("Save this rice, bring back earlier saves")
+            text: qsTr("Save & go back")
+            subtext: qsTr("Save your desktop, or go back to an older save")
             onClicked: root.nState.openSubPage(1)
         }
 
         NavRow {
-            last: true
             icon: "history"
             text: qsTr("Auto saves")
-            subtext: qsTr("Last-used and pre-switch copies: load or keep")
+            subtext: qsTr("Copies made for you every time you switch")
             onClicked: root.nState.openSubPage(2)
+        }
+
+        NavRow {
+            last: true
+            icon: "share"
+            text: qsTr("Share")
+            subtext: qsTr("Send your look to someone, or try theirs")
+            onClicked: root.nState.openSubPage(3)
         }
 
         StyledText {

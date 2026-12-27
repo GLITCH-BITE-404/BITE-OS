@@ -2,6 +2,21 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.41 (20261227)
+
+Added:
+- Save, go back and share your look from the settings on both desktops, with buttons instead of commands
+- BITE-OS style on caelestia: matrix and dedsec lock screens, unlock effects, a short glitch on notifications and the power menu. Change it in settings, Rice & shell
+- The power menu on caelestia has a lock button, and you hold a button to log out or power off so a wrong click does nothing
+- `SUPER+H` opens and closes the settings on caelestia too
+
+Changed:
+- `SUPER+B` on caelestia is now matrix rain on the desktop. The old glitch mode was slow, so it's gone
+
+Fixed:
+- After switching desktops, notifications could end up looking like plain boxes because another program took them over
+- The save buttons said "done" even when saving failed
+
 ## 1.1.40 (20261227)
 
 Added:
