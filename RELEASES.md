@@ -6,6 +6,7 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 
 New:
 - `SUPER+B` on caelestia is a hacker mode now: a real login on a TTY, then the jaws from the boot screen bite it and you land on the DedSec wallpaper with terminals opening. Any key skips the login, `SUPER+B` again goes back
+- While it's on, random stuff keeps happening: breaches, cracked passwords and a laughing skull, in popups or in the terminals. Pick which in Settings > BITE-OS style
 
 Fixed:
 - After switching to caelestia, or going back to a save, almost every `SUPER` key stopped working until you logged out

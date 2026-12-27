@@ -15,7 +15,6 @@ bite() {
 
 nap() {
     local key
-    printf '\e]104\e\\\e]110\e\\\e]111\e\\\e]112\e\\'
     IFS= read -rsn1 -t "$1" -u 3 key && bite
 }
 
@@ -30,6 +29,7 @@ type() {
 }
 
 prompt() {
+    printf '\e]104\e\\\e]110\e\\\e]111\e\\\e]112\e\\'
     printf '%s' "$PS"
 }
 

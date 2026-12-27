@@ -13,6 +13,7 @@ Singleton {
     property string unlockFx: "unzip"
     property bool holdPower: true
     property bool hacker: false
+    property string hackShow: "popups"
 
     signal hackCover
     signal hackBite
@@ -40,6 +41,7 @@ Singleton {
         root.lockStyle = pick(o.lockStyle, ["matrix", "dedsec", "plain"]);
         root.unlockFx = pick(o.unlockFx, ["unzip", "crt"]);
         root.holdPower = o.holdPower !== false;
+        root.hackShow = pick(o.hackShow, ["popups", "terminals", "off"]);
     }
 
     function toggleHacker(): void {
@@ -52,7 +54,8 @@ Singleton {
             glitch: root.glitch,
             lockStyle: root.lockStyle,
             unlockFx: root.unlockFx,
-            holdPower: root.holdPower
+            holdPower: root.holdPower,
+            hackShow: root.hackShow
         };
         Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "sh", JSON.stringify(o, null, 2), root.configPath]);
     }

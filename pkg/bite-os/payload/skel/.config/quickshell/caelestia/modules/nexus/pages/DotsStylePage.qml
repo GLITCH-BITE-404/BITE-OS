@@ -89,6 +89,28 @@ PageBase {
             onToggled: BiteStyle.toggleHacker()
         }
 
+        SelectRow {
+            id: hackShowRow
+
+            readonly property var values: ["popups", "terminals", "off"]
+
+            label: qsTr("While hacker mode is on")
+            subtext: qsTr("Breaches, cracked passwords and a laughing skull, at random")
+            menuItems: [
+                MenuItem {
+                    text: qsTr("Popups")
+                },
+                MenuItem {
+                    text: qsTr("In the terminals")
+                },
+                MenuItem {
+                    text: qsTr("Nothing")
+                }
+            ]
+            active: menuItems[values.indexOf(BiteStyle.hackShow)]
+            onSelected: item => BiteStyle.save("hackShow", values[menuItems.indexOf(item)])
+        }
+
         ToggleRow {
             last: true
             text: qsTr("Hold power buttons")
