@@ -107,11 +107,23 @@ Item {
             }
         }
 
-        Component.onCompleted: forceActiveFocus()
+        function applyQuery(): void {
+            if (!root.screenState.launcherQuery)
+                return;
+            text = root.screenState.launcherQuery;
+            root.screenState.launcherQuery = "";
+        }
+
+        Component.onCompleted: {
+            forceActiveFocus();
+            applyQuery();
+        }
 
         Connections {
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher)
+                if (root.screenState.launcher)
+                    search.applyQuery();
+                else
                     search.text = "";
             }
 

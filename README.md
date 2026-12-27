@@ -49,22 +49,17 @@ On my laptop (Intel iGPU) it idles around 5-7% CPU with a video wallpaper and st
 
 ## Keybinds
 
-These work the same on both desktops:
-
-| Keys | What |
-|---|---|
-| `SUPER + ENTER` | terminal (kitty) |
-| `SUPER + D` | app launcher |
-| `SUPER + F` / `SUPER + E` | firefox / files |
-| `ALT + F4` | close window |
-| `SUPER + SHIFT + F` | toggle floating |
-| `SUPER + W` | wallpaper picker |
-| `SUPER + L` | lock |
-| `SUPER + R` | reload the shell |
-| `SUPER + U` | update BITE-OS |
-| `SUPER + ESC` | switch desktop |
-| `SUPER + CTRL + D` | go back to caelestia |
-| `SUPER + SHIFT + R` | restart a broken serpantinum shell |
+| What | caelestia | serpantinum |
+|---|---|---|
+| app launcher | tap `SUPER` | `SUPER + D` |
+| terminal | `SUPER + T` (foot) | `SUPER + ENTER` (kitty) |
+| files | `SUPER + E` | `SUPER + E` |
+| close window | `SUPER + Q` | `ALT + F4` |
+| wallpaper picker | `SUPER + W` | `SUPER + W` |
+| lock | `SUPER + L` | `SUPER + L` |
+| update BITE-OS | `SUPER + U` | `SUPER + U` |
+| switch desktop | `SUPER + ESC` | `SUPER + ESC` |
+| restart a broken shell | `SUPER + SHIFT + R` | `SUPER + SHIFT + R` |
 
 There's a keybind editor in settings if you want to change any of them.
 

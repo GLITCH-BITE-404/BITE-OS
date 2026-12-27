@@ -500,10 +500,14 @@ local function watch_keys(b)
     end)
 end
 
+local function interrupts(b)
+    return b.keys == "catchall" and b.opts.non_consuming == true and b.name == "global"
+end
+
 local function add_bind(b)
     where = b.where
     try(function()
-        if since57 and b.keys == "catchall" and b.opts.non_consuming and b.name == "global" then
+        if since57 and interrupts(b) then
             return watch_keys(b)
         end
         local action
@@ -524,7 +528,11 @@ local function close_submap()
     submap = nil
     if not s or #s.binds == 0 then return end
     local function fill()
-        for _, b in ipairs(s.binds) do add_bind(b) end
+        for _, first in ipairs({ true, false }) do
+            for _, b in ipairs(s.binds) do
+                if interrupts(b) == first then add_bind(b) end
+            end
+        end
     end
     if s.reset then hl.define_submap(s.name, s.reset, fill) else hl.define_submap(s.name, fill) end
 end

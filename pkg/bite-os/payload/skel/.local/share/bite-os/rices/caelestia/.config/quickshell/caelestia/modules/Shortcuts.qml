@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
@@ -133,6 +134,20 @@ Scope {
         }
 
         target: "drawers"
+    }
+
+    IpcHandler {
+        function wallpapers(): void {
+            const screenState = ShellState.forActive();
+            if (!screenState.launcher) {
+                if (root.hasFullscreen)
+                    return;
+                screenState.launcherQuery = `${GlobalConfig.launcher.actionPrefix}wallpaper `;
+            }
+            screenState.launcher = !screenState.launcher;
+        }
+
+        target: "launcher"
     }
 
     IpcHandler {
