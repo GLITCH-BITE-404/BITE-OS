@@ -27,3 +27,5 @@ keybind generator, branding and perf tuning) is BITE-OS work.
 - **serpantinum** — (C) 2026 Illia Miroshnichenko (@ilyamiro), AGPL-3.0-or-later
   https://github.com/ilyamiro/serpantinum — see the rice's own CREDITS.md
 - **caelestia** — see the caelestia rice for its upstream attribution
+- **console font** (hacker mode) — converted from default8x16 in the Linux kbd project, GPL-2.0-or-later
+  https://github.com/legionus/kbd

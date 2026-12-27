@@ -5,7 +5,7 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 ## 1.1.43 (20261227)
 
 New:
-- `SUPER+B` on caelestia is a hacker mode now: a breach intro, its own wallpaper and live terminal panels. Press it again to go back
+- `SUPER+B` on caelestia is a hacker mode now: a real login on a TTY, then the jaws from the boot screen bite it and you land on the DedSec wallpaper with terminals opening. Any key skips the login, `SUPER+B` again goes back
 
 Fixed:
 - After switching to caelestia, or going back to a save, almost every `SUPER` key stopped working until you logged out

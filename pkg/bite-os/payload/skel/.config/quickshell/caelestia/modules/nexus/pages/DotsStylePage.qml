@@ -84,9 +84,9 @@ PageBase {
 
         ToggleRow {
             text: qsTr("Hacker mode")
-            subtext: qsTr("Hacker wallpaper and live panels, also on Super+B")
-            checked: BiteStyle.rain
-            onToggled: BiteStyle.setHacker(checked)
+            subtext: qsTr("Logs in, bites the screen, opens the terminals. Also on Super+B")
+            checked: BiteStyle.hacker
+            onToggled: BiteStyle.toggleHacker()
         }
 
         ToggleRow {

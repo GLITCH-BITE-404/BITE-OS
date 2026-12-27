@@ -12,9 +12,11 @@ Singleton {
     property string lockStyle: "matrix"
     property string unlockFx: "unzip"
     property bool holdPower: true
-    property bool rain: false
+    property bool hacker: false
 
-    signal hacked
+    signal hackCover
+    signal hackBite
+    signal hackOff
 
     readonly property bool calm: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool glitchOn: glitch !== "off"
@@ -38,13 +40,10 @@ Singleton {
         root.lockStyle = pick(o.lockStyle, ["matrix", "dedsec", "plain"]);
         root.unlockFx = pick(o.unlockFx, ["unzip", "crt"]);
         root.holdPower = o.holdPower !== false;
-        root.rain = o.rain === true;
     }
 
-    function setHacker(on: bool): void {
-        root.save("rain", on);
-        if (on)
-            root.hacked();
+    function toggleHacker(): void {
+        Quickshell.execDetached([`${Quickshell.env("HOME")}/.config/hypr/scripts/glitch-mode.sh`]);
     }
 
     function save(key: string, value: var): void {
@@ -53,8 +52,7 @@ Singleton {
             glitch: root.glitch,
             lockStyle: root.lockStyle,
             unlockFx: root.unlockFx,
-            holdPower: root.holdPower,
-            rain: root.rain
+            holdPower: root.holdPower
         };
         Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "sh", JSON.stringify(o, null, 2), root.configPath]);
     }
@@ -67,9 +65,25 @@ Singleton {
         onLoaded: root.applyText(text())
     }
 
+    FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/bite-hacker/workspace"
+        printErrors: false
+        onLoaded: root.hacker = true
+    }
+
     IpcHandler {
-        function toggleRain(): void {
-            root.setHacker(!root.rain);
+        function hackCover(): void {
+            root.hacker = true;
+            root.hackCover();
+        }
+
+        function hackBite(): void {
+            root.hackBite();
+        }
+
+        function hackOff(): void {
+            root.hacker = false;
+            root.hackOff();
         }
 
         target: "biteStyle"

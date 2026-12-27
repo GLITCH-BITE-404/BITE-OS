@@ -64,27 +64,7 @@ Variants {
             }
         }
 
-        Loader {
-            id: rainLoader
-
-            property real shown: BiteStyle.rain ? 1 : 0
-
-            anchors.fill: parent
-            active: shown > 0
-            opacity: shown
-
-            Behavior on shown {
-                NumberAnimation {
-                    duration: 400
-                }
-            }
-
-            sourceComponent: HackDesktop {
-                running: Hypr.monitorFor(win.screen)?.activeWorkspace?.toplevels.values.every(t => t.lastIpcObject?.floating) ?? true
-            }
-        }
-
-        HackIntro {
+        HackBite {
             screen: win.modelData
         }
 
@@ -92,7 +72,7 @@ Variants {
             id: clockLoader
 
             asynchronous: true
-            active: Config.background.desktopClock.enabled && !BiteStyle.rain
+            active: Config.background.desktopClock.enabled
 
             anchors.margins: Tokens.padding.extraLargeIncreased
             anchors.leftMargin: Tokens.padding.extraLargeIncreased + Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness)
