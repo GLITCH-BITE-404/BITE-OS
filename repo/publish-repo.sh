@@ -55,6 +55,18 @@ for f in "${PKGS[@]}" "$STAGE/bite-os.db" "$STAGE/bite-os.files"; do
 done
 listed="$(bsdtar -tf "$STAGE/bite-os.db" | grep -c '/desc$')"
 [ "$listed" -eq "${#PKGS[@]}" ] || { echo "!! the database lists $listed packages but ${#PKGS[@]} are staged"; bad=1; }
+versions() { bsdtar -xOf "$1" '*/desc' | awk '/^%NAME%$/{getline n} /^%VERSION%$/{getline v; print n, v}'; }
+if curl -sfL "$URL/bite-os.db" -o "$STAGE/.live.db"; then
+    while read -r n v; do
+        old="$(versions "$STAGE/.live.db" | awk -v n="$n" '$1 == n { print $2 }')"
+        [ -n "$old" ] && [ "$(vercmp "$v" "$old")" -lt 0 ] && { echo "!! $n $v is older than the published $old"; bad=1; }
+        mine="$(pacman -Q "$n" 2>/dev/null | cut -d' ' -f2 || true)"
+        [ -n "$mine" ] && [ "$(vercmp "$v" "$mine")" -lt 0 ] && echo "   note: $n $v is older than the $mine installed here"
+    done < <(versions "$STAGE/bite-os.db")
+    rm -f "$STAGE/.live.db"
+else
+    echo "!! couldn't download the published database to compare versions"; bad=1
+fi
 [ "$bad" -eq 0 ] || exit 1
 echo "   ok: ${#PKGS[@]} packages + the database, all signed by $KEYID"
 

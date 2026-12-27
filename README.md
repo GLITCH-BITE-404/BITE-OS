@@ -16,7 +16,7 @@ My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way t
 
 </div>
 
-## Latest: 1.1.39 (20261227)
+## Latest: 1.1.40 (20261227)
 
 Hyprland 0.57 stopped reading `hyprland.conf`, which broke every rice out there including this one. BITE-OS works on it since 1.1.38, without touching your config files. It also restarts the shell if it crashes and repairs a missing kernel on new installs. Full list is in [RELEASES.md](RELEASES.md).
 
@@ -91,7 +91,7 @@ It installs offline, no internet needed.
 
 ## Updating
 
-`SUPER+U`, or "Update BITE-OS" in the app menu, or `bite-os-update` in a terminal. It asks before doing anything and logs every run to `~/.local/state/bite-os/`.
+`SUPER+U`, or "Update BITE-OS" in the app menu, or `bite-os-update` in a terminal. It shows what can be updated and lets you pick everything, BITE-OS only, or just the rice files. Every run is logged to `~/.local/state/bite-os/`.
 
 BITE-OS itself is a normal pacman package (`bite-os`) from a signed `[bite-os]` repo hosted on GitHub Releases, so `sudo pacman -Syu` works too.
 

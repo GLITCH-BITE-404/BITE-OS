@@ -1,41 +1,132 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+CONF=/etc/pacman.conf
+MODE=""
+case "${1:-}" in
+    "") ;;
+    --all) MODE=all ;;
+    --bite) MODE=bite ;;
+    --files) MODE=files ;;
+    --check) MODE=check ;;
+    *) echo "usage: bite-os-update [--all | --bite | --files | --check]"; exit 2 ;;
+esac
+
 LOGDIR="${XDG_STATE_HOME:-$HOME/.local/state}/bite-os"
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/update-$(date +%Y%m%d-%H%M%S).log"
 ln -sf "$LOG" "$LOGDIR/update-latest.log"
 
 C_RESET=$'\e[0m'; C_CYAN=$'\e[38;2;0;255;204m'; C_MAUVE=$'\e[38;2;189;70;220m'
-C_DIM=$'\e[2m'; C_BOLD=$'\e[1m'
+C_PEACH=$'\e[38;2;250;179;135m'; C_DIM=$'\e[2m'; C_BOLD=$'\e[1m'
 
-banner() {
-    printf '%s' "$C_MAUVE"
-    cat <<'EOF'
-   ▟▛▜▙  BITE-OS UPDATE
-   ▜▄▄▛  // THE SYSTEM BIT YOU
-EOF
-    printf '%s' "$C_RESET"
-    echo "${C_DIM}log: $LOG${C_RESET}"
-    echo
-}
+TMP="$(mktemp -d)"
+export CHECKUPDATES_DB="${XDG_CACHE_HOME:-$HOME/.cache}/bite-os/checkdb"
+mkdir -p "$CHECKUPDATES_DB"
+trap 'rm -rf "$TMP"' EXIT
 
 exec > >(tee -a "$LOG") 2>&1
 
-banner
+say() { echo "${C_CYAN}==> $*${C_RESET}"; }
+row() { printf '   %-17s %s\n' "$1" "$2"; }
+finish() {
+    echo
+    [ -z "$MODE" ] && read -rp "Press Enter to close..."
+    exit "${1:-0}"
+}
 
-echo "${C_CYAN}==> Checking for updates...${C_RESET}"
-if command -v checkupdates >/dev/null 2>&1; then
-    PENDING="$(checkupdates 2>/dev/null | wc -l)"
-else
-    PENDING="unknown"
-fi
+printf '%s' "$C_MAUVE"
+cat <<'EOF'
+   ▟▛▜▙  BITE-OS UPDATE
+   ▜▄▄▛  // THE SYSTEM BIT YOU
+EOF
+echo "${C_RESET}${C_DIM}log: $LOG${C_RESET}"
+echo
+
 AURHELPER=""
 for h in paru yay; do command -v "$h" >/dev/null 2>&1 && { AURHELPER="$h"; break; }; done
 
-echo "   official packages with updates: ${C_BOLD}${PENDING}${C_RESET}"
-[ -n "$AURHELPER" ] && echo "   AUR will also be checked via: ${C_BOLD}${AURHELPER}${C_RESET}"
+say "Checking for updates..."
+
+checked=false
+bite_have="$(LC_ALL=C pacman -Q bite-os 2>/dev/null | cut -d' ' -f2)"
+bite_new=""
+sys_count="?"
+if command -v checkupdates >/dev/null 2>&1; then
+    checkupdates --nocolor > "$TMP/updates" 2> "$TMP/check.err"
+    case $? in 0|2) checked=true ;; esac
+fi
+
+if $checked; then
+    sys_count="$(grep -vc '^bite-os ' "$TMP/updates")"
+    bite_repo="$(LC_ALL=C pacman -Sp --dbpath "$CHECKUPDATES_DB" --logfile /dev/null --print-format '%n %v' bite-os/bite-os 2>/dev/null | awk '$1 == "bite-os" { print $2 }')"
+    if [ -n "$bite_repo" ] && [ "$(vercmp "$bite_repo" "${bite_have:-0}")" -gt 0 ]; then
+        bite_new="$bite_repo"
+    fi
+fi
+
+aur_count=0
+[ -n "$AURHELPER" ] && aur_count="$(timeout 30 "$AURHELPER" -Qua 2>/dev/null | grep -vc '\[ignored\]')"
+
+file_count=0 file_kept=0
+if command -v bite-os-rice-update >/dev/null 2>&1; then
+    rice="$(bite-os-rice-update --dry-run 2>/dev/null)"
+    file_count="$(awk '/updated:/ { print $2 + $4 }' <<< "$rice")"
+    file_kept="$(sed -n 's/.*kept your edits: \([0-9]*\).*/\1/p' <<< "$rice")"
+    file_count="${file_count:-0}" file_kept="${file_kept:-0}"
+fi
+
+skip=() blocked=() culprits=()
+if $checked && [ "$sys_count" != 0 ]; then
+    if LC_ALL=C pacman -Sup --noconfirm --dbpath "$CHECKUPDATES_DB" --logfile /dev/null \
+            --print-format '%n %v' > "$TMP/plan" 2> "$TMP/plan.err"; then
+        declare -A HAVE
+        while read -r n v; do HAVE["$n"]="$v"; done < <(LC_ALL=C pacman -Q)
+        while read -r n v; do
+            [ -n "${HAVE[$n]:-}" ] && [ "$(vercmp "$v" "${HAVE[$n]}")" -lt 0 ] && skip+=("$n")
+        done < "$TMP/plan"
+    else
+        mapfile -t blocked < <(cat "$TMP/plan" "$TMP/plan.err" | grep '^:: ')
+        mapfile -t held < <(LC_ALL=C pacman-conf IgnorePkg)
+        while read -r n; do
+            for h in "${held[@]}"; do [ "$n" = "$h" ] && culprits+=("$n"); done
+        done < <(printf '%s\n' "${blocked[@]}" | sed -n 's/.* required by \([^ ]*\)$/\1/p' | sort -u)
+    fi
+fi
+
+if [ -n "$bite_new" ]; then row "BITE-OS" "${C_BOLD}${bite_have:-none} -> $bite_new${C_RESET}"
+else row "BITE-OS" "${bite_have:-not installed}$($checked && echo ', up to date')"; fi
+row "system packages" "${C_BOLD}$sys_count${C_RESET}"
+[ -n "$AURHELPER" ] && row "AUR packages" "${C_BOLD}$aur_count${C_RESET}"
+row "rice files" "${C_BOLD}$file_count${C_RESET}   ${C_DIM}($file_kept you edited stay as they are)${C_RESET}"
+$checked || echo "   ${C_PEACH}couldn't check the package list (offline, or pacman-contrib is missing)${C_RESET}"
+[ "${#skip[@]}" -gt 0 ] && echo "   ${C_PEACH}you have newer versions of: ${skip[*]} (leaving them alone)${C_RESET}"
 echo
+
+explain_block() {
+    echo "${C_PEACH}A full update can't go through right now:${C_RESET}"
+    if [ "${#culprits[@]}" -gt 0 ]; then
+        echo "   Some packages are held back by IgnorePkg in $CONF,"
+        echo "   and the rest of the system doesn't work with their old versions anymore:"
+        LC_ALL=C pacman -Qu --dbpath "$CHECKUPDATES_DB" 2>/dev/null | awk '/\[ignored\]/ { print $1 }' | xargs | fold -s -w 70 | sed 's/^/     /'
+        echo "   Take them off that line and try again."
+    else
+        printf '   %s\n' "${blocked[@]:0:5}"
+        echo "   This usually sorts itself out in a day or two."
+    fi
+}
+
+is_blocked() { [ "${#blocked[@]}" -gt 0 ]; }
+
+if [ "$MODE" = check ]; then
+    is_blocked && explain_block
+    finish 0
+fi
+
+if $checked && [ "$sys_count" = 0 ] && [ -z "$bite_new" ] && [ "$aur_count" = 0 ] && [ "$file_count" = 0 ]; then
+    echo "${C_CYAN}Everything is up to date.${C_RESET}"
+    finish 0
+fi
 
 rice_update() {
     command -v bite-os-rice-update >/dev/null 2>&1 || return 0
@@ -43,37 +134,81 @@ rice_update() {
     bite-os-rice-update || true
 }
 
-if [ "$PENDING" = 0 ] && [ -z "$AURHELPER" ]; then
-    echo "${C_CYAN}Your system is already up to date.${C_RESET}"
+update_all() {
+    if is_blocked; then explain_block; return 1; fi
+    say "Updating the whole system (this keeps it BITE-OS)..."
+    local extra=()
+    [ "${#skip[@]}" -gt 0 ] && extra=(--ignore "$(IFS=,; echo "${skip[*]}")")
+    if [ -n "$AURHELPER" ]; then
+        "$AURHELPER" -Syu --noconfirm "${extra[@]}"
+    else
+        sudo pacman -Syu --noconfirm "${extra[@]}"
+    fi || return
+    [ -x /usr/bin/bite-os-rebrand ] && sudo /usr/bin/bite-os-rebrand >/dev/null 2>&1
     rice_update
-    echo; read -rp "Press Enter to close..."; exit 0
+}
+
+update_bite() {
+    if ! $checked; then
+        echo "${C_PEACH}Couldn't reach the BITE-OS repo, nothing was changed.${C_RESET}"
+        return 1
+    fi
+    if [ -z "$bite_new" ]; then
+        echo "The BITE-OS package is already up to date."
+        rice_update
+        return 0
+    fi
+    awk '/^[[:space:]]*\[/ { keep = ($0 ~ /\[(options|bite-os)\]/) } keep' "$CONF" > "$TMP/bite.conf"
+    local plan
+    if ! plan="$(LC_ALL=C pacman -Sp --config "$TMP/bite.conf" --dbpath "$CHECKUPDATES_DB" --logfile /dev/null \
+            --print-format '%n %a' bite-os 2>&1)" || grep -qv ' any$' <<< "$plan"; then
+        echo "${C_PEACH}This BITE-OS version needs newer system packages too. Pick Everything instead.${C_RESET}"
+        return 1
+    fi
+    say "Updating BITE-OS to $bite_new..."
+    sudo pacman -Sy --config "$TMP/bite.conf" --noconfirm bite-os || return
+    rice_update
+}
+
+if [ -z "$MODE" ]; then
+    default=1
+    is_blocked && default=2
+    note=""; is_blocked && note="   ${C_PEACH}blocked right now, pick it to see why${C_RESET}"
+    echo "   ${C_BOLD}1${C_RESET}  Everything$note"
+    echo "   ${C_BOLD}2${C_RESET}  BITE-OS only   ${C_DIM}the bite-os package and your rice files${C_RESET}"
+    echo "   ${C_BOLD}3${C_RESET}  Files only     ${C_DIM}rice files from the version you already have${C_RESET}"
+    echo "   ${C_BOLD}q${C_RESET}  Cancel"
+    echo
+    while [ -z "$MODE" ]; do
+        read -rp "What do you want to update? [$default] " ans || ans=q
+        case "${ans:-$default}" in
+            1) MODE=all ;;
+            2) MODE=bite ;;
+            3) MODE=files ;;
+            q|Q|n|N) echo "Cancelled. Nothing was changed."; finish 0 ;;
+            *) echo "Type 1, 2, 3 or q." ;;
+        esac
+    done
+    PICKED=$MODE; echo
+else
+    PICKED=$MODE
 fi
 
-read -rp "Update now? [Y/n] " ans
-case "${ans,,}" in
-    n|no) echo "Cancelled. Nothing was changed."; read -rp "Press Enter to close..."; exit 0 ;;
+rc=0
+case "$PICKED" in
+    all) update_all; rc=$? ;;
+    bite) update_bite; rc=$? ;;
+    files) rice_update ;;
 esac
 
 echo
-echo "${C_CYAN}==> Updating the whole system (this keeps it BITE-OS)...${C_RESET}"
-if [ -n "$AURHELPER" ]; then
-    "$AURHELPER" -Syu --noconfirm
-else
-    sudo pacman -Syu --noconfirm
-fi
-rc=$?
-
-echo
-[ -x /usr/bin/bite-os-rebrand ] && sudo /usr/bin/bite-os-rebrand >/dev/null 2>&1 || true
-
 if [ "$rc" -eq 0 ]; then
-    echo "${C_CYAN}✓ Update complete. Still BITE-OS.${C_RESET}"
-    command -v notify-send >/dev/null && notify-send "BITE-OS" "System updated successfully." || true
-    echo "${C_DIM}If a new kernel was installed, reboot when convenient.${C_RESET}"
-    rice_update
+    echo "${C_CYAN}✓ Done. Still BITE-OS.${C_RESET}"
+    [ -d "/usr/lib/modules/$(uname -r)" ] || echo "${C_PEACH}The kernel was updated, reboot when you can.${C_RESET}"
+    command -v notify-send >/dev/null && notify-send "BITE-OS" "Update finished." 2>/dev/null
 else
-    echo "${C_MAUVE}✗ Update finished with errors (exit $rc). See the log: $LOG${C_RESET}"
-    command -v notify-send >/dev/null && notify-send -u critical "BITE-OS" "Update had errors — see $LOG" || true
+    echo "${C_MAUVE}✗ The update didn't finish (exit $rc). Log: $LOG${C_RESET}"
+    command -v notify-send >/dev/null && notify-send -u critical "BITE-OS" "The update didn't finish, see $LOG" 2>/dev/null
 fi
-echo
-read -rp "Press Enter to close..."
+[ $# -eq 0 ] && MODE=""
+finish "$rc"

@@ -2,6 +2,17 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.40 (20261227)
+
+Added:
+- `SUPER+U` shows how many updates there are and asks what you want: everything, BITE-OS only, or just the rice files
+- It checks if a full update can go through before starting. If packages you hold back are in the way it tells you which ones
+- It never replaces a package with an older one
+
+Fixed:
+- caelestia's special workspaces (`SUPER+D`, `SUPER+R`, `SUPER+M`) did nothing since 1.1.38 because the caelestia-cli in the repo was too old. It's 1.1.4 now
+- Newer app2unit, hyprshade, pywalfox and VSCodium in the repo
+
 ## 1.1.39 (20261227)
 
 Fixed:
