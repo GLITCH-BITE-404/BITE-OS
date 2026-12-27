@@ -16,9 +16,9 @@ My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way t
 
 </div>
 
-## Latest: 1.1.36 (20261213)
+## Latest: 1.1.38 (20261227)
 
-serpantinum 2.7.3 and Caelestia 2.5.0 on quickshell 0.3.2, plus a few new desktop widgets (glitch clock, gacha logo, a dedsec log feed). Full list is in [RELEASES.md](RELEASES.md).
+Hyprland 0.57 stopped reading `hyprland.conf`, which broke every rice out there including this one. 1.1.38 makes BITE-OS work on it without touching your config files. It also restarts the shell if it crashes and repairs a missing kernel on new installs. Full list is in [RELEASES.md](RELEASES.md).
 
 If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [Updating](#updating).
 
@@ -76,6 +76,8 @@ The ISO is about 5.2 GiB so it's on archive.org instead of GitHub.
 
 SHA256: `a6eec7580d81a0a327cffd2e0f8ecce8fd89d10363386dafa361115c4fdf089c`
 
+**Heads up:** this ISO comes with Hyprland 0.57, so it boots to a plain Hyprland desktop instead of BITE-OS. A new one is coming, wait for it if you can. If you already installed it, see [Stuck on a plain Hyprland desktop](#stuck-on-a-plain-hyprland-desktop).
+
 Check it before you flash it. If the hash doesn't match, it's not my ISO:
 
 ```bash
@@ -105,6 +107,16 @@ curl -sLO https://raw.githubusercontent.com/GLITCH-BITE-404/BITE-OS/main/repo/bi
 sudo pacman-key --add bite-os-repo.pub
 sudo pacman-key --lsign-key 36EA0F8054CE84BFE0F22CD9552A846E46ADCC41
 ```
+
+### Stuck on a plain Hyprland desktop
+
+That's the 0.57 problem. Your files are fine, Hyprland just isn't reading them. Open a terminal with `SUPER+Q` (or `CTRL+ALT+F3` and log in), get online, run the three key commands above and then:
+
+```bash
+sudo pacman -Syu
+```
+
+Log out and back in and your desktop is back.
 
 **Installed from an ISO older than 1.1.31 (20260915)?** Those use Caelestia 1.6.1, which the current package can't run on, so you need to reinstall from the new ISO. Until then, comment out the `[bite-os]` section in `/etc/pacman.conf` and normal CachyOS updates will keep working.
 

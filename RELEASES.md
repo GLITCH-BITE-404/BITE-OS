@@ -2,6 +2,22 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.38 (20261227)
+
+Added:
+- Works on Hyprland 0.57, which no longer reads `hyprland.conf`. Your config files, saved rices and the settings panel stay the same, BITE-OS loads them itself now
+- Old `hyprctl dispatch` and `hyprctl keyword` commands still work in your scripts and keybinds on 0.57
+- If the shell crashes it restarts on its own, and locks again if the screen was locked
+- Boot guard: puts back a missing kernel or initramfs before you reboot into nothing. On by default for new installs, turn it on yourself with `sudo systemctl enable --now bite-os-boot-guard`
+- Shell and Hyprland logs are kept in `~/.local/state/bite-os/logs`
+
+Fixed:
+- Plain Hyprland desktop after updating to 0.57 or installing the 1.1.36 ISO
+- The serpantinum shell could die when you closed the lid
+- caelestia locked twice when going to sleep
+- `SUPER+U` refreshed the package lists before you said yes
+- The Nightfox theme was empty
+
 ## 1.1.36 (20261213)
 
 Added:

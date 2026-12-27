@@ -1,7 +1,7 @@
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=37
+pkgrel=38
 pkgdesc="BITE-OS branding, rices and tools"
 arch=('any')
 url="https://tiktok.com/@glitch_bite404"
@@ -72,4 +72,5 @@ package() {
 
     install -d "$pkgdir/etc/skel"
     cp -a skel/.  "$pkgdir/etc/skel/"
+    find "$pkgdir/etc/skel" -name '__pycache__' -type d -prune -exec rm -rf {} +
 }
