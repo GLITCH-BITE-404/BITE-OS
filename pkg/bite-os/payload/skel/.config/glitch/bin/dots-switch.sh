@@ -222,12 +222,11 @@ swap_to() {
     log "step 2: kill current shell + helpers"
     kill_any_shell
 
-    log "step 3: hyprctl reload + submap reset (×2)"
-    hyprctl reload >>"$LOG" 2>&1 || log "hyprctl reload #1 non-zero (continuing)"
+    log "step 3: submap reset + hyprctl reload (×2)"
     hyprctl dispatch submap reset >>"$LOG" 2>&1 || true
+    hyprctl reload >>"$LOG" 2>&1 || log "hyprctl reload #1 non-zero (continuing)"
     sleep 0.3
     hyprctl reload >>"$LOG" 2>&1 || log "hyprctl reload #2 non-zero (continuing)"
-    hyprctl dispatch submap reset >>"$LOG" 2>&1 || true
     sleep 0.3
 
     log "step 4: launch ${target} shell"
