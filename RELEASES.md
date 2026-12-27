@@ -2,6 +2,11 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.42 (20261227)
+
+Fixed:
+- caelestia didn't start after a full update (no bar, launcher or settings) because libcava was built for an older sndio. It's rebuilt, and pacman now stops an update that would break it like this again
+
 ## 1.1.41 (20261227)
 
 Added:

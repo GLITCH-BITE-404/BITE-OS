@@ -20,10 +20,9 @@ echo "==> portable makepkg config, $JOBS parallel jobs"
 REBUILD_FOREIGN=0
 [ "${1:-}" = "--rebuild-foreign" ] && REBUILD_FOREIGN=1
 
-LOCAL_PKGS=(yaml-cpp-0.8 quickshell-git caelestia-shell serpantinum-core serpantinum-audio serpantinum-gamma)
+LOCAL_PKGS=(yaml-cpp-0.8 libcava quickshell-git caelestia-shell serpantinum-core serpantinum-audio serpantinum-gamma)
 
 declare -A PINS=(
-    [libcava]="1.0.0-1"
     [qt6-m3shapes-git]="r41.32ad9ce-1"
 )
 

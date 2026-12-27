@@ -3,7 +3,6 @@ bibata-cursor-git
 caelestia-cli
 hyprshade
 hyprwayland-scanner-git
-libcava
 qt6-m3shapes-git
 mpvpaper
 python-materialyoucolor
