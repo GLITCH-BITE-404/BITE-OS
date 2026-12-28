@@ -56,7 +56,7 @@ done
 listed="$(bsdtar -tf "$STAGE/bite-os.db" | grep -c '/desc$')"
 [ "$listed" -eq "${#PKGS[@]}" ] || { echo "!! the database lists $listed packages but ${#PKGS[@]} are staged"; bad=1; }
 versions() { bsdtar -xOf "$1" '*/desc' | awk '/^%NAME%$/{getline n} /^%VERSION%$/{getline v; print n, v}'; }
-if curl -sfL "$URL/bite-os.db" -o "$STAGE/.live.db"; then
+if curl -sfL --retry 4 --retry-all-errors "$URL/bite-os.db" -o "$STAGE/.live.db"; then
     while read -r n v; do
         old="$(versions "$STAGE/.live.db" | awk -v n="$n" '$1 == n { print $2 }')"
         [ -n "$old" ] && [ "$(vercmp "$v" "$old")" -lt 0 ] && { echo "!! $n $v is older than the published $old"; bad=1; }
@@ -91,7 +91,7 @@ gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json assets -q '.assets[].nam
 done
 
 echo "==> Checking the public copy..."
-curl -sfL "$URL/bite-os.db" -o "$STAGE/.public.db" && cmp -s "$STAGE/.public.db" "$STAGE/bite-os.db" \
+curl -sfL --retry 4 --retry-all-errors "$URL/bite-os.db" -o "$STAGE/.public.db" && cmp -s "$STAGE/.public.db" "$STAGE/bite-os.db" \
     || { echo "!! $URL/bite-os.db doesn't match what was just uploaded" >&2; exit 1; }
 echo
 echo "✓ Published ${#PKGS[@]} packages. Installed BITE-OS systems get them on their next 'bite-os-update'."

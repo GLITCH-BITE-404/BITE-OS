@@ -36,7 +36,7 @@ It started as me bricking my install and rebuilding it from a TTY (long story, i
 
 - **Two desktops.** caelestia and serpantinum, both fully set up. `SUPER+ESC` swaps between them. It backs up your config before every swap, and if the new one doesn't come up in 30 seconds it switches back on its own.
 - **Rice menu.** Type `rice` or open My Rice from the launcher. Save your desktop, go back to your last save, or switch.
-- **Share your look.** The same menu makes a small file with your colours, bar, widgets and wallpaper. Someone else opens it with `rice try`, and can undo it. It has no scripts in it, so it can't run anything on their PC.
+- **Share your look.** The same menu makes one file with your whole look: wallpaper, colours, bar, widgets, lock screen, terminal. Someone else downloads it from a link or drops it in Downloads, picks the parts they want, and can undo it. It has no scripts in it, so it can't run anything on their PC.
 - **Self repair.** A check runs at login and rebuilds the config from the vault if it's wiped or broken.
 - **`SUPER+U` updates everything** (kernel, apps, AUR, the rice) and puts the BITE-OS branding back after, so it doesn't turn back into plain CachyOS. Rice files you edited yourself are left alone.
 - **BITE-OS Style** in the settings of both desktops: Dedsec and Matrix lock screens and glitchy menus, plus popup effects and notifications that bite onto the screen in serpantinum. All shaders, nothing runs when it's idle.
