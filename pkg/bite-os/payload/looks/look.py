@@ -41,6 +41,9 @@ WINDOWS = {"gaps_in": ("general:gaps_in", 100), "gaps_out": ("general:gaps_out",
            "dim": ("decoration:dim_inactive", 1), "animations": ("animations:enabled", 1)}
 WINDOWS_FILE = ".config/hypr/look.conf"
 BORDER = re.compile(r"^(rgba\([0-9a-f]{8}\) ?){1,6}(\d{1,3}deg)?$")
+PICS = {"desktop": "your desktop", "bar": "the bar", "lock": "the lock screen", "terminal": "a terminal",
+        "launcher": "the launcher (shows your apps)"}
+SHOTS = ("desktop", "bar", "lock", "login", "terminal", "launcher")
 THUMBS = CACHE / "bite-os/looks"
 LOCK = SERP_STATE + "/lockscreen/layout.json"
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -430,52 +433,132 @@ for i in 0 1 2 3 4 5 6 7; do printf '\e[10%sm    ' $i; done; printf '\e[0m\n\n\e
 sleep 20"""
 
 
-def snapshot(desktop, name, mon, dst):
+def shell_ipc(desktop, *args):
+    cmd = ["quickshell", "-p", serp_qml()] if desktop == "serpantinum" else ["qs", "-c", "caelestia"]
+    r = subprocess.run([*cmd, "ipc", "call", *args], capture_output=True, text=True, timeout=5)
+    return r.returncode == 0 and "not found" not in (r.stdout + r.stderr).lower()
+
+
+def launcher(desktop, action):
+    if desktop == "serpantinum":
+        return shell_ipc(desktop, "main", "handleCommand", action, "launcher", "")
+    return shell_ipc(desktop, "drawers", "toggle", "launcher")
+
+
+def grim(mon, path):
+    subprocess.run(["grim", "-o", mon, str(path)], capture_output=True, timeout=10)
+    return path.is_file()
+
+
+def open_terminal(name, desktop, me, w, h):
+    env = {k: v for k, v in os.environ.items() if k != "HL_INITIAL_WORKSPACE_TOKEN"}
     try:
-        mons = json.loads(hypr("-j", "monitors"))
-        me = next(m for m in mons if m["name"] == mon)
+        term = subprocess.Popen(["foot", "-a", "bite-look-demo", "-e", "bash", "-c", DEMO, "demo", name, desktop],
+                                env=env, cwd=HOME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    for _ in range(20):
+        time.sleep(0.1)
+        if any(c["pid"] == term.pid for c in json.loads(hypr("-j", "clients"))):
+            who = f"pid:{term.pid}"
+            hypr("dispatch", "setfloating", who)
+            hypr("dispatch", "resizewindowpixel", f"exact {round(w * .29)} {round(h * .44)},{who}")
+            hypr("dispatch", "movewindowpixel", f"exact {round(me['x'] + w * .68)} {round(me['y'] + h * .47)},{who}")
+            break
+    return term
+
+
+def take_shots(desktop, name, mon, want, folder):
+    shots, term, moved, here = {}, None, False, None
+    try:
+        me = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
         if me.get("specialWorkspace", {}).get("name") or any(c.get("pinned") for c in json.loads(hypr("-j", "clients"))):
-            return False
+            return shots
         used = {w["id"] for w in json.loads(hypr("-j", "workspaces"))}
         here = me["activeWorkspace"]["id"]
         free = next(n for n in range(1, 100) if n not in used)
         w, h = me["width"] / me["scale"], me["height"] / me["scale"]
         if me.get("transform", 0) % 2:
             w, h = h, w
-    except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
-        return False
-    term = None
-    try:
+
+        def alone():
+            now = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
+            there = [c["pid"] for c in json.loads(hypr("-j", "clients")) if c["workspace"]["id"] == free]
+            return now["activeWorkspace"]["id"] == free and all(term and p == term.pid for p in there)
+
+        def shoot(key):
+            f = folder / f"{key}.png"
+            if alone() and grim(mon, f):
+                if alone():
+                    shots[key] = f
+                else:
+                    f.unlink()
+
         if desktop == "serpantinum":
             serp_settings("close")
+        moved = True
         hypr("dispatch", "workspace", str(free))
-        env = {k: v for k, v in os.environ.items() if k != "HL_INITIAL_WORKSPACE_TOKEN"}
-        try:
-            term = subprocess.Popen(["foot", "-a", "bite-look-demo", "-e", "bash", "-c", DEMO, "demo", name, desktop],
-                                    env=env, cwd=HOME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError:
-            pass
-        for _ in range(20 if term else 0):
-            time.sleep(0.1)
-            if any(c["pid"] == term.pid for c in json.loads(hypr("-j", "clients"))):
-                who = f"pid:{term.pid}"
-                hypr("dispatch", "setfloating", who)
-                hypr("dispatch", "resizewindowpixel", f"exact {round(w * .29)} {round(h * .44)},{who}")
-                hypr("dispatch", "movewindowpixel", f"exact {round(me['x'] + w * .68)} {round(me['y'] + h * .47)},{who}")
-                break
-        time.sleep(1.2)
-        now = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
-        there = [c["pid"] for c in json.loads(hypr("-j", "clients")) if c["workspace"]["id"] == free]
-        if now["activeWorkspace"]["id"] != free or any(not term or p != term.pid for p in there):
-            return False
-        subprocess.run(["grim", "-o", mon, str(dst)], capture_output=True, timeout=10)
+        time.sleep(1.3)
+        if {"desktop", "bar"} & set(want):
+            shoot("desktop")
+        if "launcher" in want and launcher(desktop, "open"):
+            time.sleep(1.2)
+            shoot("launcher")
+            launcher(desktop, "close")
+            time.sleep(0.6)
+        if "lock" in want:
+            for key in ("lock", "login") if desktop == "serpantinum" else ("lock",):
+                if not shell_ipc(desktop, "lookShot", "pose", key):
+                    break
+                time.sleep(1.8)
+                shoot(key)
+            shell_ipc(desktop, "lookShot", "hide")
+            time.sleep(0.3)
+        if "terminal" in want:
+            term = open_terminal(name, desktop, me, w, h)
+            if term:
+                time.sleep(1.1)
+                shoot("terminal")
+        if "bar" in want and "desktop" in shots:
+            f = folder / "bar.png"
+            if bar_picture(shots["desktop"], [round(n * me["scale"]) for n in me.get("reserved") or [0] * 4], f):
+                shots["bar"] = f
+        if "desktop" not in want:
+            shots.pop("desktop", None)
     except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
-        return False
+        pass
     finally:
         if term:
             term.terminate()
-        hypr("dispatch", "workspace", str(here))
-    return dst.is_file()
+        if moved:
+            hypr("dispatch", "workspace", str(here))
+    return shots
+
+
+def bar_picture(desk, reserved, dst):
+    from PIL import Image, ImageEnhance, ImageFilter
+    size = max(reserved)
+    if size < 16:
+        return False
+    side = reserved.index(size)
+    with Image.open(desk) as im:
+        im = im.convert("RGB")
+    W, H = 1280, 720
+    w, h = im.size
+    out = ImageEnhance.Brightness(im.resize((W, H)).filter(ImageFilter.GaussianBlur(24))).enhance(0.5)
+    tall = side in (0, 2)
+    x, y = (w - size if side == 2 else 0), (h - size if side == 3 else 0)
+    long = h if tall else w
+    room = 640 if tall else 1200
+    for i in range(3):
+        a, b = long * i // 3, long * (i + 1) // 3
+        piece = im.crop((x, a, x + size, b) if tall else (a, y, b, y + size))
+        zoom = min(room / (b - a), 2.6)
+        piece = piece.resize((round(piece.width * zoom), round(piece.height * zoom)), Image.LANCZOS)
+        mid = ((i + 0.5) * W / 3, H / 2) if tall else (W / 2, H / 2 + (i - 1) * (piece.height + 56))
+        out.paste(piece, (round(mid[0] - piece.width / 2), round(mid[1] - piece.height / 2)))
+    out.save(dst)
+    return True
 
 
 def draw_lock(back, look, colors):
@@ -530,30 +613,48 @@ def draw_lock(back, look, colors):
     return im
 
 
-def mix(look, shot, wall, dst):
+def mix(look, shots, wall, want, dst):
     from PIL import Image, ImageDraw, ImageOps
-    W, H = 1280, 720
+    W, H, lean = 1280, 720, 0.1
     colors = palette(look["desktop"])
     try:
         def load(p):
             with Image.open(p, formats=("JPEG", "PNG", "WEBP")) as im:
                 return ImageOps.fit(im.convert("RGB"), (W, H))
         back = load(wall) if wall else Image.new("RGB", (W, H), colors[0])
-        out = load(shot) if shot else back.copy()
-        cuts = [(.42, .32), (.68, .58)]
-        band = [(cuts[0][0] * W, 0), (cuts[1][0] * W, 0), (cuts[1][1] * W, H), (cuts[0][1] * W, H)]
-        big = Image.new("L", (W * 2, H * 2), 0)
-        ImageDraw.Draw(big).polygon([(x * 2, y * 2) for x, y in band], fill=255)
-        out.paste(draw_lock(back, look, colors), (0, 0), big.resize((W, H)))
+        layers = []
+        main_ones = [k for k in ("desktop", "lock", "terminal") if k in shots or k == "lock" and k in want]
+        for key in ("desktop", "launcher", "lock", "terminal"):
+            if key == "launcher" and len(main_ones) > 2:
+                continue
+            if key in shots:
+                layers.append((key, load(shots[key])))
+            elif key == "lock" and key in want:
+                layers.append((key, draw_lock(back, look, colors)))
+        if not layers:
+            layers = [("bar", load(shots["bar"]))] if "bar" in shots else [("wall", back)]
+        n = len(layers)
+        out = layers[0][1].copy()
+        edges = [(i / n + lean / 2, i / n - lean / 2) for i in range(1, n)] + [(1 + lean, 1 + lean)]
+        if [k for k, _ in layers] == ["desktop", "lock", "terminal"]:
+            edges[:2] = [(.42, .32), (.68, .58)]
+        for i, (key, im) in enumerate(layers[1:]):
+            (a, b), (c, d) = edges[i], edges[i + 1]
+            mask = Image.new("L", (W * 2, H * 2), 0)
+            ImageDraw.Draw(mask).polygon([(a * W * 2, 0), (c * W * 2, 0), (d * W * 2, H * 2), (b * W * 2, H * 2)], fill=255)
+            off = 0
+            if key in ("lock", "launcher"):
+                off = round(((a + b + min(c, 1) + min(d, 1)) / 4 - .5) * W)
+            out.paste(im, (off, 0), mask.resize((W, H)).crop((off, 0, off + W, H)))
         layer = Image.new("RGBA", (W * 2, H * 2))
         d = ImageDraw.Draw(layer)
-        for top, bottom in cuts:
+        for top, bottom in edges[:-1]:
             d.line((top * W * 2, -4, bottom * W * 2, H * 2 + 4), fill=colors[2] + (255,), width=6)
-        n = len(colors)
-        x, y, step = 0.18 * W * 2 - n * 26, H * 2 - 116, 52
-        d.rounded_rectangle((x - 14, y - 14, x + n * step + 6, y + 54), 34, fill=(0, 0, 0, 150))
-        for i, c in enumerate(colors):
-            d.ellipse((x + i * step, y, x + i * step + 40, y + 40), fill=c + (255,), outline=(255, 255, 255, 70), width=2)
+        c = len(colors)
+        x, y, step = 0.18 * W * 2 - c * 26, H * 2 - 116, 52
+        d.rounded_rectangle((x - 14, y - 14, x + c * step + 6, y + 54), 34, fill=(0, 0, 0, 150))
+        for i, color in enumerate(colors):
+            d.ellipse((x + i * step, y, x + i * step + 40, y + 40), fill=color + (255,), outline=(255, 255, 255, 70), width=2)
         layer = layer.resize((W, H), Image.LANCZOS)
         out.paste(layer, (0, 0), layer)
         out.save(dst, "JPEG", quality=86)
@@ -568,6 +669,9 @@ def preview(file, z, wall):
     if out.is_file():
         return str(out)
     THUMBS.mkdir(parents=True, exist_ok=True)
+    for old in THUMBS.glob("*.jpg"):
+        if old.stat().st_mtime < time.time() - 30 * 86400:
+            old.unlink(missing_ok=True)
     inside = next((i for i in z.infolist() if i.filename == "preview.jpg" and i.file_size <= 8 * 1024 * 1024), None)
     with tempfile.TemporaryDirectory() as t:
         for item in (inside, wall):
@@ -582,6 +686,26 @@ def preview(file, z, wall):
             except (OSError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError):
                 continue
     return ""
+
+
+def pictures(z, cover):
+    out = {}
+    for key in SHOTS if cover else ():
+        to = Path(cover).with_name(f"{Path(cover).stem}-{key}.jpg")
+        if not to.is_file():
+            item = next((i for i in z.infolist() if i.filename == f"picture-{key}.jpg" and i.file_size <= 8 * 1024 * 1024), None)
+            if not item:
+                continue
+            with tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "item.jpg"
+                try:
+                    f.write_bytes(z.read(item))
+                except (OSError, zipfile.BadZipFile, RuntimeError):
+                    continue
+                if not shrink(f, to):
+                    continue
+        out[key] = str(to)
+    return out
 
 
 def remove(file, folder):
@@ -604,7 +728,7 @@ def remove(file, folder):
     print("Moved to the trash.")
 
 
-def share(name, folder):
+def share(name, folder, want=("desktop", "bar", "lock", "terminal")):
     desktop = active()
     mon, screen = monitor()
     path, _ = SETTINGS[desktop]
@@ -619,7 +743,8 @@ def share(name, folder):
         look["lockscreen"] = read_json(HOME / LOCK)
     else:
         look["scheme"] = read_json(STATE / "caelestia/scheme.json")
-        look["style"] = read_json(HOME / STYLE[desktop], {})
+        look["style"] = {"glitch": "subtle", "lockStyle": "matrix", "unlockFx": "unzip", "holdPower": True,
+                         **(read_json(HOME / STYLE[desktop]) or {})}
     look["terminal"] = read_terminal()
     look["windows"] = read_windows(desktop)
     look = clean_look(look)
@@ -637,15 +762,19 @@ def share(name, folder):
             if strip_wallpaper(wall, f):
                 put = f
         shot = Path(t) / "preview.jpg"
-        desk, back = Path(t) / "desk.png", Path(t) / "back.jpg"
-        got = bool(mon) and snapshot(desktop, look["name"], mon, desk)
-        seen = mix(look, desk if got else None, back if put and picture_of(put, back) else None, shot)
+        back = Path(t) / "back.jpg"
+        shots = take_shots(desktop, look["name"], mon, want, Path(t)) if mon and want else {}
+        seen = mix(look, shots, back if put and picture_of(put, back) else None, want, shot)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("look.json", json.dumps(look, indent=2, ensure_ascii=False))
             if put:
                 z.write(put, put.name, zipfile.ZIP_STORED)
             if seen:
                 z.write(shot, shot.name, zipfile.ZIP_STORED)
+            for key, f in shots.items():
+                small = f.with_suffix(".jpg")
+                if shrink(f, small):
+                    z.write(small, f"picture-{key}.jpg", zipfile.ZIP_STORED)
     if from_settings:
         serp_settings("open")
     print(f"\nSaved: {out}  ({max(1, out.stat().st_size // 1024)} KB)")
@@ -653,8 +782,8 @@ def share(name, folder):
     if not put:
         print("The wallpaper couldn't be added, so it's not in the file.")
     print("Not inside: your clipboard, notes, location, keybinds, scripts and file names.")
-    if seen:
-        print("There's a picture in it so people see how it looks. It has your empty desktop, not your windows.")
+    if shots:
+        print("Pictures of: " + ", ".join(shots) + ". Your open windows are never in them, but look through them before you send it.")
     print("If your wallpaper is a personal photo, remember you're sharing it too.")
 
 
@@ -748,19 +877,16 @@ def try_look(file, keep=None):
     if not parts_of(look, wall is not None):
         raise Problem("There's nothing in this look to put on.")
     desktop = look["desktop"]
-    now = active()
-    saved = [HOME] if now == desktop else [ROOT / "_last" / desktop, ROOT / desktop]
-    src = next((s for s in saved if s == HOME or (s / "manifest.txt").is_file()), None)
-    if not src:
-        raise Problem(f"You don't have {desktop} set up.")
+    if active() != desktop:
+        raise Problem(f"This look is for {desktop}. Switch to {desktop} first (SUPER+ESC), then try it. Nothing was changed.")
     mon, screen = monitor()
     print("Keeping a copy of your desktop...")
     if not (LOOKS / "before.json").exists():
         remember()
-    light = now == desktop == "caelestia" and set(parts_of(look, wall is not None)) <= {"wallpaper", "colours"}
+    light = desktop == "caelestia" and set(parts_of(look, wall is not None)) <= {"wallpaper", "colours"}
     new = LOOKS / "current"
     if not light:
-        copy_desktop(src, new)
+        copy_desktop(HOME, new)
 
     path, _ = SETTINGS[desktop]
     if look.get("settings") and not light:
@@ -809,6 +935,8 @@ def undo():
     b = read_json(LOOKS / "before.json")
     if not b or not (LOOKS / "before/manifest.txt").is_file():
         raise Problem("There's no look to undo.")
+    if active() != b["desktop"]:
+        raise Problem(f"You tried that look on {b['desktop']}. Switch there first (SUPER+ESC), then undo it.")
     print("Putting your desktop back...")
     switch(b["desktop"], LOOKS / "before")
     if b.get("wallpaper") and Path(b["wallpaper"]).is_file():
@@ -821,23 +949,33 @@ def undo():
 
 def main():
     cmd, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
-    if cmd == "share" and len(args) == 2:
-        share(args[0], Path(args[1]))
+    if cmd == "share" and len(args) in (2, 3):
+        want = [p for p in PICS if p in args[2].split(",")] if len(args) == 3 else ("desktop", "bar", "lock", "terminal")
+        share(args[0], Path(args[1]), want)
+    elif cmd == "pics":
+        for k, v in PICS.items():
+            print(f"{k}\t{v}")
     elif cmd == "info" and len(args) == 1:
         _, look, wall = open_look(args[0])
         print(f"{look['name']}, a look for {look['desktop']}")
         print("Has: " + ", ".join(describe(parts_of(look, wall is not None))))
     elif cmd == "list" and len(args) == 1:
         files = sorted(Path(args[0]).glob("*.bitelook"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]
+        desktop, other = active(), 0
         for f in files:
             try:
                 z, look, wall = open_look(f)
+                if look["desktop"] != desktop:
+                    other += 1
+                    continue
                 shot = preview(f, z, wall)
+                shots = pictures(z, shot)
                 parts = parts_of(look, wall is not None)
             except (Problem, OSError):
                 continue
-            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(parts)), shot, ",".join(parts)]))
-        print("UNDO\t" + ("1" if (LOOKS / "before.json").exists() else "0"))
+            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(parts)), shot, ",".join(parts), json.dumps(shots)]))
+        print("UNDO\t" + ("1" if (read_json(LOOKS / "before.json") or {}).get("desktop") == desktop else "0"))
+        print(f"OTHER\t{other}")
     elif cmd == "parts" and len(args) == 1:
         _, look, wall = open_look(args[0])
         for p in parts_of(look, wall is not None):
@@ -851,7 +989,7 @@ def main():
     elif cmd == "keep":
         (LOOKS / "before.json").unlink(missing_ok=True)
     else:
-        raise Problem("usage: look.py share <name> <folder> | info <file> | parts <file> | try <file> [parts] | remove <file> <folder> | undo | keep")
+        raise Problem("usage: look.py share <name> <folder> [pictures] | pics | info <file> | parts <file> | try <file> [parts] | remove <file> <folder> | undo | keep")
 
 
 try:

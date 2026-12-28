@@ -24,6 +24,19 @@ PageBase {
     property string confirmFile: ""
     property string removeFile: ""
     property var picked: []
+    property var shots: ["desktop", "bar", "lock", "terminal"]
+    property string viewFile: ""
+    property string viewKey: ""
+    property int others: 0
+
+    readonly property var shotNames: ({
+        desktop: qsTr("Desktop"),
+        bar: qsTr("Bar"),
+        lock: qsTr("Lock screen"),
+        login: qsTr("Login"),
+        terminal: qsTr("Terminal"),
+        launcher: qsTr("Launcher")
+    })
 
     readonly property var partNames: ({
         wallpaper: qsTr("Wallpaper"),
@@ -82,8 +95,10 @@ PageBase {
                         const p = l.split("\t");
                         if (p[0] === "UNDO")
                             root.canUndo = p[1] === "1";
+                        else if (p[0] === "OTHER")
+                            root.others = parseInt(p[1]) || 0;
                         else if (p.length >= 4)
-                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", keys: (p[5] || "").split(",").filter(k => root.partNames[k]) });
+                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", keys: (p[5] || "").split(",").filter(k => root.partNames[k]), pics: JSON.parse(p[6] || "{}") });
                     }
                     root.looks = out;
                 }
@@ -98,7 +113,7 @@ PageBase {
             }
             onExited: code => {
                 root.busy = false;
-                root.statusLine = code === 0 ? qsTr("Done, it's in your Downloads folder. Check the picture below before you send it") : qsTr("That didn't work, try again");
+                root.statusLine = code === 0 ? qsTr("Done, it's in your Downloads folder. Click the picture below and look through all of them before you send it") : qsTr("That didn't work, try again");
                 root.refresh();
             }
         }
@@ -115,7 +130,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.medium
-            text: root.statusLine || qsTr("Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. The picture shows your empty desktop, never your windows. Your clipboard, notes, location and keybinds are never in it.")
+            text: root.statusLine || qsTr("Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. You pick what gets photographed, your open windows are never in it. Your clipboard, notes, location and keybinds are never in it.")
             color: root.statusLine ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
             wrapMode: Text.WordWrap
         }
@@ -128,6 +143,54 @@ PageBase {
             onValueEdited: v => root.lookName = v
         }
 
+        ConnectedRect {
+            Layout.fillWidth: true
+            implicitHeight: shotLayout.implicitHeight + Tokens.padding.medium * 2
+
+            ColumnLayout {
+                id: shotLayout
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.largeIncreased
+                spacing: Tokens.spacing.small
+
+                StyledText {
+                    text: qsTr("What should be in the pictures?")
+                    font: Tokens.font.body.small
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+
+                    Repeater {
+                        model: ["desktop", "bar", "lock", "terminal", "launcher"]
+
+                        TextButton {
+                            required property string modelData
+                            readonly property bool on: root.shots.indexOf(modelData) >= 0
+
+                            type: on ? TextButton.Filled : TextButton.Tonal
+                            text: root.shotNames[modelData]
+                            disabled: root.busy
+                            onClicked: root.shots = on ? root.shots.filter(k => k !== modelData) : root.shots.concat([modelData])
+                        }
+                    }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: root.shots.indexOf("launcher") >= 0
+                    text: qsTr("The launcher shows which apps you have")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.label.small
+                }
+            }
+        }
+
         RowButton {
             last: true
             icon: "share"
@@ -136,8 +199,8 @@ PageBase {
             disabled: root.busy
             onClicked: {
                 root.busy = true;
-                root.statusLine = qsTr("Making the file…");
-                sharer.command = ["/usr/bin/rice", "share", root.lookName.trim() || "my-look"];
+                root.statusLine = qsTr("Taking the pictures, don't touch anything for a few seconds…");
+                sharer.command = ["/usr/bin/rice", "share", "--pictures", root.shots.join(",") || "none", root.lookName.trim() || "my-look"];
                 sharer.running = true;
             }
         }
@@ -173,6 +236,9 @@ PageBase {
 
                 required property var modelData
                 required property int index
+                readonly property bool viewing: root.viewFile === modelData.file
+                readonly property var pages: ["all"].concat(Object.keys(root.shotNames).filter(k => modelData.pics[k]))
+                readonly property string shown: viewing && root.viewKey !== "all" && modelData.pics[root.viewKey] ? modelData.pics[root.viewKey] : modelData.preview
                 readonly property bool confirming: root.confirmFile === modelData.file
                 readonly property bool removing: root.removeFile === modelData.file
 
@@ -190,12 +256,38 @@ PageBase {
                     anchors.margins: Tokens.padding.medium
                     spacing: Tokens.spacing.medium
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
+                        columns: card.viewing ? 1 : 2
+                        columnSpacing: Tokens.spacing.medium
+                        rowSpacing: Tokens.spacing.medium
+
+                        Flow {
+                            Layout.fillWidth: true
+                            visible: card.viewing
+                            spacing: Tokens.spacing.small
+
+                            Repeater {
+                                model: card.viewing ? card.pages : []
+
+                                TextButton {
+                                    required property string modelData
+
+                                    type: root.viewKey === modelData ? TextButton.Filled : TextButton.Tonal
+                                    text: modelData === "all" ? qsTr("Everything") : root.shotNames[modelData]
+                                    onClicked: root.viewKey = modelData
+                                }
+                            }
+
+                            TextButton {
+                                type: TextButton.Text
+                                text: qsTr("Close")
+                                onClicked: root.viewFile = ""
+                            }
+                        }
 
                         StyledClippingRect {
-                            Layout.preferredWidth: cardLayout.width * 0.56
+                            Layout.preferredWidth: card.viewing ? cardLayout.width : cardLayout.width * 0.56
                             Layout.preferredHeight: width * 9 / 16
                             visible: card.modelData.preview !== ""
                             radius: Tokens.rounding.large
@@ -205,7 +297,20 @@ PageBase {
                                 anchors.fill: parent
                                 asynchronous: true
                                 fillMode: Image.PreserveAspectCrop
-                                source: card.modelData.preview ? "file://" + card.modelData.preview : ""
+                                source: card.shown ? "file://" + card.shown : ""
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (card.viewing) {
+                                        root.viewKey = card.pages[(card.pages.indexOf(root.viewKey) + 1) % card.pages.length];
+                                        return;
+                                    }
+                                    root.viewKey = "all";
+                                    root.viewFile = card.modelData.file;
+                                }
                             }
                         }
 
@@ -305,6 +410,15 @@ PageBase {
                     }
                 }
             }
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            visible: root.others > 0
+            text: qsTr("%1 more for serpantinum. Switch with Super+Esc to see them").arg(root.others)
+            color: Colours.palette.m3outline
+            font: Tokens.font.label.small
         }
 
         RowButton {

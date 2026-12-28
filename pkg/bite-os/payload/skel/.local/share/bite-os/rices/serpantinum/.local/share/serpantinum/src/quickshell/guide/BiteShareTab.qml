@@ -27,6 +27,18 @@ Item {
     property bool busy: false
     property string openFile: ""
     property var picked: []
+    property var shots: ["desktop", "bar", "lock", "terminal"]
+    property string viewFile: ""
+    property string viewKey: "all"
+    property int others: 0
+    readonly property var shotNames: ({
+        desktop: "Desktop",
+        bar: "Bar",
+        lock: "Lock screen",
+        login: "Login",
+        terminal: "Terminal",
+        launcher: "Launcher"
+    })
     readonly property var partNames: ({
         wallpaper: "Wallpaper",
         colours: "Colours",
@@ -69,7 +81,8 @@ Item {
                 for (const l of (this.text || "").trim().split("\n")) {
                     let p = l.split("\t");
                     if (p[0] === "UNDO") shareRoot.canUndo = p[1] === "1";
-                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", partKeys: p[5] || "" });
+                    else if (p[0] === "OTHER") shareRoot.others = parseInt(p[1]) || 0;
+                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", partKeys: p[5] || "", picsJson: p[6] || "{}" });
                 }
             }
         }
@@ -80,7 +93,7 @@ Item {
         running: false
         onExited: (code) => {
             shareRoot.busy = false;
-            shareRoot.statusLine = code === 0 ? "Done, it's in your Downloads folder. Check the picture below before you send it" : "That didn't work, try again";
+            shareRoot.statusLine = code === 0 ? "Done, it's in your Downloads folder. Click the picture below and look through all of them before you send it" : "That didn't work, try again";
             shareRoot.refresh();
         }
     }
@@ -107,7 +120,7 @@ Item {
         }
 
         Text {
-            text: "Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. The picture shows your empty desktop, never your windows. Your clipboard, notes, location and keybinds are never in it."
+            text: "Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. You pick what gets photographed, your open windows are never in it. Your clipboard, notes, location and keybinds are never in it."
             font.family: ThemeBackend.fontFamily
             font.pixelSize: rootObj.s(11)
             color: ThemeBackend.subtext0
@@ -133,6 +146,50 @@ Item {
             onTextEdited: (t) => shareRoot.lookName = t
         }
 
+        Text {
+            text: "What should be in the pictures?" + (shareRoot.shots.indexOf("launcher") >= 0 ? " (the launcher shows which apps you have)" : "")
+            font.family: ThemeBackend.fontFamily
+            font.pixelSize: rootObj.s(11)
+            color: ThemeBackend.subtext0
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: rootObj.s(6)
+
+            Repeater {
+                model: ["desktop", "bar", "lock", "terminal", "launcher"]
+                Rectangle {
+                    id: shotChip
+                    required property string modelData
+                    readonly property bool on: shareRoot.shots.indexOf(modelData) >= 0
+                    property string text: shareRoot.shotNames[modelData]
+                    signal clicked
+                    width: shotChipText.implicitWidth + rootObj.s(24)
+                    height: rootObj.s(30)
+                    radius: ThemeBackend.borderRadius
+                    color: on ? ThemeBackend.mauve : ThemeBackend.surface0
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    onClicked: shareRoot.shots = on ? shareRoot.shots.filter(k => k !== modelData) : shareRoot.shots.concat([modelData])
+
+                    Text {
+                        id: shotChipText
+                        anchors.centerIn: parent
+                        text: shotChip.text
+                        font.family: ThemeBackend.fontFamily
+                        font.pixelSize: rootObj.s(11)
+                        color: shotChip.on ? ThemeBackend.crust : ThemeBackend.subtext0
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: shotChip.clicked()
+                    }
+                }
+            }
+        }
+
         FillButton {
             Layout.fillWidth: true
             Layout.preferredHeight: rootObj.s(38)
@@ -150,8 +207,8 @@ Item {
             onTriggered: {
                 if (shareRoot.busy) return;
                 shareRoot.busy = true;
-                shareRoot.statusLine = "Making the file…";
-                shareProc.command = ["setsid", "-w", "/usr/bin/rice", "share", shareRoot.lookName.trim() || "my-look"];
+                shareRoot.statusLine = "Taking the pictures, don't touch anything for a few seconds…";
+                shareProc.command = ["setsid", "-w", "/usr/bin/rice", "share", "--pictures", shareRoot.shots.join(",") || "none", shareRoot.lookName.trim() || "my-look"];
                 shareProc.running = true;
             }
         }
@@ -193,6 +250,14 @@ Item {
             Layout.fillWidth: true
         }
 
+        Text {
+            visible: shareRoot.others > 0
+            text: shareRoot.others + " more for caelestia. Switch with Super+Esc to see them"
+            font.family: ThemeBackend.fontFamily
+            font.pixelSize: rootObj.s(10)
+            color: ThemeBackend.subtext0
+        }
+
         ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -208,6 +273,14 @@ Item {
                     ColumnLayout {
                         id: lookCard
                         readonly property bool open: shareRoot.openFile === model.file
+                        readonly property bool viewing: shareRoot.viewFile === model.file
+                        readonly property var pics: JSON.parse(model.picsJson)
+                        readonly property var pages: ["all"].concat(Object.keys(shareRoot.shotNames).filter(k => pics[k]))
+                        readonly property string shown: viewing && pics[shareRoot.viewKey] ? pics[shareRoot.viewKey] : model.preview
+                        function view() {
+                            shareRoot.viewKey = viewing ? pages[(pages.indexOf(shareRoot.viewKey) + 1) % pages.length] : "all";
+                            shareRoot.viewFile = model.file;
+                        }
                         readonly property var keys: model.partKeys.split(",").filter(k => shareRoot.partNames[k])
                         Layout.fillWidth: true
                         spacing: rootObj.s(8)
@@ -217,7 +290,7 @@ Item {
                             spacing: rootObj.s(8)
 
                             Rectangle {
-                                visible: model.preview !== ""
+                                visible: model.preview !== "" && !lookCard.viewing
                                 Layout.preferredWidth: rootObj.s(224)
                                 Layout.preferredHeight: rootObj.s(126)
                                 color: ThemeBackend.surface0
@@ -227,6 +300,11 @@ Item {
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     source: model.preview ? "file://" + model.preview : ""
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: lookCard.view()
                                 }
                             }
 
@@ -299,6 +377,64 @@ Item {
                                     shareRoot.openFile = "";
                                     shareRoot.detached("/usr/bin/rice try --yes --only " + shareRoot.shq(shareRoot.picked.join(",")) + " " + shareRoot.shq(model.file));
                                 }
+                            }
+                        }
+
+                        Flow {
+                            visible: lookCard.viewing
+                            Layout.fillWidth: true
+                            spacing: rootObj.s(6)
+
+                            Repeater {
+                                model: lookCard.viewing ? lookCard.pages.concat(["close"]) : []
+                                Rectangle {
+                                    id: pageChip
+                                    required property string modelData
+                                    readonly property bool on: shareRoot.viewKey === modelData
+                                    property string text: modelData === "all" ? "Everything" : modelData === "close" ? "Close" : shareRoot.shotNames[modelData]
+                                    signal clicked
+                                    width: pageChipText.implicitWidth + rootObj.s(24)
+                                    height: rootObj.s(30)
+                                    radius: ThemeBackend.borderRadius
+                                    color: on ? ThemeBackend.mauve : ThemeBackend.surface0
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    onClicked: modelData === "close" ? shareRoot.viewFile = "" : shareRoot.viewKey = modelData
+
+                                    Text {
+                                        id: pageChipText
+                                        anchors.centerIn: parent
+                                        text: pageChip.text
+                                        font.family: ThemeBackend.fontFamily
+                                        font.pixelSize: rootObj.s(11)
+                                        color: pageChip.on ? ThemeBackend.crust : ThemeBackend.subtext0
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: pageChip.clicked()
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: lookCard.viewing
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: width * 9 / 16
+                            color: ThemeBackend.surface0
+                            radius: ThemeBackend.borderRadius
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectFit
+                                source: lookCard.viewing && lookCard.shown ? "file://" + lookCard.shown : ""
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: lookCard.view()
                             }
                         }
 

@@ -9,7 +9,10 @@ New:
 - While it's on, random stuff keeps happening: breaches, cracked passwords and a laughing skull, in popups or in the terminals. Pick which in Settings > BITE-OS style > Hacker mode
 - Hacker mode has colours (yellow and black, red, green, one each...), a cursor that matches or keeps changing, and six ASCII animations, all in the same page
 - Share takes your whole look now: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects
-- Every look has one picture that mixes the desktop, the lock screen, a terminal and the colours, and there's a remove button
+- Every look has a cover that mixes the desktop, the lock screen and a terminal. Click it to see the bar, lock screen and the rest one by one, nothing changes until you try it
+- You choose what gets photographed when you share, and there's a remove button
+- Looks stay on the desktop they were made for, a caelestia look can't switch you out of serpantinum
+- Updating the package reloads Hyprland by itself, so no more `hyprland.lua` error on screen after an update
 - When you try a look you pick which parts you want, the rest stays yours. On both desktops, and in `rice try`
 
 Fixed:

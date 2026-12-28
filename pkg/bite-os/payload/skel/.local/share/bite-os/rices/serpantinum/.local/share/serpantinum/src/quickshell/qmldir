@@ -119,3 +119,4 @@ BiteNotifFx 1.0 biteos/BiteNotifFx.qml
 PopupVfx 1.0 biteos/PopupVfx.qml
 PopupMotion 1.0 biteos/PopupMotion.qml
 BiteDefaultPreset 1.0 biteos/BiteDefaultPreset.qml
+LookShot 1.0 biteos/LookShot.qml

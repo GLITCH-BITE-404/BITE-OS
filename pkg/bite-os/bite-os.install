@@ -17,6 +17,19 @@ post_install() {
     echo ":: BITE-OS installed. Reboot to land in the riced desktop."
 }
 
+_reload_hyprland() {
+    local sock dir uid user
+    for sock in /run/user/*/hypr/*/.socket.sock; do
+        [ -S "$sock" ] || continue
+        dir="${sock%/.socket.sock}"
+        uid="${sock#/run/user/}"; uid="${uid%%/*}"
+        user="$(id -nu "$uid" 2>/dev/null)" || continue
+        timeout 5 runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" /usr/bin/hyprctl -i "${dir##*/}" reload config-only >/dev/null 2>&1
+    done
+    return 0
+}
+
 post_upgrade() {
     _apply
+    _reload_hyprland
 }

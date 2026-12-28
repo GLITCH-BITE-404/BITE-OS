@@ -15,9 +15,19 @@ sure() { local a; read -rp "$1 [y/N] " a || return 1; [[ "${a,,}" == y || "${a,,
 now() { "$TOOL" current 2>/dev/null; }
 
 share() {
-    local name="${1:-}"
+    local pics="" name skip i k n keys=() names=()
+    [ "${1:-}" = --pictures ] && { pics="${2:-none}"; shift; [ $# -gt 0 ] && shift; }
+    name="${1:-}"
     [ -n "$name" ] || read -rp "Give it a name: " name || return 1
-    "$LOOK" share "$name" "$DL"
+    if [ -z "$pics" ]; then
+        while IFS=$'\t' read -r k n; do keys+=("$k"); names+=("$n"); done < <("$LOOK" pics)
+        echo "Pictures of:"
+        for i in "${!keys[@]}"; do echo "   $((i + 1))  ${names[$i]}"; done
+        read -rp "Which ones? Numbers like 1 2 4, or Enter for 1 2 3 4: " skip || return 1
+        for i in ${skip//[^0-9]/ }; do [ "$i" -ge 1 ] && pics+="${keys[$((i - 1))]:-},"; done
+        [ -n "$pics" ] || pics="desktop,bar,lock,terminal"
+    fi
+    "$LOOK" share "$name" "$DL" "$pics"
 }
 
 try() {
@@ -31,9 +41,9 @@ try() {
     done
     local file="${1:-}"
     if [ -z "$file" ]; then
-        mapfile -t files < <(find "$DL" -maxdepth 1 -name '*.bitelook' -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2- | head -9)
+        mapfile -t files < <("$LOOK" list "$DL" | grep -vE '^(UNDO|OTHER)' | cut -f1 | head -9)
         if [ "${#files[@]}" -gt 0 ]; then
-            echo "Looks in your downloads folder:"
+            echo "Looks for $(now) in your downloads folder:"
             for i in "${!files[@]}"; do echo "   $((i + 1))  $(basename "${files[$i]}" .bitelook)"; done
             read -rp "Pick a number, or drop a file here: " file || return 1
             [[ "$file" =~ ^[1-9]$ ]] && file="${files[$((file - 1))]:-}"

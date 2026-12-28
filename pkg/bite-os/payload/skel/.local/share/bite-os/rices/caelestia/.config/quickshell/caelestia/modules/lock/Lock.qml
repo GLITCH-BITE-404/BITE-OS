@@ -26,6 +26,10 @@ Scope {
         lock: lock
     }
 
+    LookShot {
+        pam: pam
+    }
+
     Loader {
         asynchronous: true
         active: true

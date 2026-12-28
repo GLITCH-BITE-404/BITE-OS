@@ -1313,6 +1313,8 @@
 47cb00dce5878a145cb850dd822f59a00682c8f3	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/syspanel/SystemPanelSliders.qml
 47cd4bbe76cf1022a547ee5f2f001afa36072ab6	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/themes/Everforest.json
 47cfd92b52a61f940b2c96741c7491a9124faf06	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/lock/Lock.qml
+47d0e8a46623574d1f72c78ca503d5c349163c1a	.config/quickshell/caelestia/modules/lock/Lock.qml
+47d0e8a46623574d1f72c78ca503d5c349163c1a	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/lock/Lock.qml
 47dfbf62c6c3c4a950ec72f5d8d7babcb6ae2f9a	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/wallpaper/WallpaperSwitchChristmasDecor.qml
 47e9c58865771a2910b5e3f874b84a4d1cdb75bd	.config/quickshell/caelestia/modules/dashboard/Media.qml
 47e9c58865771a2910b5e3f874b84a4d1cdb75bd	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/dashboard/Media.qml
@@ -1758,6 +1760,7 @@
 5f27d8f85e1f460f90f13b30b096df984ffb719a	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/bar/Bar.qml
 5f2a1a135961ccce26e2188cb9c6095f9e19c30c	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/volume/VolumePopup.qml
 5f4450ec9fc9474670f11a0d8131ad13f7b2cdc5	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/tutorial.json
+5f4a4b8b2f399d1e6c1e3bdfd2f6cb2e6fd5823a	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/qmldir
 5f4ec084a58be7f170487635f41365c67476976a	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/languages/vi.json
 5f680a50d91446264487854906e64d4ef98064c3	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/guide/theme/ThemeCommunityBanner.qml
 5f8509ef1954398c076422a475e242e821731fda	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/scripts/caching.sh
@@ -2981,6 +2984,8 @@ a126c800914ecd4917a7b86306d3bb0ae669f382	.config/quickshell/caelestia/modules/co
 a126c800914ecd4917a7b86306d3bb0ae669f382	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/controlcenter/NavRail.qml
 a12711b1b55b62bc243d200d98ff5bfb700a1743	.config/quickshell/caelestia/components/controls/StyledRadioButton.qml
 a12711b1b55b62bc243d200d98ff5bfb700a1743	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/components/controls/StyledRadioButton.qml
+a156aedc3bd1464703412eb72c792a43b09f40b0	.config/quickshell/caelestia/modules/lock/LookShot.qml
+a156aedc3bd1464703412eb72c792a43b09f40b0	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/lock/LookShot.qml
 a16fd88d92dcad3cc3e9e2cf9627308529d450b6	.config/quickshell/caelestia/modules/nexus/pages/NetworkPage.qml
 a16fd88d92dcad3cc3e9e2cf9627308529d450b6	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/nexus/pages/NetworkPage.qml
 a17f240bbfeeb0e8b332b5150d8da33d1793cb85	.local/share/bite-os/rices/serpantinum/.config/serpantinum/CREDITS.md
@@ -3256,6 +3261,7 @@ ae0bb409704fb97c581132d64fba8c5524df882b	.local/share/bite-os/rices/serpantinum/
 ae51753ca14ea0a30b7f9735ac33261ee0338e63	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/matugen/apps/obsidian/serpantinum.css
 ae63544a7a36ddfbd6c71afbc7161617041469bd	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/scripts/wallpaper/indexer.py
 ae6fda0a2e5f6c27b52e89b95912c2519f878216	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/singletons/widgetcontrols/DockAppMenuController.qml
+ae73389edc97e6773c43c13f4b07b7b920222ca7	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/guide/BiteShareTab.qml
 ae87f4df23473ece07fbdffd76d083b14e679494	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/guide/general/SaveSettingsPresetPopup.qml
 ae936d65c63c79f9ab98314c34d19fd7cb92eaa1	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/bar/sidemodules/qmldir
 aeaa7deaf83fa86c55a218268704dd8f3ae2df5d	.config/quickshell/caelestia/modules/notifications/Content.qml
@@ -3446,6 +3452,8 @@ b86fcce1f9112cecb4debaae05863cc22ecea188	.config/quickshell/caelestia/components
 b86fcce1f9112cecb4debaae05863cc22ecea188	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/components/CAnim.qml
 b87cfec0acf04a84f5de03a588713166cd51010a	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/guide/DockTab.qml
 b881b7fa5a9015658a4cd6248a534edd31807cb8	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/quickactions/Floating.qml
+b89c633f2ca864574e3e0261cde4c45d621dcbf9	.config/quickshell/caelestia/modules/nexus/pages/DotsSharePage.qml
+b89c633f2ca864574e3e0261cde4c45d621dcbf9	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/nexus/pages/DotsSharePage.qml
 b89c9a4693089458d25a8a75427b6155974cfcf7	.config/quickshell/caelestia/modules/lock/center/StateMessage.qml
 b89c9a4693089458d25a8a75427b6155974cfcf7	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/lock/center/StateMessage.qml
 b8abebb14880877683debe1cce9ef56db9a8e3fb	.config/quickshell/caelestia/components/effects/Colouriser.qml
@@ -3720,6 +3728,7 @@ c5e112f68d1f23a95ae3b590fbb21dd034bf0d08	.local/share/bite-os/rices/caelestia/.c
 c5e112f68d1f23a95ae3b590fbb21dd034bf0d08	.local/share/bite-os/rices/caelestia/.config/quickshell/ilyamiro-shell/watchers/kb_wait.sh
 c5e112f68d1f23a95ae3b590fbb21dd034bf0d08	.local/share/bite-os/rices/ilyamiro/.config/hypr/scripts/quickshell/watchers/kb_wait.sh
 c5e112f68d1f23a95ae3b590fbb21dd034bf0d08	.local/share/bite-os/rices/serpantinum/.config/hypr/scripts/quickshell/watchers/kb_wait.sh
+c5e54f50103bba0c8794a3487bc3573252f029db	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/Shell.qml
 c5f4772dd6a0b46388e3ddd3ce63e5a838acff3c	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/syspanel/SystemPanelPowerActions.qml
 c60e8785a2b98e1ef271f1d37ce20218c94d3ea2	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/snake/SnakeFace.qml
 c612485d07e487b0970179c0b3d97a7d26217b60	.config/quickshell/caelestia/modules/controlcenter/appearance/sections/ColorVariantSection.qml
@@ -3826,6 +3835,7 @@ cbcd7d89ba66779a968047a8e83a54f3f7436a52	.local/share/bite-os/rices/serpantinum/
 cbdb20fd23fb7da55fbeded15aa0e617b47e0f56	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/github/qmldir
 cbe3fb7f46918b6a292b32a3bde150206fef6b00	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/christmas/WidgetControlOver.qml
 cc0b23e62885497859b696fe3c3cd0ffc61fcffa	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/reusables/display/WaveClip.qml
+cc155040151224c880209dddc6e46b61b3c58ee7	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/biteos/LookShot.qml
 cc22e59385a3672cffa4f4a0254662a8d0ed5168	.config/quickshell/caelestia/modules/utilities/RecordingDeleteModal.qml
 cc22e59385a3672cffa4f4a0254662a8d0ed5168	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/utilities/RecordingDeleteModal.qml
 cc415a895c28c11d9ba693eb4a16db40fe6c893e	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/media/MusicCover.qml
