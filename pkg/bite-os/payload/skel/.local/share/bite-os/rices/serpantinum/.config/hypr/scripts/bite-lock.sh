@@ -21,19 +21,27 @@ lock_via_qml()      { local qml="$HOME/.config/hypr/scripts/quickshell/Lock.qml"
                       setsid -f "$QS_BIN" -p "$qml" >/dev/null 2>&1; sleep 1
                       pgrep -f "$QS_BIN -p $qml" >/dev/null; }
 
+really_locked() {
+    for _ in {1..15}; do
+        [ "$(hyprctl locked 2>/dev/null)" = false ] || return 0
+        sleep 0.2
+    done
+    return 1
+}
+
 fallback_running() {
     pgrep -x 'hyprlock|swaylock' >/dev/null || pgrep -f "$QS_BIN -p .*scripts/quickshell/Lock\.qml" >/dev/null
 }
 
 fallback_running && exit 0
 
-if shell_alive && lock_via_shell; then
+if shell_alive && lock_via_shell && really_locked; then
     exit 0
 fi
 
 hyprctl notify -1 3000 "rgb(ffaa00)" "◈ shell lock unavailable — fallback locker" >/dev/null 2>&1
 
-lock_via_qml && exit 0
+lock_via_qml && really_locked && exit 0
 lock_via_hyprlock && exit 0
 lock_via_swaylock && exit 0
 

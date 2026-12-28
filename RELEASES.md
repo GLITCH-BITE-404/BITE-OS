@@ -2,6 +2,11 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.44 (20261228)
+
+Fixed:
+- `SUPER+L` and closing the lid on serpantinum could do nothing if the shell's lock screen got stuck. It checks that the screen really locked now, and uses the backup lock screen if it didn't
+
 ## 1.1.43 (20261228)
 
 New:
