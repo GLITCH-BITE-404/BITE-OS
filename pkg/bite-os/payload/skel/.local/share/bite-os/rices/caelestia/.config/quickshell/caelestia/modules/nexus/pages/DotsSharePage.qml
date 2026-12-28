@@ -23,6 +23,18 @@ PageBase {
     property string statusLine: ""
     property string confirmFile: ""
     property string removeFile: ""
+    property var picked: []
+
+    readonly property var partNames: ({
+        wallpaper: qsTr("Wallpaper"),
+        colours: qsTr("Colours"),
+        bar: qsTr("Bar and menus"),
+        widgets: qsTr("Desktop widgets"),
+        lock: qsTr("Lock screen"),
+        windows: qsTr("Window style"),
+        terminal: qsTr("Terminal"),
+        effects: qsTr("Effects")
+    })
 
     function shq(s: string): string {
         return "'" + String(s).replace(/'/g, "'\\''") + "'";
@@ -71,7 +83,7 @@ PageBase {
                         if (p[0] === "UNDO")
                             root.canUndo = p[1] === "1";
                         else if (p.length >= 4)
-                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3], preview: p[4] || "" });
+                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", keys: (p[5] || "").split(",").filter(k => root.partNames[k]) });
                     }
                     root.looks = out;
                 }
@@ -103,7 +115,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.medium
-            text: root.statusLine || qsTr("Makes one small file with your colours, bar, widgets and wallpaper. It also takes a picture of your empty desktop, so people see how it looks. Your clipboard, notes, location and keybinds are never in it.")
+            text: root.statusLine || qsTr("Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. The picture shows your empty desktop, never your windows. Your clipboard, notes, location and keybinds are never in it.")
             color: root.statusLine ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
             wrapMode: Text.WordWrap
         }
@@ -178,74 +190,116 @@ PageBase {
                     anchors.margins: Tokens.padding.medium
                     spacing: Tokens.spacing.medium
 
-                    StyledClippingRect {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: width * 9 / 16
-                        visible: card.modelData.preview !== ""
-                        radius: Tokens.rounding.large
-                        color: Colours.palette.m3surfaceContainerLowest
-
-                        Image {
-                            anchors.fill: parent
-                            asynchronous: true
-                            fillMode: Image.PreserveAspectCrop
-                            source: card.modelData.preview ? "file://" + card.modelData.preview : ""
-                        }
-                    }
-
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: Tokens.padding.small
-                        Layout.rightMargin: Tokens.padding.small
-                        spacing: Tokens.spacing.small
+                        spacing: Tokens.spacing.medium
+
+                        StyledClippingRect {
+                            Layout.preferredWidth: cardLayout.width * 0.56
+                            Layout.preferredHeight: width * 9 / 16
+                            visible: card.modelData.preview !== ""
+                            radius: Tokens.rounding.large
+                            color: Colours.palette.m3surfaceContainerLowest
+
+                            Image {
+                                anchors.fill: parent
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectCrop
+                                source: card.modelData.preview ? "file://" + card.modelData.preview : ""
+                            }
+                        }
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 0
+                            spacing: Tokens.spacing.small
 
-                            StyledText {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: card.modelData.name
-                                font: Tokens.font.body.small
-                                elide: Text.ElideRight
+                                spacing: 0
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: card.modelData.name
+                                    font: Tokens.font.body.small
+                                    elide: Text.ElideRight
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: card.modelData.desktop
+                                    color: Colours.palette.m3outline
+                                    font: Tokens.font.label.small
+                                    elide: Text.ElideRight
+                                }
                             }
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: card.modelData.desktop + ": " + card.modelData.parts
-                                color: Colours.palette.m3outline
+                                text: card.modelData.keys.map(k => root.partNames[k]).join(", ")
+                                color: Colours.palette.m3onSurfaceVariant
                                 font: Tokens.font.label.small
-                                elide: Text.ElideRight
+                                wrapMode: Text.WordWrap
+                            }
+
+                            TextButton {
+                                text: card.confirming ? qsTr("Put it on") : qsTr("Try it")
+                                disabled: root.busy || card.confirming && root.picked.length === 0
+                                onClicked: {
+                                    root.removeFile = "";
+                                    if (!card.confirming) {
+                                        root.picked = card.modelData.keys.slice();
+                                        root.confirmFile = card.modelData.file;
+                                        return;
+                                    }
+                                    root.confirmFile = "";
+                                    root.detached("/usr/bin/rice try --yes --only " + root.shq(root.picked.join(",")) + " " + root.shq(card.modelData.file));
+                                }
+                            }
+
+                            TextButton {
+                                type: TextButton.Text
+                                text: card.removing ? qsTr("Really remove?") : qsTr("Remove")
+                                disabled: root.busy
+                                onClicked: {
+                                    root.confirmFile = "";
+                                    if (!card.removing) {
+                                        root.removeFile = card.modelData.file;
+                                        return;
+                                    }
+                                    root.removeFile = "";
+                                    remover.command = ["/usr/bin/rice", "remove-look", card.modelData.file];
+                                    remover.running = true;
+                                }
                             }
                         }
+                    }
 
-                        TextButton {
-                            type: TextButton.Text
-                            text: card.removing ? qsTr("Really remove?") : qsTr("Remove")
-                            disabled: root.busy
-                            onClicked: {
-                                root.confirmFile = "";
-                                if (!card.removing) {
-                                    root.removeFile = card.modelData.file;
-                                    return;
-                                }
-                                root.removeFile = "";
-                                remover.command = ["/usr/bin/rice", "remove-look", card.modelData.file];
-                                remover.running = true;
-                            }
-                        }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.padding.small
+                        visible: card.confirming
+                        text: qsTr("Turn off what you want to keep from your own look")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.label.small
+                    }
 
-                        TextButton {
-                            text: card.confirming ? qsTr("Click again to try") : qsTr("Try it")
-                            disabled: root.busy
-                            onClicked: {
-                                root.removeFile = "";
-                                if (!card.confirming) {
-                                    root.confirmFile = card.modelData.file;
-                                    return;
-                                }
-                                root.confirmFile = "";
-                                root.detached("/usr/bin/rice try --yes " + root.shq(card.modelData.file));
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: card.confirming
+                        columns: 2
+                        columnSpacing: Tokens.spacing.extraSmall
+                        rowSpacing: Tokens.spacing.extraSmall
+
+                        Repeater {
+                            model: card.confirming ? card.modelData.keys : []
+
+                            ToggleRow {
+                                required property string modelData
+
+                                Layout.preferredWidth: 1
+                                text: root.partNames[modelData]
+                                checked: root.picked.indexOf(modelData) >= 0
+                                onToggled: root.picked = checked ? root.picked.concat([modelData]) : root.picked.filter(k => k !== modelData)
                             }
                         }
                     }

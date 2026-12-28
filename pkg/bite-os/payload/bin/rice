@@ -21,8 +21,14 @@ share() {
 }
 
 try() {
-    local yes=0 files=() i
-    [ "${1:-}" = --yes ] && { yes=1; shift; }
+    local yes=0 only=() keys=() names=() skip files=() i k n
+    while :; do
+        case "${1:-}" in
+            --yes) yes=1; shift ;;
+            --only) only=("${2:-}"); shift; [ $# -gt 0 ] && shift ;;
+            *) break ;;
+        esac
+    done
     local file="${1:-}"
     if [ -z "$file" ]; then
         mapfile -t files < <(find "$DL" -maxdepth 1 -name '*.bitelook' -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2- | head -9)
@@ -40,10 +46,19 @@ try() {
     [ -f "$file" ] || { echo "Can't find that file."; return 1; }
     echo
     "$LOOK" info "$file" || return 1
-    [ "$yes" = 1 ] && { "$LOOK" try "$file"; return; }
+    [ "$yes" = 1 ] && { "$LOOK" try "$file" "${only[@]}"; return; }
+    if [ "${#only[@]}" = 0 ]; then
+        while IFS=$'\t' read -r k n; do keys+=("$k"); names+=("$n"); done < <("$LOOK" parts "$file")
+        echo
+        for i in "${!keys[@]}"; do echo "   $((i + 1))  ${names[$i]}"; done
+        read -rp "Enter for everything, or the numbers you DON'T want (like 1 4): " skip || return 1
+        for i in ${skip//[^0-9]/ }; do [ "$i" -ge 1 ] && unset "keys[$((i - 1))]"; done
+        [ "${#keys[@]}" -gt 0 ] || { echo "OK, nothing changed."; return 0; }
+        only=("$(IFS=,; echo "${keys[*]}")")
+    fi
     echo "It can't run anything on your PC, and you can undo it."
     sure "Try it?" || { echo "OK, nothing changed."; return 0; }
-    "$LOOK" try "$file"
+    "$LOOK" try "$file" "${only[@]}"
 }
 
 save_now() {

@@ -15,13 +15,32 @@ MANAGED = [".config/hypr", ".config/quickshell", ".config/caelestia", ".config/f
            ".config/rofi", ".config/cava", ".config/serpantinum", ".local/share/serpantinum", SERP_STATE]
 SETTINGS = {
     "caelestia": (".config/caelestia/shell.json",
-                  ["appearance", "background", "bar", "border", "dashboard", "notifs", "osd", "sidebar", "utilities"]),
+                  ["appearance", "background", "bar", "border", "dashboard", "launcher", "lock", "notifs", "osd", "sidebar",
+                   "utilities"]),
     "serpantinum": (".config/serpantinum/settings.json",
                     ["bar", "theme", "osd", "notifications", "lockscreen", "widgets", "wallpaperPicker"]),
 }
 WHOLE = {"style": ".config/serpantinum/bite-style.json",
          "widget_options": ".config/serpantinum/bite-widgets.json",
          "colors": SERP_STATE + "/qs_colors.json"}
+PARTS = {"wallpaper": "wallpaper", "colours": "colours", "bar": "bar and menus", "widgets": "desktop widgets",
+         "lock": "lock screen", "windows": "window style", "terminal": "terminal", "effects": "effects"}
+SETTING_PART = {"theme": "colours", "background": "widgets", "widgets": "widgets", "lock": "lock", "lockscreen": "lock"}
+LOCK_STYLE = ("lockStyle", "unlockFx", "lockLayer")
+STYLE = {"caelestia": ".config/caelestia/bite-style.json", "serpantinum": WHOLE["style"]}
+FOOT = ".config/foot/foot.ini"
+TERMINAL = {"font": ("main", "font", r"[\w .-]{1,60}:size=\d{1,2}(\.\d{1,2})?"),
+            "pad": ("main", "pad", r"\d{1,3}x\d{1,3}"),
+            "cursor": ("cursor", "style", r"beam|block|underline"),
+            "alpha": ("colors-dark", "alpha", r"0?\.\d{1,3}|0|1(\.0+)?")}
+WINDOWS = {"gaps_in": ("general:gaps_in", 100), "gaps_out": ("general:gaps_out", 200),
+           "border": ("general:border_size", 20), "rounding": ("decoration:rounding", 60),
+           "active_opacity": ("decoration:active_opacity", 1), "inactive_opacity": ("decoration:inactive_opacity", 1),
+           "blur": ("decoration:blur:enabled", 1), "blur_size": ("decoration:blur:size", 20),
+           "blur_passes": ("decoration:blur:passes", 5), "shadow": ("decoration:shadow:enabled", 1),
+           "dim": ("decoration:dim_inactive", 1), "animations": ("animations:enabled", 1)}
+WINDOWS_FILE = ".config/hypr/look.conf"
+BORDER = re.compile(r"^(rgba\([0-9a-f]{8}\) ?){1,6}(\d{1,3}deg)?$")
 THUMBS = CACHE / "bite-os/looks"
 LOCK = SERP_STATE + "/lockscreen/layout.json"
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -78,6 +97,17 @@ def clean_look(raw):
     part = raw.get("settings")
     if isinstance(part, dict):
         out["settings"] = clean({k: v for k, v in part.items() if k in SETTINGS[desktop][1]})
+    for k in ("launcher", "lock"):
+        if isinstance(out.get("settings", {}).get(k), dict):
+            out["settings"][k] = no_lists(out["settings"][k])
+    if isinstance(raw.get("style"), dict):
+        out["style"] = clean(raw["style"])
+    t = raw.get("terminal")
+    if isinstance(t, dict):
+        out["terminal"] = {k: t[k] for k, (_, _, ok) in TERMINAL.items() if isinstance(t.get(k), str) and re.fullmatch(ok, t[k])}
+    w = raw.get("windows")
+    if isinstance(w, dict):
+        out["windows"] = clean_windows(w)
     if desktop == "serpantinum":
         for k in WHOLE:
             if isinstance(raw.get(k), dict):
@@ -96,6 +126,136 @@ def clean_look(raw):
             if all(isinstance(v, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", v) for v in s.values()):
                 out["scheme"] = s
     return out
+
+
+def no_lists(v):
+    return {k: no_lists(x) if isinstance(x, dict) else x for k, x in v.items() if not isinstance(x, list)}
+
+
+def clean_windows(w):
+    out = {}
+    for k, (_, top) in WINDOWS.items():
+        v = w.get(k)
+        v = v if isinstance(v, list) else [v]
+        if len(v) in (1, 4) and all(isinstance(n, (int, float)) and 0 <= n <= top for n in v):
+            out[k] = v if len(v) == 4 and k.startswith("gaps") else v[0]
+    for k in ("border_active", "border_inactive"):
+        if isinstance(w.get(k), str) and BORDER.fullmatch(w[k]):
+            out[k] = w[k]
+    return out
+
+
+def parts_of(look, wall):
+    settings, style = look.get("settings") or {}, look.get("style") or {}
+    has = {SETTING_PART.get(k, "bar") for k in settings}
+    if wall:
+        has.add("wallpaper")
+    if look.get("scheme") or look.get("colors"):
+        has.add("colours")
+    if look.get("widgets") or look.get("widget_options"):
+        has.add("widgets")
+    if look.get("lockscreen") or any(k in style for k in LOCK_STYLE):
+        has.add("lock")
+    if any(k not in LOCK_STYLE for k in style):
+        has.add("effects")
+    return [p for p in PARTS if p in has or look.get(p) and p in ("windows", "terminal")]
+
+
+def only(look, keep):
+    out = dict(look)
+    out["settings"] = {k: v for k, v in (look.get("settings") or {}).items() if SETTING_PART.get(k, "bar") in keep}
+    out["style"] = {k: v for k, v in (look.get("style") or {}).items() if ("lock" if k in LOCK_STYLE else "effects") in keep}
+    for part, keys in (("colours", ("scheme", "colors")), ("widgets", ("widgets", "widget_options")),
+                       ("lock", ("lockscreen",)), ("windows", ("windows",)), ("terminal", ("terminal",))):
+        if part not in keep:
+            for k in keys:
+                out.pop(k, None)
+    return out
+
+
+def read_terminal():
+    try:
+        lines = (HOME / FOOT).read_text().splitlines()
+    except OSError:
+        return {}
+    found, section = {}, "main"
+    for line in lines:
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+        elif "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            found[section, k.strip()] = v.strip()
+    return {n: found[s, k] for n, (s, k, _) in TERMINAL.items() if (s, k) in found}
+
+
+def write_terminal(path, new):
+    lines = path.read_text().splitlines() if path.is_file() else []
+    for name, value in new.items():
+        want, key, _ = TERMINAL[name]
+        section, at, end = "main", None, 0 if want == "main" else None
+        for i, line in enumerate(lines):
+            s = line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                section = s[1:-1]
+            if section == want:
+                if s:
+                    end = i + 1
+                if s.split("=", 1)[0].strip() == key and "=" in s:
+                    at = i
+        if at is not None:
+            lines[at] = f"{key}={value}"
+        elif end is not None:
+            lines.insert(end, f"{key}={value}")
+        else:
+            lines += ["", f"[{want}]", f"{key}={value}"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+
+
+def option(name):
+    try:
+        o = json.loads(hypr("-j", "getoption", name))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return next((o[k] for k in ("css", "gradient", "custom", "int", "float", "bool") if k in o), None)
+
+
+def read_windows(desktop):
+    out = {}
+    for k, (name, _) in WINDOWS.items():
+        v = option(name)
+        if isinstance(v, str):
+            try:
+                v = [int(n) for n in v.split()]
+            except ValueError:
+                continue
+        out[k] = int(v) if isinstance(v, bool) else round(v, 3) if isinstance(v, float) else v
+    if desktop == "caelestia":
+        for k, name in (("border_active", "general:col.active_border"), ("border_inactive", "general:col.inactive_border")):
+            v = option(name)
+            if isinstance(v, str):
+                out[k] = re.sub(r"\b([0-9a-f]{2})([0-9a-f]{6})\b", r"rgba(\2\1)", v)
+    return out
+
+
+def write_windows(root, w):
+    lines = []
+    for k, (name, _) in WINDOWS.items():
+        if k in w:
+            v = w[k]
+            v = ", ".join(str(round(n)) for n in v) if isinstance(v, list) else v
+            if name.endswith("enabled") or k == "dim":
+                v = "true" if v else "false"
+            lines.append(f"{name} = {v}")
+    for k, name in (("border_active", "general:col.active_border"), ("border_inactive", "general:col.inactive_border")):
+        if k in w:
+            lines.append(f"{name} = {w[k]}")
+    (root / WINDOWS_FILE).write_text("\n".join(lines) + "\n")
+    main_file = root / ".config/hypr/hyprland.conf"
+    text = main_file.read_text()
+    if "hypr/look.conf" not in text:
+        main_file.write_text(text.rstrip("\n") + "\n\nsource = ~/.config/hypr/look.conf\n")
 
 
 def tidy_name(n):
@@ -236,7 +396,41 @@ def serp_settings(action):
                     "BITE-OS:BiteShare"], capture_output=True, timeout=5)
 
 
-def snapshot(desktop, mon, dst):
+def hex_color(v, fallback):
+    v = str(v or "").lstrip("#")
+    return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) if re.fullmatch(r"[0-9a-fA-F]{6}", v) else fallback
+
+
+def palette(desktop):
+    if desktop == "caelestia":
+        c = (read_json(STATE / "caelestia/scheme.json") or {}).get("colours") or {}
+        names = ("surface", "onSurface", "primary", "secondary", "tertiary", "error", "primaryContainer")
+    else:
+        c = read_json(HOME / WHOLE["colors"]) or {}
+        names = ("base", "text", "mauve", "blue", "green", "red", "surface2")
+    spare = [(18, 18, 24), (230, 230, 236), (190, 160, 250), (130, 170, 250), (150, 220, 160), (240, 130, 150), (70, 70, 90)]
+    return [hex_color(c.get(n), d) for n, d in zip(names, spare)]
+
+
+def font(size, bold=True):
+    from PIL import ImageFont
+    for f in (f"JetBrainsMonoNerdFont-{'Bold' if bold else 'Regular'}.ttf", "DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(f, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
+
+
+DEMO = r"""[ -x ~/.config/glitch/bin/term-colors ] && ~/.config/glitch/bin/term-colors seq
+printf '\e[?25l\e[1;35m%s\e[0m\n\e[90m%s\e[0m\n\n' "$1" "$2 on BITE-OS"
+printf '\e[1;34mdrwx\e[0m \e[34mmusic\e[0m\n\e[1;34mdrwx\e[0m \e[34mpictures\e[0m\n\e[32m-rwx\e[0m hack.sh\n\e[33m-rw-\e[0m notes.md\n\n'
+for i in 0 1 2 3 4 5 6 7; do printf '\e[4%sm    ' $i; done; printf '\e[0m\n'
+for i in 0 1 2 3 4 5 6 7; do printf '\e[10%sm    ' $i; done; printf '\e[0m\n\n\e[1;32m>\e[0m '
+sleep 20"""
+
+
+def snapshot(desktop, name, mon, dst):
     try:
         mons = json.loads(hypr("-j", "monitors"))
         me = next(m for m in mons if m["name"] == mon)
@@ -245,24 +439,127 @@ def snapshot(desktop, mon, dst):
         used = {w["id"] for w in json.loads(hypr("-j", "workspaces"))}
         here = me["activeWorkspace"]["id"]
         free = next(n for n in range(1, 100) if n not in used)
+        w, h = me["width"] / me["scale"], me["height"] / me["scale"]
+        if me.get("transform", 0) % 2:
+            w, h = h, w
     except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
         return False
-    with tempfile.TemporaryDirectory() as t:
-        f = Path(t) / "desktop.png"
+    term = None
+    try:
+        if desktop == "serpantinum":
+            serp_settings("close")
+        hypr("dispatch", "workspace", str(free))
+        env = {k: v for k, v in os.environ.items() if k != "HL_INITIAL_WORKSPACE_TOKEN"}
         try:
-            if desktop == "serpantinum":
-                serp_settings("close")
-            hypr("dispatch", "workspace", str(free))
-            time.sleep(1.2)
-            now = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
-            if now["activeWorkspace"]["id"] != free:
-                return False
-            subprocess.run(["grim", "-o", mon, str(f)], capture_output=True, timeout=10)
-        except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
+            term = subprocess.Popen(["foot", "-a", "bite-look-demo", "-e", "bash", "-c", DEMO, "demo", name, desktop],
+                                    env=env, cwd=HOME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+        for _ in range(20 if term else 0):
+            time.sleep(0.1)
+            if any(c["pid"] == term.pid for c in json.loads(hypr("-j", "clients"))):
+                who = f"pid:{term.pid}"
+                hypr("dispatch", "setfloating", who)
+                hypr("dispatch", "resizewindowpixel", f"exact {round(w * .29)} {round(h * .44)},{who}")
+                hypr("dispatch", "movewindowpixel", f"exact {round(me['x'] + w * .68)} {round(me['y'] + h * .47)},{who}")
+                break
+        time.sleep(1.2)
+        now = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
+        there = [c["pid"] for c in json.loads(hypr("-j", "clients")) if c["workspace"]["id"] == free]
+        if now["activeWorkspace"]["id"] != free or any(not term or p != term.pid for p in there):
             return False
-        finally:
-            hypr("dispatch", "workspace", str(here))
-        return f.is_file() and shrink(f, dst)
+        subprocess.run(["grim", "-o", mon, str(dst)], capture_output=True, timeout=10)
+    except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
+        return False
+    finally:
+        if term:
+            term.terminate()
+        hypr("dispatch", "workspace", str(here))
+    return dst.is_file()
+
+
+def draw_lock(back, look, colors):
+    import random
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+    base, text, accent = colors[:3]
+    W, H = back.size
+    im = ImageEnhance.Brightness(back.filter(ImageFilter.GaussianBlur(14))).enhance(0.45)
+    style = (look.get("style") or {}).get("lockStyle", "matrix")
+    d = ImageDraw.Draw(im, "RGBA")
+    if style in ("matrix", "dedsec"):
+        rnd, f = random.Random(4), font(13, False)
+        for x in range(0, W, 14):
+            head, size = rnd.randrange(H), rnd.randrange(8, 26)
+            for i in range(size):
+                y = head - i * 16
+                if y > -16:
+                    d.text((x, y), rnd.choice("0123456789ABCDEF<>/#$+=*"), font=f, fill=(text if i == 0 else accent) + (int(190 * (1 - i / size)),))
+    if look["desktop"] == "serpantinum":
+        lay = look.get("lockscreen") or {}
+        ref = lay.get("ref") if isinstance(lay.get("ref"), dict) else {}
+        rw, rh = ref.get("w") or 1920, ref.get("h") or 1080
+        items = [(i.get("itype"), i.get("ix"), i.get("iy"), i.get("iw"), i.get("ih"))
+                 for i in lay.get("screen") or [] if isinstance(i, dict)] or [("clock", 750, 289, 420, 200)]
+    else:
+        rw, rh = 1920, 1080
+        d.rounded_rectangle((W * .2, H * .15, W * .8, H * .85), 34, fill=base + (225,), outline=accent + (60,))
+        items = [("clock", 750, 210, 420, 190), ("avatar", 850, 450, 220, 220), ("password", 760, 740, 400, 62)]
+    fx, fy = W / rw, H / rh
+    for kind, x, y, w, h in items:
+        if not all(isinstance(n, (int, float)) and -5000 < n < 20000 for n in (x, y, w, h)) or w < 20 or h < 20:
+            continue
+        box = (x * fx, y * fy, (x + w) * fx, (y + h) * fy)
+        mid = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+        tall = box[3] - box[1]
+        if kind == "clock":
+            size = min(int(tall * .55), int((box[2] - box[0]) / 3.1))
+            d.text((mid[0], mid[1] - tall * .08), "13:37", font=font(max(12, size)), fill=text + (255,), anchor="mm")
+            d.text((mid[0], mid[1] + tall * .34), "locked", font=font(max(10, size // 4), False), fill=accent + (255,), anchor="mm")
+        elif kind in ("avatar", "fingerprint"):
+            r = min(box[2] - box[0], tall) / 2
+            d.ellipse((mid[0] - r, mid[1] - r, mid[0] + r, mid[1] + r), fill=accent + (60,), outline=accent + (255,), width=2)
+            if kind == "avatar":
+                d.ellipse((mid[0] - r * .3, mid[1] - r * .5, mid[0] + r * .3, mid[1] + r * .1), fill=accent + (255,))
+                d.pieslice((mid[0] - r * .55, mid[1] + r * .18, mid[0] + r * .55, mid[1] + r * 1.1), 180, 360, fill=accent + (255,))
+        elif kind == "password":
+            d.rounded_rectangle(box, tall / 2, fill=base + (230,), outline=accent + (160,))
+            for i in range(-3, 4):
+                d.ellipse((mid[0] + i * 16 - 4, mid[1] - 4, mid[0] + i * 16 + 4, mid[1] + 4), fill=text + (255,))
+        else:
+            d.rounded_rectangle(box, 12, fill=base + (150,), outline=accent + (70,))
+    return im
+
+
+def mix(look, shot, wall, dst):
+    from PIL import Image, ImageDraw, ImageOps
+    W, H = 1280, 720
+    colors = palette(look["desktop"])
+    try:
+        def load(p):
+            with Image.open(p, formats=("JPEG", "PNG", "WEBP")) as im:
+                return ImageOps.fit(im.convert("RGB"), (W, H))
+        back = load(wall) if wall else Image.new("RGB", (W, H), colors[0])
+        out = load(shot) if shot else back.copy()
+        cuts = [(.42, .32), (.68, .58)]
+        band = [(cuts[0][0] * W, 0), (cuts[1][0] * W, 0), (cuts[1][1] * W, H), (cuts[0][1] * W, H)]
+        big = Image.new("L", (W * 2, H * 2), 0)
+        ImageDraw.Draw(big).polygon([(x * 2, y * 2) for x, y in band], fill=255)
+        out.paste(draw_lock(back, look, colors), (0, 0), big.resize((W, H)))
+        layer = Image.new("RGBA", (W * 2, H * 2))
+        d = ImageDraw.Draw(layer)
+        for top, bottom in cuts:
+            d.line((top * W * 2, -4, bottom * W * 2, H * 2 + 4), fill=colors[2] + (255,), width=6)
+        n = len(colors)
+        x, y, step = 0.18 * W * 2 - n * 26, H * 2 - 116, 52
+        d.rounded_rectangle((x - 14, y - 14, x + n * step + 6, y + 54), 34, fill=(0, 0, 0, 150))
+        for i, c in enumerate(colors):
+            d.ellipse((x + i * step, y, x + i * step + 40, y + 40), fill=c + (255,), outline=(255, 255, 255, 70), width=2)
+        layer = layer.resize((W, H), Image.LANCZOS)
+        out.paste(layer, (0, 0), layer)
+        out.save(dst, "JPEG", quality=86)
+        return True
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
 
 
 def preview(file, z, wall):
@@ -322,6 +619,9 @@ def share(name, folder):
         look["lockscreen"] = read_json(HOME / LOCK)
     else:
         look["scheme"] = read_json(STATE / "caelestia/scheme.json")
+        look["style"] = read_json(HOME / STYLE[desktop], {})
+    look["terminal"] = read_terminal()
+    look["windows"] = read_windows(desktop)
     look = clean_look(look)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / (look["name"] + ".bitelook")
@@ -337,7 +637,9 @@ def share(name, folder):
             if strip_wallpaper(wall, f):
                 put = f
         shot = Path(t) / "preview.jpg"
-        seen = bool(mon) and snapshot(desktop, mon, shot) or bool(put) and picture_of(put, shot)
+        desk, back = Path(t) / "desk.png", Path(t) / "back.jpg"
+        got = bool(mon) and snapshot(desktop, look["name"], mon, desk)
+        seen = mix(look, desk if got else None, back if put and picture_of(put, back) else None, shot)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("look.json", json.dumps(look, indent=2, ensure_ascii=False))
             if put:
@@ -347,28 +649,17 @@ def share(name, folder):
     if from_settings:
         serp_settings("open")
     print(f"\nSaved: {out}  ({max(1, out.stat().st_size // 1024)} KB)")
-    print("Inside: " + ", ".join(describe(look, put is not None)))
+    print("Inside: " + ", ".join(describe(parts_of(look, put is not None))))
     if not put:
         print("The wallpaper couldn't be added, so it's not in the file.")
     print("Not inside: your clipboard, notes, location, keybinds, scripts and file names.")
     if seen:
-        print("There's a picture of your empty desktop in it, so people see how it looks.")
+        print("There's a picture in it so people see how it looks. It has your empty desktop, not your windows.")
     print("If your wallpaper is a personal photo, remember you're sharing it too.")
 
 
-def describe(look, wall):
-    parts = []
-    if look.get("settings"):
-        parts.append("bar and theme settings")
-    if look.get("scheme") or look.get("colors"):
-        parts.append("colours")
-    if look.get("widgets"):
-        parts.append(f"{len(look['widgets'])} desktop widgets")
-    if look.get("lockscreen"):
-        parts.append("lock screen")
-    if wall:
-        parts.append("wallpaper")
-    return parts or ["nothing yet"]
+def describe(parts):
+    return [PARTS[p] for p in parts] or ["nothing yet"]
 
 
 def open_look(file):
@@ -447,8 +738,15 @@ def remember():
     write_json(LOOKS / "before.json", {"desktop": desktop, "wallpaper": str(wall) if wall else "", "scheme": scheme})
 
 
-def try_look(file):
+def try_look(file, keep=None):
     z, look, wall = open_look(file)
+    if keep is not None:
+        if not keep or not set(keep) <= set(PARTS):
+            raise Problem("Pick at least one thing to change.")
+        look = only(look, keep)
+        wall = wall if "wallpaper" in keep else None
+    if not parts_of(look, wall is not None):
+        raise Problem("There's nothing in this look to put on.")
     desktop = look["desktop"]
     now = active()
     saved = [HOME] if now == desktop else [ROOT / "_last" / desktop, ROOT / desktop]
@@ -459,21 +757,32 @@ def try_look(file):
     print("Keeping a copy of your desktop...")
     if not (LOOKS / "before.json").exists():
         remember()
+    light = now == desktop == "caelestia" and set(parts_of(look, wall is not None)) <= {"wallpaper", "colours"}
     new = LOOKS / "current"
-    copy_desktop(src, new)
+    if not light:
+        copy_desktop(src, new)
 
     path, _ = SETTINGS[desktop]
-    if look.get("settings"):
+    if look.get("settings") and not light:
         write_json(new / path, merge(read_json(new / path, {}), look["settings"]))
     if desktop == "serpantinum":
         for k, p in WHOLE.items():
-            if look.get(k):
+            if k != "style" and look.get(k):
                 write_json(new / p, merge(read_json(new / p, {}), look[k]))
         if "widgets" in look and mon:
             write_json(new / SERP_STATE / "widgets" / mon / "layout.json",
                        scale_widgets(look["widgets"], look.get("screen"), screen))
         if look.get("lockscreen"):
             write_json(new / LOCK, look["lockscreen"])
+    if look.get("style"):
+        write_json(new / STYLE[desktop], merge(read_json(new / STYLE[desktop], {}), look["style"]))
+    if look.get("terminal"):
+        if not (new / FOOT).is_file() and (HOME / FOOT).is_file():
+            (new / FOOT).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(HOME / FOOT, new / FOOT)
+        write_terminal(new / FOOT, look["terminal"])
+    if look.get("windows"):
+        write_windows(new, look["windows"])
 
     picture = None
     if wall:
@@ -486,8 +795,9 @@ def try_look(file):
             picture.unlink()
             picture = None
 
-    print("Putting the look on, the screen will flicker for a few seconds...")
-    switch(desktop, new)
+    if not light:
+        print("Putting the look on, the screen will flicker for a few seconds...")
+        switch(desktop, new)
     if picture:
         set_wallpaper(desktop, picture)
     if look.get("scheme"):
@@ -516,19 +826,24 @@ def main():
     elif cmd == "info" and len(args) == 1:
         _, look, wall = open_look(args[0])
         print(f"{look['name']}, a look for {look['desktop']}")
-        print("Changes: " + ", ".join(describe(look, wall is not None)))
+        print("Has: " + ", ".join(describe(parts_of(look, wall is not None))))
     elif cmd == "list" and len(args) == 1:
         files = sorted(Path(args[0]).glob("*.bitelook"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]
         for f in files:
             try:
                 z, look, wall = open_look(f)
                 shot = preview(f, z, wall)
+                parts = parts_of(look, wall is not None)
             except (Problem, OSError):
                 continue
-            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(look, wall is not None)), shot]))
+            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(parts)), shot, ",".join(parts)]))
         print("UNDO\t" + ("1" if (LOOKS / "before.json").exists() else "0"))
-    elif cmd == "try" and len(args) == 1:
-        try_look(args[0])
+    elif cmd == "parts" and len(args) == 1:
+        _, look, wall = open_look(args[0])
+        for p in parts_of(look, wall is not None):
+            print(f"{p}\t{PARTS[p]}")
+    elif cmd == "try" and len(args) in (1, 2):
+        try_look(args[0], [p for p in args[1].split(",") if p] if len(args) == 2 else None)
     elif cmd == "remove" and len(args) == 2:
         remove(args[0], args[1])
     elif cmd == "undo":
@@ -536,7 +851,7 @@ def main():
     elif cmd == "keep":
         (LOOKS / "before.json").unlink(missing_ok=True)
     else:
-        raise Problem("usage: look.py share <name> <folder> | info <file> | try <file> | remove <file> <folder> | undo | keep")
+        raise Problem("usage: look.py share <name> <folder> | info <file> | parts <file> | try <file> [parts] | remove <file> <folder> | undo | keep")
 
 
 try:

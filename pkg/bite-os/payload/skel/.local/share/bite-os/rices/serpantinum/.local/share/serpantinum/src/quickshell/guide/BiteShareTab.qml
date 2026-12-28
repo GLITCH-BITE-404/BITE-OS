@@ -25,6 +25,18 @@ Item {
     property string statusLine: ""
     property bool canUndo: false
     property bool busy: false
+    property string openFile: ""
+    property var picked: []
+    readonly property var partNames: ({
+        wallpaper: "Wallpaper",
+        colours: "Colours",
+        bar: "Bar and menus",
+        widgets: "Desktop widgets",
+        lock: "Lock screen",
+        windows: "Window style",
+        terminal: "Terminal",
+        effects: "Effects"
+    })
     ListModel { id: looks }
 
     function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
@@ -57,7 +69,7 @@ Item {
                 for (const l of (this.text || "").trim().split("\n")) {
                     let p = l.split("\t");
                     if (p[0] === "UNDO") shareRoot.canUndo = p[1] === "1";
-                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3], preview: p[4] || "" });
+                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3], preview: p[4] || "", partKeys: p[5] || "" });
                 }
             }
         }
@@ -95,7 +107,7 @@ Item {
         }
 
         Text {
-            text: "Makes one small file with your colours, bar, widgets and wallpaper. It also takes a picture of your empty desktop, so people see how it looks. Your clipboard, notes, location and keybinds are never in it."
+            text: "Makes one file with your whole look: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects. The picture shows your empty desktop, never your windows. Your clipboard, notes, location and keybinds are never in it."
             font.family: ThemeBackend.fontFamily
             font.pixelSize: rootObj.s(11)
             color: ThemeBackend.subtext0
@@ -193,80 +205,147 @@ Item {
 
                 Repeater {
                     model: looks
-                    RowLayout {
+                    ColumnLayout {
+                        id: lookCard
+                        readonly property bool open: shareRoot.openFile === model.file
+                        readonly property var keys: model.partKeys.split(",").filter(k => shareRoot.partNames[k])
                         Layout.fillWidth: true
                         spacing: rootObj.s(8)
 
-                        Rectangle {
-                            visible: model.preview !== ""
-                            Layout.preferredWidth: rootObj.s(224)
-                            Layout.preferredHeight: rootObj.s(126)
-                            color: ThemeBackend.surface0
-                            clip: true
-                            Image {
-                                anchors.fill: parent
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectCrop
-                                source: model.preview ? "file://" + model.preview : ""
-                            }
-                        }
-
-                        ColumnLayout {
+                        RowLayout {
                             Layout.fillWidth: true
-                            spacing: 0
-                            Text {
-                                text: model.lname
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                font.family: ThemeBackend.fontFamily
-                                font.pixelSize: rootObj.s(12)
-                                color: ThemeBackend.text
+                            spacing: rootObj.s(8)
+
+                            Rectangle {
+                                visible: model.preview !== ""
+                                Layout.preferredWidth: rootObj.s(224)
+                                Layout.preferredHeight: rootObj.s(126)
+                                color: ThemeBackend.surface0
+                                clip: true
+                                Image {
+                                    anchors.fill: parent
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    source: model.preview ? "file://" + model.preview : ""
+                                }
                             }
-                            Text {
-                                text: model.desktop + ": " + model.parts
-                                elide: Text.ElideRight
+
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                font.family: ThemeBackend.fontFamily
-                                font.pixelSize: rootObj.s(10)
-                                color: ThemeBackend.subtext0
+                                spacing: 0
+                                Text {
+                                    text: model.lname
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                    font.family: ThemeBackend.fontFamily
+                                    font.pixelSize: rootObj.s(12)
+                                    color: ThemeBackend.text
+                                }
+                                Text {
+                                    text: model.desktop + ": " + model.parts
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                    font.family: ThemeBackend.fontFamily
+                                    font.pixelSize: rootObj.s(10)
+                                    color: ThemeBackend.subtext0
+                                }
+                            }
+
+                            FillButton {
+                                Layout.preferredWidth: rootObj.s(104)
+                                Layout.preferredHeight: rootObj.s(30)
+                                buttonText: "Remove"
+                                buttonIcon: "󰆴"
+                                accentColor: ThemeBackend.red
+                                baseColor: ThemeBackend.surface0
+                                hoverColor: Qt.alpha(ThemeBackend.red, 0.15)
+                                textColor: ThemeBackend.red
+                                filledTextColor: ThemeBackend.crust
+                                cornerRadius: ThemeBackend.borderRadius
+                                textFontSize: rootObj.s(11)
+                                iconFontSize: rootObj.s(13)
+                                fillDuration: 900
+                                onTriggered: {
+                                    removeProc.command = ["/usr/bin/rice", "remove-look", model.file];
+                                    removeProc.running = true;
+                                }
+                            }
+
+                            FillButton {
+                                Layout.preferredWidth: rootObj.s(104)
+                                Layout.preferredHeight: rootObj.s(30)
+                                buttonText: lookCard.open ? "Put it on" : "Try it"
+                                buttonIcon: "󰏘"
+                                accentColor: ThemeBackend.mauve
+                                baseColor: ThemeBackend.surface0
+                                hoverColor: Qt.alpha(ThemeBackend.mauve, 0.15)
+                                textColor: ThemeBackend.mauve
+                                filledTextColor: ThemeBackend.crust
+                                cornerRadius: ThemeBackend.borderRadius
+                                textFontSize: rootObj.s(11)
+                                iconFontSize: rootObj.s(13)
+                                fillDuration: 900
+                                onTriggered: {
+                                    if (shareRoot.busy) return;
+                                    if (!lookCard.open) {
+                                        shareRoot.picked = lookCard.keys.slice();
+                                        shareRoot.openFile = model.file;
+                                        return;
+                                    }
+                                    if (shareRoot.picked.length === 0) {
+                                        shareRoot.statusLine = "Pick at least one thing to change";
+                                        return;
+                                    }
+                                    shareRoot.openFile = "";
+                                    shareRoot.detached("/usr/bin/rice try --yes --only " + shareRoot.shq(shareRoot.picked.join(",")) + " " + shareRoot.shq(model.file));
+                                }
                             }
                         }
 
-                        FillButton {
-                            Layout.preferredWidth: rootObj.s(92)
-                            Layout.preferredHeight: rootObj.s(30)
-                            buttonText: "Remove"
-                            buttonIcon: "󰆴"
-                            accentColor: ThemeBackend.red
-                            baseColor: ThemeBackend.surface0
-                            hoverColor: Qt.alpha(ThemeBackend.red, 0.15)
-                            textColor: ThemeBackend.red
-                            filledTextColor: ThemeBackend.crust
-                            cornerRadius: ThemeBackend.borderRadius
-                            textFontSize: rootObj.s(11)
-                            iconFontSize: rootObj.s(13)
-                            fillDuration: 900
-                            onTriggered: {
-                                removeProc.command = ["/usr/bin/rice", "remove-look", model.file];
-                                removeProc.running = true;
-                            }
+                        Text {
+                            visible: lookCard.open
+                            text: "Click what you want to keep from your own look"
+                            font.family: ThemeBackend.fontFamily
+                            font.pixelSize: rootObj.s(10)
+                            color: ThemeBackend.subtext0
                         }
 
-                        FillButton {
-                            Layout.preferredWidth: rootObj.s(92)
-                            Layout.preferredHeight: rootObj.s(30)
-                            buttonText: "Try it"
-                            buttonIcon: "󰏘"
-                            accentColor: ThemeBackend.mauve
-                            baseColor: ThemeBackend.surface0
-                            hoverColor: Qt.alpha(ThemeBackend.mauve, 0.15)
-                            textColor: ThemeBackend.mauve
-                            filledTextColor: ThemeBackend.crust
-                            cornerRadius: ThemeBackend.borderRadius
-                            textFontSize: rootObj.s(11)
-                            iconFontSize: rootObj.s(13)
-                            fillDuration: 900
-                            onTriggered: shareRoot.detached("/usr/bin/rice try --yes " + shareRoot.shq(model.file))
+                        Flow {
+                            visible: lookCard.open
+                            Layout.fillWidth: true
+                            spacing: rootObj.s(6)
+
+                            Repeater {
+                                model: lookCard.open ? lookCard.keys : []
+                                Rectangle {
+                                    id: chip
+                                    required property string modelData
+                                    readonly property bool on: shareRoot.picked.indexOf(modelData) >= 0
+                                    signal clicked
+                                    property string text: shareRoot.partNames[modelData]
+                                    width: chipText.implicitWidth + rootObj.s(24)
+                                    height: rootObj.s(30)
+                                    radius: ThemeBackend.borderRadius
+                                    color: on ? ThemeBackend.mauve : ThemeBackend.surface0
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    onClicked: shareRoot.picked = on ? shareRoot.picked.filter(k => k !== modelData) : shareRoot.picked.concat([modelData])
+
+                                    Text {
+                                        id: chipText
+                                        anchors.centerIn: parent
+                                        text: (chip.on ? "󰄬 " : "") + chip.text
+                                        font.family: ThemeBackend.fontFamily
+                                        font.pixelSize: rootObj.s(11)
+                                        color: chip.on ? ThemeBackend.crust : ThemeBackend.subtext0
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: chip.clicked()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
