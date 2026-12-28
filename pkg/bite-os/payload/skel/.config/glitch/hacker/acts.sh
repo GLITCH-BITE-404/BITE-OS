@@ -47,7 +47,7 @@ breach() {
     say 0.2 "uid=0(root) gid=0(root) host=$host"
     stamp "ACCESS GRANTED"
     sleep 0.7
-    if [ -n "${BITE_POP:-}" ]; then touch "$run/laugh"; else skull; fi
+    if [ -n "${BITE_POP:-}" ]; then touch "$run/laugh"; else anim; fi
 }
 
 crack() {
@@ -135,28 +135,39 @@ worm() {
     sleep 1.2
 }
 
-skull() {
-    local file="$here/skull.txt" frames k i top left width=60 height=25 pad line out
-    ((rows < 25 || cols < 60)) && file="$here/skull-small.txt" width=38 height=16
+anim() {
+    local names=(laugh mask spin crowd heads globe) name file frames k i top left skip pad line out width=60 height=25 count
+    name="${BITE_ANIM:-random}"
+    [ -f "$here/anim/$name.txt" ] || name="$(pick "${names[@]}")"
+    file="$here/anim/$name.txt"
+    if ((rows < 23 || cols < 60)) && [ -f "$here/anim/$name-small.txt" ]; then
+        file="$here/anim/$name-small.txt" width=38 height=16
+    elif [ "$name" = globe ]; then
+        width=46 height=23
+    fi
     mapfile -d $'\f' -t frames < "$file"
+    count=${#frames[@]}
+    [ "$name" = laugh ] || [ "$name" = globe ] && count=$((RANDOM % 20 + 32))
+    ((count > 70)) && count=70
     top=$(((rows - height) / 2 + 1)) left=$(((cols - width) / 2 + 1))
-    ((top < 1)) && top=1
+    skip=$((top < 1 ? 1 - top : 0))
     ((left < 1)) && left=1
     printf '\e[2J'
-    for ((k = 0; k < ${BITE_LAUGHS:-32}; k++)); do
-        out=$'\e[?2026h' i=0
-        ((k % 8 == 2 || k % 8 == 6)) && pad=$b$r || pad=$r
-        ((k % 16 == 6)) && pad=$b$w
+    for ((k = 0; k < count; k++)); do
+        out=$'\e[?2026h' i=0 pad=$r
+        ((k % 9 == 4)) && pad=$b$r
+        ((k % 23 == 11)) && pad=$b$w
         while IFS= read -r line; do
-            out+=$'\e['"$((top + i));${left}H$pad$line"$'\e[K'
+            ((top + i > rows)) && break
+            ((i >= skip)) && out+=$'\e['"$((top + i));${left}H$pad$line"$'\e[K'
             ((++i >= height)) && break
-        done <<< "${frames[k % 8]}"
+        done <<< "${frames[k % ${#frames[@]}]}"
         printf '%s\e[?2026l' "$out"
-        ((k % 4 == 2)) && { at $((RANDOM % rows + 1)) $((RANDOM % (cols > 8 ? cols - 6 : 1) + 1)); printf '%s%sHA%s' "$b" "$w" "$n"; }
-        sleep 0.075
+        [ "$name" = laugh ] && ((k % 4 == 2)) && { at $((RANDOM % rows + 1)) $((RANDOM % (cols > 8 ? cols - 6 : 1) + 1)); printf '%s%sHA%s' "$b" "$w" "$n"; }
+        sleep 0.07
     done
 }
 
 case "${1:-}" in
-    breach | crack | profile | exfil | trace | worm | skull) "$1" ;;
+    breach | crack | profile | exfil | trace | worm | anim) "$1" ;;
 esac

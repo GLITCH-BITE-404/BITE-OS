@@ -14,6 +14,12 @@ Singleton {
     property bool holdPower: true
     property bool hacker: false
     property string hackShow: "popups"
+    property string hackColor: "yellow"
+    property string hackCursor: "match"
+    property string hackAnim: "random"
+    property string hackPace: "normal"
+    property string hackGlass: "bit"
+    property string hackIntro: "full"
 
     signal hackCover
     signal hackBite
@@ -42,6 +48,12 @@ Singleton {
         root.unlockFx = pick(o.unlockFx, ["unzip", "crt"]);
         root.holdPower = o.holdPower !== false;
         root.hackShow = pick(o.hackShow, ["popups", "terminals", "off"]);
+        root.hackColor = pick(o.hackColor, ["yellow", "red", "green", "blue", "pink", "white", "mix", "theme"]);
+        root.hackCursor = pick(o.hackCursor, ["match", "cycle", "off"]);
+        root.hackAnim = pick(o.hackAnim, ["random", "mask", "laugh", "spin", "crowd", "heads", "globe"]);
+        root.hackPace = pick(o.hackPace, ["normal", "calm", "crazy"]);
+        root.hackGlass = pick(o.hackGlass, ["bit", "solid", "lot"]);
+        root.hackIntro = pick(o.hackIntro, ["full", "bite"]);
     }
 
     function toggleHacker(): void {
@@ -55,7 +67,13 @@ Singleton {
             lockStyle: root.lockStyle,
             unlockFx: root.unlockFx,
             holdPower: root.holdPower,
-            hackShow: root.hackShow
+            hackShow: root.hackShow,
+            hackColor: root.hackColor,
+            hackCursor: root.hackCursor,
+            hackAnim: root.hackAnim,
+            hackPace: root.hackPace,
+            hackGlass: root.hackGlass,
+            hackIntro: root.hackIntro
         };
         Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "sh", JSON.stringify(o, null, 2), root.configPath]);
     }

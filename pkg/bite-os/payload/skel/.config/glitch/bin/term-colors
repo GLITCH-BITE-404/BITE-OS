@@ -1,6 +1,7 @@
 #!/bin/bash
 
 set -uo pipefail
+[ -n "${BITE_KEEP_COLORS:-}" ] && exit 0
 ROOT="$HOME/.local/share/bite-os/rices"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/bite-os"
 rice="$(cat "$ROOT/.active" 2>/dev/null || echo caelestia)"

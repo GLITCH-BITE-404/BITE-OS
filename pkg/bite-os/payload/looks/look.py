@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
-import json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 HOME = Path.home()
 ROOT = HOME / ".local/share/bite-os/rices"
@@ -21,6 +22,7 @@ SETTINGS = {
 WHOLE = {"style": ".config/serpantinum/bite-style.json",
          "widget_options": ".config/serpantinum/bite-widgets.json",
          "colors": SERP_STATE + "/qs_colors.json"}
+THUMBS = CACHE / "bite-os/looks"
 LOCK = SERP_STATE + "/lockscreen/layout.json"
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
 VIDEOS = {".mp4", ".webm", ".mkv", ".mov"}
@@ -195,10 +197,121 @@ def strip_wallpaper(src, dst):
         return False
 
 
+def hypr(*args):
+    env = dict(os.environ, PATH="/usr/lib/bite-os/compat:" + os.environ.get("PATH", "/usr/bin"))
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=5, env=env).stdout
+
+
+def shrink(src, dst):
+    from PIL import Image
+    try:
+        with Image.open(src, formats=("JPEG", "PNG", "WEBP")) as im:
+            if im.width * im.height > 60_000_000:
+                return False
+            im = im.convert("RGB")
+            im.thumbnail((1280, 1280))
+            clean_copy = Image.new("RGB", im.size)
+            clean_copy.paste(im)
+            clean_copy.save(dst, "JPEG", quality=82)
+        return True
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
+
+
+def picture_of(wall, dst):
+    if Path(wall).suffix.lower() not in VIDEOS:
+        return shrink(wall, dst)
+    with tempfile.TemporaryDirectory() as t:
+        for at in ("3", "0"):
+            f = Path(t) / "frame.png"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", at, "-i", str(wall), "-frames:v", "1", str(f)],
+                           capture_output=True, timeout=20)
+            if f.is_file():
+                return shrink(f, dst)
+    return False
+
+
+def serp_settings(action):
+    subprocess.run(["quickshell", "-p", serp_qml(), "ipc", "call", "main", "embeddedSettings", action,
+                    "BITE-OS:BiteShare"], capture_output=True, timeout=5)
+
+
+def snapshot(desktop, mon, dst):
+    try:
+        mons = json.loads(hypr("-j", "monitors"))
+        me = next(m for m in mons if m["name"] == mon)
+        if me.get("specialWorkspace", {}).get("name") or any(c.get("pinned") for c in json.loads(hypr("-j", "clients"))):
+            return False
+        used = {w["id"] for w in json.loads(hypr("-j", "workspaces"))}
+        here = me["activeWorkspace"]["id"]
+        free = next(n for n in range(1, 100) if n not in used)
+    except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
+        return False
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "desktop.png"
+        try:
+            if desktop == "serpantinum":
+                serp_settings("close")
+            hypr("dispatch", "workspace", str(free))
+            time.sleep(1.2)
+            now = next(m for m in json.loads(hypr("-j", "monitors")) if m["name"] == mon)
+            if now["activeWorkspace"]["id"] != free:
+                return False
+            subprocess.run(["grim", "-o", mon, str(f)], capture_output=True, timeout=10)
+        except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
+            return False
+        finally:
+            hypr("dispatch", "workspace", str(here))
+        return f.is_file() and shrink(f, dst)
+
+
+def preview(file, z, wall):
+    st = Path(file).stat()
+    out = THUMBS / (hashlib.sha256(f"{file}\n{st.st_mtime_ns}\n{st.st_size}".encode()).hexdigest()[:24] + ".jpg")
+    if out.is_file():
+        return str(out)
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    inside = next((i for i in z.infolist() if i.filename == "preview.jpg" and i.file_size <= 8 * 1024 * 1024), None)
+    with tempfile.TemporaryDirectory() as t:
+        for item in (inside, wall):
+            if not item:
+                continue
+            f = Path(t) / ("item" + Path(item.filename).suffix)
+            try:
+                with z.open(item) as a, open(f, "wb") as b:
+                    shutil.copyfileobj(a, b)
+                if (shrink if item is inside else picture_of)(f, out):
+                    return str(out)
+            except (OSError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError):
+                continue
+    return ""
+
+
+def remove(file, folder):
+    p = Path(file)
+    if p.suffix != ".bitelook" or p.is_symlink() or not p.is_file() or p.resolve().parent != Path(folder).resolve():
+        raise Problem("That's not a look in your downloads folder.")
+    if subprocess.run(["gio", "trash", str(p)], capture_output=True).returncode:
+        bin_ = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "Trash"
+        name, n = p.name, 2
+        while (bin_ / "files" / name).exists() or (bin_ / "info" / (name + ".trashinfo")).exists():
+            name, n = f"{p.stem}-{n}{p.suffix}", n + 1
+        try:
+            for d in ("files", "info"):
+                (bin_ / d).mkdir(parents=True, exist_ok=True)
+            (bin_ / "info" / (name + ".trashinfo")).write_text(
+                f"[Trash Info]\nPath={quote(str(p))}\nDeletionDate={time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+            shutil.move(str(p), str(bin_ / "files" / name))
+        except OSError:
+            raise Problem("Couldn't move it to the trash.")
+    print("Moved to the trash.")
+
+
 def share(name, folder):
     desktop = active()
     mon, screen = monitor()
     path, _ = SETTINGS[desktop]
+    from_settings = desktop == "serpantinum" and not sys.stdin.isatty()
     look = {"bite_look": 1, "desktop": desktop, "name": name, "settings": read_json(HOME / path, {})}
     if desktop == "serpantinum":
         for k, p in WHOLE.items():
@@ -223,15 +336,23 @@ def share(name, folder):
             f = Path(t) / ("wallpaper" + wall.suffix.lower())
             if strip_wallpaper(wall, f):
                 put = f
+        shot = Path(t) / "preview.jpg"
+        seen = bool(mon) and snapshot(desktop, mon, shot) or bool(put) and picture_of(put, shot)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("look.json", json.dumps(look, indent=2, ensure_ascii=False))
             if put:
                 z.write(put, put.name, zipfile.ZIP_STORED)
+            if seen:
+                z.write(shot, shot.name, zipfile.ZIP_STORED)
+    if from_settings:
+        serp_settings("open")
     print(f"\nSaved: {out}  ({max(1, out.stat().st_size // 1024)} KB)")
     print("Inside: " + ", ".join(describe(look, put is not None)))
     if not put:
         print("The wallpaper couldn't be added, so it's not in the file.")
     print("Not inside: your clipboard, notes, location, keybinds, scripts and file names.")
+    if seen:
+        print("There's a picture of your empty desktop in it, so people see how it looks.")
     print("If your wallpaper is a personal photo, remember you're sharing it too.")
 
 
@@ -400,19 +521,22 @@ def main():
         files = sorted(Path(args[0]).glob("*.bitelook"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]
         for f in files:
             try:
-                _, look, wall = open_look(f)
-            except Problem:
+                z, look, wall = open_look(f)
+                shot = preview(f, z, wall)
+            except (Problem, OSError):
                 continue
-            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(look, wall is not None))]))
+            print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(look, wall is not None)), shot]))
         print("UNDO\t" + ("1" if (LOOKS / "before.json").exists() else "0"))
     elif cmd == "try" and len(args) == 1:
         try_look(args[0])
+    elif cmd == "remove" and len(args) == 2:
+        remove(args[0], args[1])
     elif cmd == "undo":
         undo()
     elif cmd == "keep":
         (LOOKS / "before.json").unlink(missing_ok=True)
     else:
-        raise Problem("usage: look.py share <name> <folder> | info <file> | try <file> | undo | keep")
+        raise Problem("usage: look.py share <name> <folder> | info <file> | try <file> | remove <file> <folder> | undo | keep")
 
 
 try:

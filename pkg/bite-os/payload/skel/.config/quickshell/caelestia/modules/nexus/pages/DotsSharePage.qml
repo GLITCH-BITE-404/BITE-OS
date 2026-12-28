@@ -22,6 +22,7 @@ PageBase {
     property string lookName: ""
     property string statusLine: ""
     property string confirmFile: ""
+    property string removeFile: ""
 
     function shq(s: string): string {
         return "'" + String(s).replace(/'/g, "'\\''") + "'";
@@ -70,7 +71,7 @@ PageBase {
                         if (p[0] === "UNDO")
                             root.canUndo = p[1] === "1";
                         else if (p.length >= 4)
-                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3] });
+                            out.push({ file: p[0], name: p[1], desktop: p[2], parts: p[3], preview: p[4] || "" });
                     }
                     root.looks = out;
                 }
@@ -85,7 +86,16 @@ PageBase {
             }
             onExited: code => {
                 root.busy = false;
-                root.statusLine = code === 0 ? qsTr("Done, the file is in your Downloads folder") : qsTr("That didn't work, try again");
+                root.statusLine = code === 0 ? qsTr("Done, it's in your Downloads folder. Check the picture below before you send it") : qsTr("That didn't work, try again");
+                root.refresh();
+            }
+        }
+
+        Process {
+            id: remover
+
+            onExited: code => {
+                root.statusLine = code === 0 ? qsTr("Moved to the trash") : qsTr("Couldn't remove it");
                 root.refresh();
             }
         }
@@ -93,7 +103,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.medium
-            text: root.statusLine || qsTr("Makes one small file with your colours, bar, widgets and wallpaper. Your clipboard, notes, location and keybinds are never in it.")
+            text: root.statusLine || qsTr("Makes one small file with your colours, bar, widgets and wallpaper. It also takes a picture of your empty desktop, so people see how it looks. Your clipboard, notes, location and keybinds are never in it.")
             color: root.statusLine ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
             wrapMode: Text.WordWrap
         }
@@ -146,24 +156,99 @@ PageBase {
         Repeater {
             model: root.looks
 
-            RowButton {
+            ConnectedRect {
+                id: card
+
                 required property var modelData
                 required property int index
                 readonly property bool confirming: root.confirmFile === modelData.file
+                readonly property bool removing: root.removeFile === modelData.file
 
+                Layout.fillWidth: true
                 first: index === 0
                 last: index === root.looks.length - 1
-                icon: "palette"
-                text: confirming ? qsTr("Click again to try %1").arg(modelData.name) : modelData.name
-                subtext: modelData.desktop + ": " + modelData.parts
-                disabled: root.busy
-                onClicked: {
-                    if (!confirming) {
-                        root.confirmFile = modelData.file;
-                        return;
+                implicitHeight: cardLayout.implicitHeight + Tokens.padding.medium * 2
+
+                ColumnLayout {
+                    id: cardLayout
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Tokens.padding.medium
+                    spacing: Tokens.spacing.medium
+
+                    StyledClippingRect {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: width * 9 / 16
+                        visible: card.modelData.preview !== ""
+                        radius: Tokens.rounding.large
+                        color: Colours.palette.m3surfaceContainerLowest
+
+                        Image {
+                            anchors.fill: parent
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectCrop
+                            source: card.modelData.preview ? "file://" + card.modelData.preview : ""
+                        }
                     }
-                    root.confirmFile = "";
-                    root.detached("/usr/bin/rice try --yes " + root.shq(modelData.file));
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.padding.small
+                        Layout.rightMargin: Tokens.padding.small
+                        spacing: Tokens.spacing.small
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: card.modelData.name
+                                font: Tokens.font.body.small
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: card.modelData.desktop + ": " + card.modelData.parts
+                                color: Colours.palette.m3outline
+                                font: Tokens.font.label.small
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        TextButton {
+                            type: TextButton.Text
+                            text: card.removing ? qsTr("Really remove?") : qsTr("Remove")
+                            disabled: root.busy
+                            onClicked: {
+                                root.confirmFile = "";
+                                if (!card.removing) {
+                                    root.removeFile = card.modelData.file;
+                                    return;
+                                }
+                                root.removeFile = "";
+                                remover.command = ["/usr/bin/rice", "remove-look", card.modelData.file];
+                                remover.running = true;
+                            }
+                        }
+
+                        TextButton {
+                            text: card.confirming ? qsTr("Click again to try") : qsTr("Try it")
+                            disabled: root.busy
+                            onClicked: {
+                                root.removeFile = "";
+                                if (!card.confirming) {
+                                    root.confirmFile = card.modelData.file;
+                                    return;
+                                }
+                                root.confirmFile = "";
+                                root.detached("/usr/bin/rice try --yes " + root.shq(card.modelData.file));
+                            }
+                        }
+                    }
                 }
             }
         }

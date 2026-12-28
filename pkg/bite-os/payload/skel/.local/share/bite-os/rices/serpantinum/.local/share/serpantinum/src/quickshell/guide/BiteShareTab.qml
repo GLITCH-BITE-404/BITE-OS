@@ -57,7 +57,7 @@ Item {
                 for (const l of (this.text || "").trim().split("\n")) {
                     let p = l.split("\t");
                     if (p[0] === "UNDO") shareRoot.canUndo = p[1] === "1";
-                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3] });
+                    else if (p.length >= 4) looks.append({ file: p[0], lname: p[1], desktop: p[2], parts: p[3], preview: p[4] || "" });
                 }
             }
         }
@@ -68,7 +68,16 @@ Item {
         running: false
         onExited: (code) => {
             shareRoot.busy = false;
-            shareRoot.statusLine = code === 0 ? "Done, the file is in your Downloads folder" : "That didn't work, try again";
+            shareRoot.statusLine = code === 0 ? "Done, it's in your Downloads folder. Check the picture below before you send it" : "That didn't work, try again";
+            shareRoot.refresh();
+        }
+    }
+
+    Process {
+        id: removeProc
+        running: false
+        onExited: (code) => {
+            shareRoot.statusLine = code === 0 ? "Moved to the trash" : "Couldn't remove it";
             shareRoot.refresh();
         }
     }
@@ -86,7 +95,7 @@ Item {
         }
 
         Text {
-            text: "Makes one small file with your colours, bar, widgets and wallpaper. Your clipboard, notes, location and keybinds are never in it."
+            text: "Makes one small file with your colours, bar, widgets and wallpaper. It also takes a picture of your empty desktop, so people see how it looks. Your clipboard, notes, location and keybinds are never in it."
             font.family: ThemeBackend.fontFamily
             font.pixelSize: rootObj.s(11)
             color: ThemeBackend.subtext0
@@ -130,7 +139,7 @@ Item {
                 if (shareRoot.busy) return;
                 shareRoot.busy = true;
                 shareRoot.statusLine = "Making the file…";
-                shareProc.command = ["/usr/bin/rice", "share", shareRoot.lookName.trim() || "my-look"];
+                shareProc.command = ["setsid", "-w", "/usr/bin/rice", "share", shareRoot.lookName.trim() || "my-look"];
                 shareProc.running = true;
             }
         }
@@ -188,6 +197,20 @@ Item {
                         Layout.fillWidth: true
                         spacing: rootObj.s(8)
 
+                        Rectangle {
+                            visible: model.preview !== ""
+                            Layout.preferredWidth: rootObj.s(224)
+                            Layout.preferredHeight: rootObj.s(126)
+                            color: ThemeBackend.surface0
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectCrop
+                                source: model.preview ? "file://" + model.preview : ""
+                            }
+                        }
+
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -206,6 +229,26 @@ Item {
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: rootObj.s(10)
                                 color: ThemeBackend.subtext0
+                            }
+                        }
+
+                        FillButton {
+                            Layout.preferredWidth: rootObj.s(92)
+                            Layout.preferredHeight: rootObj.s(30)
+                            buttonText: "Remove"
+                            buttonIcon: "󰆴"
+                            accentColor: ThemeBackend.red
+                            baseColor: ThemeBackend.surface0
+                            hoverColor: Qt.alpha(ThemeBackend.red, 0.15)
+                            textColor: ThemeBackend.red
+                            filledTextColor: ThemeBackend.crust
+                            cornerRadius: ThemeBackend.borderRadius
+                            textFontSize: rootObj.s(11)
+                            iconFontSize: rootObj.s(13)
+                            fillDuration: 900
+                            onTriggered: {
+                                removeProc.command = ["/usr/bin/rice", "remove-look", model.file];
+                                removeProc.running = true;
                             }
                         }
 

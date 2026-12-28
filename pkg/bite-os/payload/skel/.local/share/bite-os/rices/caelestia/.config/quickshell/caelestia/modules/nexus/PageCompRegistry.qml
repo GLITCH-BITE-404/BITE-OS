@@ -193,6 +193,9 @@ QtObject {
                 Component {
                     DotsStylePage {}
                 }
+                Component {
+                    DotsHackerPage {}
+                }
             }
         },
 

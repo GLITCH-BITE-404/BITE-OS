@@ -96,11 +96,13 @@ case "${1:-}" in
     try) shift; try "$@" ;;
     undo-look) "$LOOK" undo ;;
     looks) "$LOOK" list "$DL" ;;
+    remove-look) "$LOOK" remove "${2:-}" "$DL" ;;
     help|--help|-h)
         echo "rice              open the menu"
         echo "rice share [name] make a file of your look"
         echo "rice try [file]   try someone's look"
         echo "rice undo-look    undo it"
+        echo "rice remove-look  put a look file in the trash"
         echo
         "$TOOL" help ;;
     *) exec "$TOOL" "$@" ;;
