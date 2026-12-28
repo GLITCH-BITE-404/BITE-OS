@@ -12,6 +12,7 @@ New:
 - Every look has a cover that mixes the desktop, the lock screen and a terminal. Click it to see the bar, lock screen and the rest one by one, nothing changes until you put it on
 - Looks are small tiles now, press one to open it
 - Putting a look on takes a second or two and doesn't restart the desktop. Undo only puts back the parts you changed
+- Copy file and Open folder buttons on every look, so you can paste it straight in a chat
 - Download a look from a link, in Share or with `rice get <link>`. It's checked first: only https, only settings from a fixed list, never commands, and the pictures are opened in a sandbox and saved again clean
 - You choose what gets photographed when you share, and there's a remove button
 - Looks stay on the desktop they were made for, a caelestia look can't switch you out of serpantinum

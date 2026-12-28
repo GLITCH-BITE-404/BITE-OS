@@ -820,6 +820,9 @@ def get(url, folder):
         t = Path(t)
         raw = t / "raw.zip"
         fetch(url.strip(), raw)
+        with open(raw, "rb") as f:
+            if f.read(200).lstrip().startswith(b"<"):
+                raise Problem("That link opens a web page, not the file. Use the direct download link.")
         z, look, wall = open_look(raw)
         keep = []
         items = [(wall, "_strip")] if wall else []
@@ -1033,7 +1036,7 @@ def put(desktop, parts, mon):
         job = LOOKS / "put-on.json"
         write_json(job, send)
         if not shell_ipc(desktop, "lookShot", "apply", str(job)):
-            raise Problem("Your desktop files are older than this. Update them (SUPER+U), then try again. Nothing was changed.")
+            raise Problem("Your desktop is still running from before the update. Log out and back in, then try again. Nothing was changed.")
     elif settings:
         file = HOME / SETTINGS[desktop][0]
         now = read_json(file)

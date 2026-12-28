@@ -56,6 +56,8 @@ Item {
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
 
+    function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
+
     function flip(list, key) { return list.indexOf(key) >= 0 ? list.filter(k => k !== key) : list.concat([key]); }
 
     function show(look) {
@@ -101,7 +103,7 @@ Item {
             let kind = runner.command[3];
             shareRoot.busy = false;
             if (code !== 0) shareRoot.statusLine = complained.text.trim().split("\n").pop() || "That didn't work, try again";
-            else if (kind === "share") shareRoot.statusLine = "Done, it's in your Downloads folder. Open it and look through the pictures before you send it";
+            else if (kind === "share") shareRoot.statusLine = "Done, it's in your Downloads folder. Open it, look through the pictures, then press Copy file and paste it in a chat";
             else if (kind === "try") shareRoot.statusLine = "It's on";
             else if (kind === "get") shareRoot.statusLine = said.text.trim().split("\n").pop();
             else shareRoot.statusLine = kind === "undo-look" ? "It's back how it was" : "Moved to the trash";
@@ -267,6 +269,41 @@ Item {
                 }
             }
 
+            FillButton {
+                Layout.preferredWidth: rootObj.s(120)
+                Layout.preferredHeight: rootObj.s(36)
+                buttonText: "Copy file"
+                buttonIcon: "󰆏"
+                accentColor: ThemeBackend.blue
+                baseColor: ThemeBackend.surface0
+                hoverColor: Qt.alpha(ThemeBackend.blue, 0.15)
+                textColor: ThemeBackend.blue
+                filledTextColor: ThemeBackend.crust
+                cornerRadius: ThemeBackend.borderRadius
+                textFontSize: rootObj.s(12)
+                iconFontSize: rootObj.s(15)
+                fillDuration: 250
+                onTriggered: {
+                    Quickshell.execDetached(["wl-copy", "-t", "text/uri-list", shareRoot.fileUrl(shareRoot.look.file) + "\r\n"]);
+                    shareRoot.statusLine = "Copied, now paste it in a chat with Ctrl+V";
+                }
+            }
+            FillButton {
+                Layout.preferredWidth: rootObj.s(120)
+                Layout.preferredHeight: rootObj.s(36)
+                buttonText: "Open folder"
+                buttonIcon: "󰉋"
+                accentColor: ThemeBackend.green
+                baseColor: ThemeBackend.surface0
+                hoverColor: Qt.alpha(ThemeBackend.green, 0.15)
+                textColor: ThemeBackend.green
+                filledTextColor: ThemeBackend.crust
+                cornerRadius: ThemeBackend.borderRadius
+                textFontSize: rootObj.s(12)
+                iconFontSize: rootObj.s(15)
+                fillDuration: 250
+                onTriggered: Quickshell.execDetached(["xdg-open", shareRoot.look.file.replace(/\/[^\/]*$/, "")])
+            }
             FillButton {
                 Layout.preferredWidth: rootObj.s(160)
                 Layout.preferredHeight: rootObj.s(36)

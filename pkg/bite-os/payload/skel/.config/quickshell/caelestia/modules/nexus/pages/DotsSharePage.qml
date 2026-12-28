@@ -71,6 +71,10 @@ PageBase {
         flickable.contentY = -flickable.topMargin;
     }
 
+    function fileUrl(path: string): string {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
     function flip(list: var, key: string): var {
         return list.indexOf(key) >= 0 ? list.filter(k => k !== key) : list.concat([key]);
     }
@@ -126,7 +130,7 @@ PageBase {
                 if (code !== 0)
                     root.statusLine = bad || qsTr("That didn't work, try again");
                 else if (kind === "share")
-                    root.statusLine = qsTr("Done, it's in your Downloads folder. Open it below and look through the pictures before you send it");
+                    root.statusLine = qsTr("Done, it's in your Downloads folder. Open it below, look through the pictures, then press Copy file and paste it in a chat");
                 else if (kind === "try")
                     root.statusLine = qsTr("It's on");
                 else if (kind === "get")
@@ -237,6 +241,21 @@ PageBase {
                     text: qsTr("Put it on")
                     disabled: root.busy || root.picked.length === 0
                     onClicked: root.run(qsTr("Putting it on…"), ["try", "--yes", "--only", root.picked.join(","), root.look.file])
+                }
+
+                TextButton {
+                    type: TextButton.Tonal
+                    text: qsTr("Copy file")
+                    onClicked: {
+                        Quickshell.execDetached(["wl-copy", "-t", "text/uri-list", root.fileUrl(root.look.file) + "\r\n"]);
+                        root.statusLine = qsTr("Copied, now paste it in a chat with Ctrl+V");
+                    }
+                }
+
+                TextButton {
+                    type: TextButton.Tonal
+                    text: qsTr("Open folder")
+                    onClicked: Quickshell.execDetached(["xdg-open", root.look.file.replace(/\/[^\/]*$/, "")])
                 }
 
                 TextButton {
