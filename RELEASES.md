@@ -6,6 +6,7 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 
 Fixed:
 - `SUPER+L` and closing the lid on serpantinum could do nothing if the shell's lock screen got stuck. It checks that the screen really locked now, and uses the backup lock screen if it didn't
+- `SUPER+U` could copy files from other packages into your home, like the CachyOS welcome app opening on every login. It only touches BITE-OS files now. If you still see that window, turn off its autostart switch or delete `~/.config/autostart/cachyos-hello.desktop`
 
 ## 1.1.43 (20261228)
 

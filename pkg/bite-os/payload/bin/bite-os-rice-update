@@ -46,6 +46,12 @@ fi
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 ( cd "$SKEL" && find . -type f -readable -printf '%P\n' | LC_ALL=C sort ) > "$TMP/list"
+if [ "$SKEL" = /etc/skel ]; then
+    pacman -Qlq bite-os 2>/dev/null | sed -n 's|^/etc/skel/||p' | LC_ALL=C sort > "$TMP/ours"
+    if [ -s "$TMP/ours" ]; then
+        LC_ALL=C comm -12 "$TMP/list" "$TMP/ours" > "$TMP/list.ours" && mv "$TMP/list.ours" "$TMP/list"
+    fi
+fi
 unreadable="$(cd "$SKEL" && find . -type f ! -readable | wc -l)"
 if ! sed "s|^|$SKEL/|" "$TMP/list" | git hash-object --no-filters --stdin-paths > "$TMP/new" \
    || [ "$(wc -l < "$TMP/new")" -ne "$(wc -l < "$TMP/list")" ]; then
