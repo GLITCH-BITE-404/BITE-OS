@@ -5,7 +5,6 @@ TOOL="$HOME/.config/glitch/bin/rice"
 [ -x "$TOOL" ] || TOOL=/etc/skel/.config/glitch/bin/rice
 SWITCH="$HOME/.config/glitch/bin/dots-switch.sh"
 LOOK="${BITE_LOOK:-/usr/lib/bite-os/look.py}"
-LOOKS="$HOME/.local/share/bite-os/looks"
 DL="$(xdg-user-dir DOWNLOAD 2>/dev/null)"
 [ -n "$DL" ] && [ "$DL" != "$HOME" ] || DL="$HOME/Downloads"
 
@@ -97,7 +96,7 @@ menu() {
         echo "   3  Switch to $other  ${D}(SUPER+ESC)${R}"
         echo "   4  Share my look  ${D}(makes a file you can send)${R}"
         echo "   5  Try someone's look"
-        [ -f "$LOOKS/before.json" ] && echo "   6  Undo the look I tried"
+        "$LOOK" can-undo 2>/dev/null && echo "   6  Undo the look I tried"
         echo "   q  Close"
         echo
         read -rp "> " pick || return 0
@@ -121,10 +120,12 @@ case "${1:-}" in
     try) shift; try "$@" ;;
     undo-look) "$LOOK" undo ;;
     looks) "$LOOK" list "$DL" ;;
+    get) "$LOOK" get "${2:-}" "$DL" ;;
     remove-look) "$LOOK" remove "${2:-}" "$DL" ;;
     help|--help|-h)
         echo "rice              open the menu"
         echo "rice share [name] make a file of your look"
+        echo "rice get <link>   download a look"
         echo "rice try [file]   try someone's look"
         echo "rice undo-look    undo it"
         echo "rice remove-look  put a look file in the trash"

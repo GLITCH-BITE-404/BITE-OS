@@ -9,7 +9,10 @@ New:
 - While it's on, random stuff keeps happening: breaches, cracked passwords and a laughing skull, in popups or in the terminals. Pick which in Settings > BITE-OS style > Hacker mode
 - Hacker mode has colours (yellow and black, red, green, one each...), a cursor that matches or keeps changing, and six ASCII animations, all in the same page
 - Share takes your whole look now: wallpaper, colours, bar, launcher, widgets, lock screen, window style, terminal and effects
-- Every look has a cover that mixes the desktop, the lock screen and a terminal. Click it to see the bar, lock screen and the rest one by one, nothing changes until you try it
+- Every look has a cover that mixes the desktop, the lock screen and a terminal. Click it to see the bar, lock screen and the rest one by one, nothing changes until you put it on
+- Looks are small tiles now, press one to open it
+- Putting a look on takes a second or two and doesn't restart the desktop. Undo only puts back the parts you changed
+- Download a look from a link, in Share or with `rice get <link>`. It's checked first: only https, only settings from a fixed list, never commands, and the pictures are opened in a sandbox and saved again clean
 - You choose what gets photographed when you share, and there's a remove button
 - Looks stay on the desktop they were made for, a caelestia look can't switch you out of serpantinum
 - Updating the package reloads Hyprland by itself, so no more `hyprland.lua` error on screen after an update
@@ -18,6 +21,8 @@ New:
 Fixed:
 - After switching to caelestia, or going back to a save, almost every `SUPER` key stopped working until you logged out
 - quickshell is rebuilt for Qt 6.12.1
+- Looks could miss parts of the bar and mix it with your old one
+- Shared wallpapers could keep a hidden comment from the original picture
 
 ## 1.1.42 (20261227)
 

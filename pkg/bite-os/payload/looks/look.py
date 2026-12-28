@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
+import hashlib, ipaddress, json, os, re, resource, shutil, socket, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 
 HOME = Path.home()
 ROOT = HOME / ".local/share/bite-os/rices"
@@ -18,8 +18,14 @@ SETTINGS = {
                   ["appearance", "background", "bar", "border", "dashboard", "launcher", "lock", "notifs", "osd", "sidebar",
                    "utilities"]),
     "serpantinum": (".config/serpantinum/settings.json",
-                    ["bar", "theme", "osd", "notifications", "lockscreen", "widgets", "wallpaperPicker"]),
+                    ["bar", "dock", "launcher", "theme", "osd", "notifications", "lockscreen", "widgets", "wallpaperPicker",
+                     "wallpaperTransition"]),
 }
+KEEP = {"bar.monitors", "bar.workspaces", "dock.apps", "dock.editing", "theme.apps", "theme.activePreset", "notifications.dnd",
+        "notifications.sound", "notifications.soundFile", "notifications.timeoutLow", "notifications.timeoutNormal",
+        "notifications.timeoutCritical", "notifications.overrideAppTimeouts", "notifications.rightClickClose"}
+LOCK_KEYS = {"lock": {"useWallpaper", "recolourLogo"},
+             "lockscreen": {"backgroundMode", "introMode", "introPool", "promptBackdropMode", "wallpaperBlur"}}
 WHOLE = {"style": ".config/serpantinum/bite-style.json",
          "widget_options": ".config/serpantinum/bite-widgets.json",
          "colors": SERP_STATE + "/qs_colors.json"}
@@ -55,7 +61,7 @@ BAD_KEY = re.compile(r"command|exec|script|path|file|url|text|note|content|(?<!p
                      r"mail|user(name)?$|token|key$|pass|secret|^ip$|__proto__", re.I)
 COLOR = re.compile(r"^#[0-9a-fA-F]{3,8}$")
 GOOD_KEY = re.compile(r"^[\w.-]{1,60}$")
-GOOD_TEXT = re.compile(r"^[\w #.,:+%()-]{0,120}$")
+GOOD_TEXT = re.compile("^[\\w #.,:+%()!?\u2022\u00b7\u2013\u2014\ue000-\uf8ff\U000f0000-\U000ffffd-]{0,120}$")
 
 
 class Problem(Exception):
@@ -100,9 +106,8 @@ def clean_look(raw):
     part = raw.get("settings")
     if isinstance(part, dict):
         out["settings"] = clean({k: v for k, v in part.items() if k in SETTINGS[desktop][1]})
-    for k in ("launcher", "lock"):
-        if isinstance(out.get("settings", {}).get(k), dict):
-            out["settings"][k] = no_lists(out["settings"][k])
+    if isinstance(out.get("settings"), dict):
+        out["settings"] = {k: allowed(k, v) for k, v in out["settings"].items()}
     if isinstance(raw.get("style"), dict):
         out["style"] = clean(raw["style"])
     t = raw.get("terminal")
@@ -135,6 +140,30 @@ def no_lists(v):
     return {k: no_lists(x) if isinstance(x, dict) else x for k, x in v.items() if not isinstance(x, list)}
 
 
+def allowed(path, v):
+    if path == "launcher" and isinstance(v, dict):
+        v = no_lists(v)
+    if not isinstance(v, dict):
+        return v
+    only_these = LOCK_KEYS.get(path)
+    return {k: allowed(f"{path}.{k}", x) for k, x in v.items() if f"{path}.{k}" not in KEEP and (not only_these or k in only_these)}
+
+
+def swap(path, old, new):
+    if not isinstance(new, dict) or not isinstance(old, dict):
+        return new
+    out = dict(new)
+    for k, v in old.items():
+        p = f"{path}.{k}"
+        top = path.split(".")[0]
+        mine = p in KEEP or BAD_KEY.search(k) or top == "launcher" and isinstance(v, list) or path in LOCK_KEYS and k not in LOCK_KEYS[path]
+        if k in out:
+            out[k] = swap(p, v, out[k])
+        elif mine or isinstance(v, dict) and any(BAD_KEY.search(x) or f"{p}.{x}" in KEEP for x in v):
+            out[k] = v if mine else {x: y for x, y in v.items() if BAD_KEY.search(x) or f"{p}.{x}" in KEEP}
+    return out
+
+
 def clean_windows(w):
     out = {}
     for k, (_, top) in WINDOWS.items():
@@ -164,18 +193,6 @@ def parts_of(look, wall):
     return [p for p in PARTS if p in has or look.get(p) and p in ("windows", "terminal")]
 
 
-def only(look, keep):
-    out = dict(look)
-    out["settings"] = {k: v for k, v in (look.get("settings") or {}).items() if SETTING_PART.get(k, "bar") in keep}
-    out["style"] = {k: v for k, v in (look.get("style") or {}).items() if ("lock" if k in LOCK_STYLE else "effects") in keep}
-    for part, keys in (("colours", ("scheme", "colors")), ("widgets", ("widgets", "widget_options")),
-                       ("lock", ("lockscreen",)), ("windows", ("windows",)), ("terminal", ("terminal",))):
-        if part not in keep:
-            for k in keys:
-                out.pop(k, None)
-    return out
-
-
 def read_terminal():
     try:
         lines = (HOME / FOOT).read_text().splitlines()
@@ -192,8 +209,8 @@ def read_terminal():
     return {n: found[s, k] for n, (s, k, _) in TERMINAL.items() if (s, k) in found}
 
 
-def write_terminal(path, new):
-    lines = path.read_text().splitlines() if path.is_file() else []
+def with_terminal(text, new):
+    lines = text.splitlines()
     for name, value in new.items():
         want, key, _ = TERMINAL[name]
         section, at, end = "main", None, 0 if want == "main" else None
@@ -212,8 +229,7 @@ def write_terminal(path, new):
             lines.insert(end, f"{key}={value}")
         else:
             lines += ["", f"[{want}]", f"{key}={value}"]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
 
 
 def option(name):
@@ -242,7 +258,7 @@ def read_windows(desktop):
     return out
 
 
-def write_windows(root, w):
+def windows_text(w):
     lines = []
     for k, (name, _) in WINDOWS.items():
         if k in w:
@@ -254,7 +270,10 @@ def write_windows(root, w):
     for k, name in (("border_active", "general:col.active_border"), ("border_inactive", "general:col.inactive_border")):
         if k in w:
             lines.append(f"{name} = {w[k]}")
-    (root / WINDOWS_FILE).write_text("\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
+
+
+def write_windows(root, _):
     main_file = root / ".config/hypr/hyprland.conf"
     text = main_file.read_text()
     if "hypr/look.conf" not in text:
@@ -338,21 +357,21 @@ def strip_wallpaper(src, dst):
         return r.returncode == 0
     from PIL import Image
     try:
-        with Image.open(src) as im:
+        with Image.open(src, formats=("JPEG", "PNG", "WEBP")) as im:
             fmt = im.format
             if fmt == "JPEG":
                 turn = im.getexif().get(274, 1)
                 if turn == 1:
-                    im.save(dst, "JPEG", quality="keep")
+                    im.save(dst, "JPEG", quality="keep", comment=b"", exif=b"", icc_profile=None)
                 else:
                     from PIL import ImageOps
-                    ImageOps.exif_transpose(im).save(dst, "JPEG", quality=95, exif=b"")
+                    ImageOps.exif_transpose(im).save(dst, "JPEG", quality=95, exif=b"", comment=b"", icc_profile=None)
             elif fmt == "PNG":
                 from PIL.PngImagePlugin import PngInfo
                 im.info = {k: v for k, v in im.info.items() if k in ("transparency", "gamma", "srgb")}
                 im.save(dst, "PNG", pnginfo=PngInfo())
             elif fmt == "WEBP":
-                im.save(dst, "WEBP", quality=95, exif=b"", xmp=b"")
+                im.save(dst, "WEBP", quality=95, exif=b"", xmp=b"", icc_profile=None)
             else:
                 return False
         return True
@@ -379,6 +398,26 @@ def shrink(src, dst):
         return True
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         return False
+
+
+def boxed(job, src, dst):
+    src, dst = Path(src), Path(dst)
+    with tempfile.TemporaryDirectory() as t:
+        inside, made = "/in" + src.suffix.lower(), Path(t) / ("out" + dst.suffix.lower())
+        cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--setenv", "PATH", "/usr/bin",
+               "--setenv", "HOME", "/tmp", "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
+               "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+               "--ro-bind", os.path.realpath(__file__), "/look.py", "--ro-bind", str(src), inside, "--bind", t, "/out",
+               "/usr/bin/python3", "-I", "/look.py", job, inside, "/out/" + made.name]
+        limit = lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (2 * MAX_WALL, 2 * MAX_WALL))
+        try:
+            ok = subprocess.run(cmd, capture_output=True, timeout=60, preexec_fn=limit).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if not ok or made.is_symlink() or not made.is_file():
+            return False
+        shutil.copyfile(made, dst)
+        return True
 
 
 def picture_of(wall, dst):
@@ -549,13 +588,17 @@ def bar_picture(desk, reserved, dst):
     tall = side in (0, 2)
     x, y = (w - size if side == 2 else 0), (h - size if side == 3 else 0)
     long = h if tall else w
-    room = 640 if tall else 1200
+    room = 620 if tall else 1200
+    whole = im.crop((x, 0, x + size, h) if tall else (0, y, w, y + size))
+    fit = (680 / h) if tall else (1240 / w)
+    whole = whole.resize((round(whole.width * fit), round(whole.height * fit)), Image.LANCZOS)
+    out.paste(whole, (70, 20) if tall else (20, 90))
     for i in range(3):
         a, b = long * i // 3, long * (i + 1) // 3
         piece = im.crop((x, a, x + size, b) if tall else (a, y, b, y + size))
         zoom = min(room / (b - a), 2.6)
         piece = piece.resize((round(piece.width * zoom), round(piece.height * zoom)), Image.LANCZOS)
-        mid = ((i + 0.5) * W / 3, H / 2) if tall else (W / 2, H / 2 + (i - 1) * (piece.height + 56))
+        mid = (420 + i * 300, H / 2) if tall else (W / 2, H * .58 + (i - 1) * (piece.height + 44))
         out.paste(piece, (round(mid[0] - piece.width / 2), round(mid[1] - piece.height / 2)))
     out.save(dst)
     return True
@@ -681,7 +724,7 @@ def preview(file, z, wall):
             try:
                 with z.open(item) as a, open(f, "wb") as b:
                     shutil.copyfileobj(a, b)
-                if (shrink if item is inside else picture_of)(f, out):
+                if boxed("_shrink" if item is inside else "_picture", f, out):
                     return str(out)
             except (OSError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError):
                 continue
@@ -702,10 +745,105 @@ def pictures(z, cover):
                     f.write_bytes(z.read(item))
                 except (OSError, zipfile.BadZipFile, RuntimeError):
                     continue
-                if not shrink(f, to):
+                if not boxed("_shrink", f, to):
                     continue
         out[key] = str(to)
     return out
+
+
+def safe_url(url):
+    u = urlsplit(url)
+    if u.scheme != "https" or not u.hostname or u.username or u.port not in (None, 443):
+        raise Problem("Only normal https:// links work.")
+    try:
+        found = {i[4][0] for i in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)}
+    except (OSError, UnicodeError):
+        raise Problem("Can't find that site. Is the link right, and are you online?")
+    if not found or not all(ipaddress.ip_address(a.split("%")[0]).is_global for a in found):
+        raise Problem("That link points inside a private network, so it's blocked.")
+    return url
+
+
+def fetch(url, dst):
+    import http.client
+    import urllib.error
+    import urllib.request
+
+    class Careful(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, new):
+            return super().redirect_request(req, fp, code, msg, headers, safe_url(urljoin(req.full_url, new)))
+
+    def connect(address, *a, **k):
+        for wait in (1, 2, 0):
+            try:
+                sock = socket.create_connection(address, *a, **k)
+                break
+            except OSError:
+                if not wait:
+                    raise
+                time.sleep(wait)
+        if not ipaddress.ip_address(sock.getpeername()[0].split("%")[0]).is_global:
+            sock.close()
+            raise Problem("That link points inside a private network, so it's blocked.")
+        return sock
+
+    class Direct(http.client.HTTPSConnection):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self._create_connection = connect
+
+    class Secure(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            return self.do_open(Direct, req)
+
+    if re.match(r"https://github\.com/[^/]+/[^/]+/blob/", url):
+        url = url.split("?")[0].replace("/blob/", "/raw/", 1)
+    req = urllib.request.Request(safe_url(url), headers={"User-Agent": "bite-os"})
+    end, size = time.time() + 300, 0
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}), Careful, Secure).open(req, timeout=20) as a, open(dst, "wb") as b:
+            while chunk := a.read(256 * 1024):
+                size += len(chunk)
+                if size > MAX_WALL + 20 * 1024 * 1024:
+                    raise Problem("That file is too big to be a look.")
+                if time.time() > end:
+                    raise Problem("That took too long, try again later.")
+                b.write(chunk)
+    except urllib.error.HTTPError as e:
+        raise Problem(f"The site said no ({e.code}). The link may be old.")
+    except (OSError, ValueError):
+        raise Problem("The download didn't work. Check the link and try again.")
+
+
+def get(url, folder):
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        raw = t / "raw.zip"
+        fetch(url.strip(), raw)
+        z, look, wall = open_look(raw)
+        keep = []
+        items = [(wall, "_strip")] if wall else []
+        items += [(i, "_shrink") for i in z.infolist() if i.file_size <= 8 * 1024 * 1024
+                  and i.filename in {"preview.jpg", *(f"picture-{k}.jpg" for k in SHOTS)}]
+        for item, job in items[:10]:
+            dirty, fine = t / ("dirty" + Path(item.filename).suffix), t / item.filename
+            try:
+                with z.open(item) as a, open(dirty, "wb") as b:
+                    shutil.copyfileobj(a, b)
+            except (OSError, zipfile.BadZipFile, RuntimeError):
+                continue
+            if boxed(job, dirty, fine) and fine not in keep:
+                keep.append(fine)
+        folder.mkdir(parents=True, exist_ok=True)
+        out, n = folder / (look["name"] + ".bitelook"), 2
+        while out.exists():
+            out, n = folder / f"{look['name']}-{n}.bitelook", n + 1
+        with zipfile.ZipFile(out, "x", zipfile.ZIP_DEFLATED) as new:
+            new.writestr("look.json", json.dumps(look, indent=2, ensure_ascii=False))
+            for f in keep:
+                new.write(f, f.name, zipfile.ZIP_STORED)
+    where = "" if look["desktop"] == active() else f". It's for {look['desktop']}, switch there to see it"
+    print(f"Got {look['name']}{where}")
 
 
 def remove(file, folder):
@@ -805,17 +943,6 @@ def open_look(file):
         raise Problem("This isn't a BITE-OS look file, or it's damaged.")
 
 
-def copy_desktop(src, dst):
-    shutil.rmtree(dst, ignore_errors=True)
-    dst.mkdir(parents=True)
-    for rel in MANAGED:
-        if (src / rel).exists():
-            (dst / rel).parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["cp", "-a", "--reflink=auto", str(src / rel), str(dst / rel)], check=True)
-    (dst / "manifest.txt").write_text("\n".join(MANAGED) + "\n")
-    (dst / "meta.txt").write_text(time.strftime("saved=%Y%m%d-%H%M%S\n"))
-
-
 def scale_widgets(items, old, new):
     if not old or not new or old == new:
         return items
@@ -858,80 +985,162 @@ def set_scheme(s):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def remember():
-    desktop = active()
-    mon, _ = monitor()
-    copy_desktop(HOME, LOOKS / "before")
-    wall = current_wallpaper(desktop, mon)
-    scheme = clean_look({"bite_look": 1, "desktop": "caelestia", "scheme": read_json(STATE / "caelestia/scheme.json")}).get("scheme")
-    write_json(LOOKS / "before.json", {"desktop": desktop, "wallpaper": str(wall) if wall else "", "scheme": scheme})
+def undo_file(desktop):
+    return LOOKS / f"undo-{desktop}.json"
+
+
+def mine(desktop, part, mon):
+    settings = read_json(HOME / SETTINGS[desktop][0], {}) or {}
+    style = read_json(HOME / STYLE[desktop], {}) or {}
+    out = {"settings": {k: settings.get(k) for k in SETTINGS[desktop][1] if SETTING_PART.get(k, "bar") == part}}
+    if part in ("lock", "effects"):
+        out["style"] = {k: v for k, v in style.items() if (k in LOCK_STYLE) == (part == "lock")}
+    if part == "wallpaper":
+        wall = current_wallpaper(desktop, mon)
+        out["wallpaper"] = str(wall) if wall else ""
+    if part == "terminal":
+        out["foot"] = (HOME / FOOT).read_text() if (HOME / FOOT).is_file() else ""
+    if part == "windows":
+        out["windows"] = (HOME / WINDOWS_FILE).read_text() if (HOME / WINDOWS_FILE).is_file() else ""
+    if part == "colours" and desktop == "caelestia":
+        out["scheme"] = clean_look({"bite_look": 1, "desktop": desktop, "scheme": read_json(STATE / "caelestia/scheme.json")}).get("scheme")
+    if desktop == "serpantinum":
+        if part == "widgets":
+            out["widgets"] = read_json(HOME / SERP_STATE / "widgets" / mon / "layout.json", []) if mon else None
+            out["widget_options"] = read_json(HOME / WHOLE["widget_options"])
+        if part == "lock":
+            out["lockscreen"] = read_json(HOME / LOCK)
+    return out
+
+
+def replace_file(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".new")
+    tmp.write_text(text)
+    if path.is_file():
+        shutil.copymode(path, tmp)
+    os.replace(tmp, path.resolve() if path.is_symlink() else path)
+
+
+def put(desktop, parts, mon):
+    settings, send = {}, {"monitor": mon or ""}
+    for p in parts.values():
+        settings.update(p.get("settings") or {})
+    if desktop == "serpantinum":
+        for p in parts.values():
+            send.update({k: p[k] for k in ("widgets", "lockscreen", "wallpaper") if p.get(k) is not None and p.get(k) != ""})
+        send["settings"] = settings
+        job = LOOKS / "put-on.json"
+        write_json(job, send)
+        if not shell_ipc(desktop, "lookShot", "apply", str(job)):
+            raise Problem("Your desktop files are older than this. Update them (SUPER+U), then try again. Nothing was changed.")
+    elif settings:
+        file = HOME / SETTINGS[desktop][0]
+        now = read_json(file)
+        if now is None and file.is_file():
+            raise Problem("Your settings file has a mistake in it, so nothing was changed.")
+        now = {**(now or {}), **settings}
+        replace_file(file, json.dumps({k: v for k, v in now.items() if v is not None}, indent=2, ensure_ascii=False))
+    for part in ("lock", "effects"):
+        if part in parts:
+            now = read_json(HOME / STYLE[desktop], {}) or {}
+            now = {k: v for k, v in now.items() if (k in LOCK_STYLE) != (part == "lock")}
+            replace_file(HOME / STYLE[desktop], json.dumps({**now, **parts[part]["style"]}, indent=2))
+    options = parts.get("widgets", {}).get("widget_options")
+    if options:
+        replace_file(HOME / WHOLE["widget_options"], json.dumps(options, indent=2))
+    if parts.get("terminal", {}).get("foot"):
+        replace_file(HOME / FOOT, parts["terminal"]["foot"])
+    if "windows" in parts:
+        (HOME / WINDOWS_FILE).write_text(parts["windows"]["windows"])
+        write_windows(HOME, None)
+        hypr("reload", "config-only")
+    if desktop == "caelestia":
+        wall, scheme = parts.get("wallpaper", {}).get("wallpaper"), parts.get("colours", {}).get("scheme")
+        if wall and Path(wall).is_file():
+            set_wallpaper(desktop, wall)
+        if scheme:
+            set_scheme(scheme)
 
 
 def try_look(file, keep=None):
     z, look, wall = open_look(file)
-    if keep is not None:
-        if not keep or not set(keep) <= set(PARTS):
-            raise Problem("Pick at least one thing to change.")
-        look = only(look, keep)
-        wall = wall if "wallpaper" in keep else None
-    if not parts_of(look, wall is not None):
-        raise Problem("There's nothing in this look to put on.")
     desktop = look["desktop"]
     if active() != desktop:
         raise Problem(f"This look is for {desktop}. Switch to {desktop} first (SUPER+ESC), then try it. Nothing was changed.")
+    has = parts_of(look, wall is not None)
+    if keep is not None and (not keep or not set(keep) <= set(PARTS)):
+        raise Problem("Pick at least one thing to change.")
+    picked = [p for p in has if keep is None or p in keep]
+    if not picked:
+        raise Problem("There's nothing in this look to put on.")
     mon, screen = monitor()
-    print("Keeping a copy of your desktop...")
-    if not (LOOKS / "before.json").exists():
-        remember()
-    light = desktop == "caelestia" and set(parts_of(look, wall is not None)) <= {"wallpaper", "colours"}
-    new = LOOKS / "current"
-    if not light:
-        copy_desktop(HOME, new)
+    old = {p: mine(desktop, p, mon) for p in picked}
+    new = {}
+    for p in picked:
+        now, part = old[p], {}
+        part["settings"] = {k: swap(k, now["settings"].get(k), look["settings"][k]) for k in now["settings"] if k in (look.get("settings") or {})}
+        if "style" in now:
+            got = {k: v for k, v in (look.get("style") or {}).items() if (k in LOCK_STYLE) == (p == "lock")}
+            part["style"] = {**now["style"], **got}
+        new[p] = part
+    if "wallpaper" in new:
+        with tempfile.TemporaryDirectory() as t:
+            ext = Path(wall.filename).suffix
+            raw, clean_one = Path(t) / ("raw" + ext), Path(t) / ("clean" + ext)
+            with z.open(wall) as a, open(raw, "wb") as b:
+                shutil.copyfileobj(a, b)
+            if not boxed("_strip", raw, clean_one):
+                raise Problem("The wallpaper in this look is damaged, so nothing was changed.")
+            with open(clean_one, "rb") as f:
+                mark = hashlib.file_digest(f, "sha256").hexdigest()[:8]
+            picture = LOOKS / "wallpapers" / f"{look['name']}-{mark}{ext}"
+            picture.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(clean_one, picture)
+        new["wallpaper"]["wallpaper"] = str(picture)
+    if "colours" in new:
+        if look.get("scheme"):
+            new["colours"]["scheme"] = look["scheme"]
+        theme = new["colours"]["settings"].get("theme")
+        if isinstance(theme, dict) and theme.get("matugen") and "wallpaper" not in new and look.get("colors"):
+            theme["matugen"] = False
+            theme["colors"] = {**(theme.get("colors") or {}), **{k: v for k, v in look["colors"].items() if isinstance(v, str) and COLOR.match(v)}}
+    if "widgets" in new and desktop == "serpantinum":
+        if "widgets" in look:
+            new["widgets"]["widgets"] = scale_widgets(look["widgets"], look.get("screen"), screen)
+        if look.get("widget_options"):
+            new["widgets"]["widget_options"] = merge(old["widgets"]["widget_options"] or {}, look["widget_options"])
+    if "lock" in new and look.get("lockscreen"):
+        new["lock"]["lockscreen"] = look["lockscreen"]
+    if "terminal" in new:
+        new["terminal"]["foot"] = with_terminal(old["terminal"]["foot"], look["terminal"])
+    if "windows" in new:
+        new["windows"]["windows"] = windows_text(look["windows"])
+    saved = read_json(undo_file(desktop), {}) or {}
+    write_json(undo_file(desktop), {**old, **saved})
+    try:
+        put(desktop, new, mon)
+    except Problem:
+        if saved:
+            write_json(undo_file(desktop), saved)
+        else:
+            undo_file(desktop).unlink(missing_ok=True)
+        raise
+    print("It's on. Don't like it? Pick 'Undo', or run: rice undo-look")
 
-    path, _ = SETTINGS[desktop]
-    if look.get("settings") and not light:
-        write_json(new / path, merge(read_json(new / path, {}), look["settings"]))
-    if desktop == "serpantinum":
-        for k, p in WHOLE.items():
-            if k != "style" and look.get(k):
-                write_json(new / p, merge(read_json(new / p, {}), look[k]))
-        if "widgets" in look and mon:
-            write_json(new / SERP_STATE / "widgets" / mon / "layout.json",
-                       scale_widgets(look["widgets"], look.get("screen"), screen))
-        if look.get("lockscreen"):
-            write_json(new / LOCK, look["lockscreen"])
-    if look.get("style"):
-        write_json(new / STYLE[desktop], merge(read_json(new / STYLE[desktop], {}), look["style"]))
-    if look.get("terminal"):
-        if not (new / FOOT).is_file() and (HOME / FOOT).is_file():
-            (new / FOOT).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(HOME / FOOT, new / FOOT)
-        write_terminal(new / FOOT, look["terminal"])
-    if look.get("windows"):
-        write_windows(new, look["windows"])
 
-    picture = None
-    if wall:
-        picture = LOOKS / "wallpapers" / (look["name"] + Path(wall.filename).suffix)
-        picture.parent.mkdir(parents=True, exist_ok=True)
-        with z.open(wall) as a, open(picture, "wb") as b:
-            shutil.copyfileobj(a, b)
-        kind = subprocess.run(["file", "-b", "--mime-type", str(picture)], capture_output=True, text=True).stdout
-        if not kind.startswith(("image/", "video/")) or "svg" in kind:
-            picture.unlink()
-            picture = None
-
-    if not light:
-        print("Putting the look on, the screen will flicker for a few seconds...")
-        switch(desktop, new)
-    if picture:
-        set_wallpaper(desktop, picture)
-    if look.get("scheme"):
-        set_scheme(look["scheme"])
-    print("\nDone. Don't like it? Pick 'Undo' in the menu, or run: rice undo-look")
+def can_undo(desktop):
+    return undo_file(desktop).is_file() or (read_json(LOOKS / "before.json") or {}).get("desktop") == desktop
 
 
 def undo():
+    desktop = active()
+    saved = read_json(undo_file(desktop))
+    if saved:
+        put(desktop, saved, monitor()[0])
+        undo_file(desktop).unlink()
+        print("Done, it's how it was before.")
+        return
     b = read_json(LOOKS / "before.json")
     if not b or not (LOOKS / "before/manifest.txt").is_file():
         raise Problem("There's no look to undo.")
@@ -974,7 +1183,7 @@ def main():
             except (Problem, OSError):
                 continue
             print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(parts)), shot, ",".join(parts), json.dumps(shots)]))
-        print("UNDO\t" + ("1" if (read_json(LOOKS / "before.json") or {}).get("desktop") == desktop else "0"))
+        print("UNDO\t" + ("1" if can_undo(desktop) else "0"))
         print(f"OTHER\t{other}")
     elif cmd == "parts" and len(args) == 1:
         _, look, wall = open_look(args[0])
@@ -987,9 +1196,18 @@ def main():
     elif cmd == "undo":
         undo()
     elif cmd == "keep":
-        (LOOKS / "before.json").unlink(missing_ok=True)
+        undo_file(active()).unlink(missing_ok=True)
+        if can_undo(active()):
+            (LOOKS / "before.json").unlink(missing_ok=True)
+    elif cmd == "can-undo":
+        sys.exit(0 if can_undo(active()) else 1)
+    elif cmd == "get" and len(args) == 2:
+        get(args[0], Path(args[1]))
+    elif cmd in ("_shrink", "_picture", "_strip") and len(args) == 2:
+        job = {"_shrink": shrink, "_picture": picture_of, "_strip": strip_wallpaper}[cmd]
+        sys.exit(0 if job(Path(args[0]), Path(args[1])) else 1)
     else:
-        raise Problem("usage: look.py share <name> <folder> [pictures] | pics | info <file> | parts <file> | try <file> [parts] | remove <file> <folder> | undo | keep")
+        raise Problem("usage: look.py share <name> <folder> [pictures] | pics | info <file> | parts <file> | try <file> [parts] | remove <file> <folder> | get <link> <folder> | undo | keep")
 
 
 try:

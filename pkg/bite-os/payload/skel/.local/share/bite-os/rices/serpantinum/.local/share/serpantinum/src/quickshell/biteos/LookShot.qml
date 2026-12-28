@@ -24,6 +24,49 @@ Scope {
         function hide(): void {
             root.open = false;
         }
+        function apply(path: string): void {
+            job.path = "";
+            job.path = path;
+        }
+    }
+
+    FileView {
+        id: job
+        printErrors: false
+        onLoaded: {
+            let o = null;
+            try {
+                o = JSON.parse(text());
+            } catch (e) {
+                return;
+            }
+            root.putOn(o);
+        }
+    }
+
+    function putOn(o) {
+        const next = Config.cloneValue(Config.rawSettings || {});
+        for (const k in o.settings || {}) {
+            if (o.settings[k] === null) delete next[k];
+            else next[k] = o.settings[k];
+        }
+        const changed = !Config.areEqual(Config.rawSettings, next);
+        const stages = [];
+        if (o.wallpaper) stages.push(function() {
+            if (changed) Matugen.suppressAutoGenerate = true;
+            Quickshell.screens.forEach(s => Wallpaper.setWallpaper(s.name, o.wallpaper, "fade"));
+        });
+        if (changed) stages.push(function() {
+            Matugen.suppressAutoGenerate = false;
+            Config.replaceSettings(next);
+        });
+        if (Array.isArray(o.widgets) && o.monitor) stages.push(function() {
+            CommunityPresets.applyWidgets(o.monitor, o.widgets);
+        });
+        if (o.lockscreen) stages.push(function() {
+            CommunityPresets.applyLockscreen(o.lockscreen);
+        });
+        CommunityPresets.runStaged(stages);
     }
 
     Timer {
