@@ -2,7 +2,7 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.45
+## 1.1.45 (20261230)
 
 New:
 - The BITE-OS style page shows the effects as small pictures of your own desktop now, hover one and it plays. On both desktops
