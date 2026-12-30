@@ -146,7 +146,7 @@ PageBase {
         NavRow {
             icon: BiteStyle.packOn ? "delete" : "download"
             text: BiteStyle.packOn ? qsTr("Remove the extra effects") : qsTr("More effects")
-            subtext: BiteStyle.packOn ? qsTr("The bitefx pack is installed. This puts the normal effects back") : qsTr("Fangs, VHS, burn and more. An optional pack from bite-toys")
+            subtext: BiteStyle.packOn ? qsTr("The bitefx pack is installed. This puts the normal effects back") : qsTr("Circuit and Bite for the lock screen. An optional pack from bite-toys")
             onClicked: BiteStyle.togglePack()
         }
 

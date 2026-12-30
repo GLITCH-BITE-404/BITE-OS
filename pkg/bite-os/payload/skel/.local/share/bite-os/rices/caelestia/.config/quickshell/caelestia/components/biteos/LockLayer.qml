@@ -110,6 +110,7 @@ Item {
 
     Hud {
         id: hudTopLeft
+        visible: root.style === "dedsec"
         x: root.s(28); y: root.s(28)
         full: "> BITE-OS // SESSION LOCKED"
         cursorOn: blink.on
@@ -121,6 +122,7 @@ Item {
     }
     Hud {
         id: hudTopRight
+        visible: root.style === "dedsec"
         anchors.right: parent.right; anchors.rightMargin: root.s(28); y: root.s(28)
         full: "ctOS breach detection: ARMED"
         cursorOn: blink.on
@@ -132,6 +134,7 @@ Item {
     }
     Hud {
         id: hudBottom
+        visible: root.style === "dedsec"
         x: root.s(28); anchors.bottom: parent.bottom; anchors.bottomMargin: root.s(28)
         full: "> user: " + (Quickshell.env("USER") || "root") + "@bite-os  // awaiting key"
         cursorOn: blink.on
@@ -144,6 +147,7 @@ Item {
 
     Rectangle {
         id: scanBar
+        visible: root.style === "dedsec"
         width: root.width
         height: root.s(90)
         opacity: 0.05
@@ -156,7 +160,7 @@ Item {
             from: -root.s(90); to: root.height
             duration: 5200
             loops: Animation.Infinite
-            running: root.visible && !root.paused
+            running: scanBar.visible && !root.paused
         }
     }
 

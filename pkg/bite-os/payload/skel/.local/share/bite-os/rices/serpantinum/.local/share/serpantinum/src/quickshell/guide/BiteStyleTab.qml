@@ -139,7 +139,7 @@ Item {
             rootObj: styleTabRoot.rootObj
             icon: "󰏗"
             title: "More effects"
-            description: BiteStyle.packOn ? "The bitefx pack is installed. Removing it puts the normal effects back" : "Fangs, lightning, VHS and 10 more. An optional pack from bite-toys"
+            description: BiteStyle.packOn ? "The bitefx pack is installed. Removing it puts the normal effects back" : "Lightning, Circuit and Bite. An optional pack from bite-toys"
             searchKeywords: "bite bite-os bitefx toys pack extra effects download install remove"
 
             ClickButton {

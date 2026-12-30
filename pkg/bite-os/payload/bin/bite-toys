@@ -589,6 +589,7 @@ cmd_upgrade() {
         say "Upgrading ${c_bld}${name}${c_rst} ${c_dim}${was} → ${want}${c_rst}"
         if ( FETCH_QUIET=1; cmd_fetch "$name" ); then
             is_installed "$name" || cmd_install "$name" >/dev/null
+            touch "$STATE"
             ok "$name is now v${want}"
         else
             err "couldn't upgrade $name"; failed=1
