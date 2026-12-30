@@ -13,6 +13,7 @@ Changed:
 
 Fixed:
 - Upgrading `bitefx` made its effects disappear until you logged back in
+- serpantinum: the BITE-OS row on the About page had no icon
 
 ## 1.1.47 (20261230)
 

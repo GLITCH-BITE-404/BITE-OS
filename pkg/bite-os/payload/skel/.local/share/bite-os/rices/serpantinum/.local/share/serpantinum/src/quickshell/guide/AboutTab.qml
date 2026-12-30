@@ -440,6 +440,17 @@ GuideTab {
                                     iconFontSize: rootObj.s(16)
                                     accentColor: ThemeBackend.surface0
                                     textColor: "#ffffff"
+
+                                    Image {
+                                        anchors.centerIn: parent
+                                        width: rootObj.s(22)
+                                        height: width
+                                        visible: index === 5
+                                        source: index === 5 ? "file://" + Caching.serpantinumDir + "/assets/bite-os-icon.png" : ""
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                        mipmap: true
+                                    }
                                 }
 
                                 MarqueeText {
