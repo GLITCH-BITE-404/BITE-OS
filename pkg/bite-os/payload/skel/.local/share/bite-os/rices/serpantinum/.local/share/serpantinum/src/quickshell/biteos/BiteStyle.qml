@@ -53,28 +53,103 @@ Singleton {
         return false;
     }
 
+    function pick(value, core, kind) {
+        return core.indexOf(value) >= 0 || (kind && root.packed(kind, value)) ? value : core[0];
+    }
+
     function applyText(txt) {
-        let o = {};
-        try { o = JSON.parse(txt || "{}"); } catch (e) { return; }
-        root.glitch = (o.glitch === "off" || o.glitch === "loud") ? o.glitch : "subtle";
+        try { root.raw = JSON.parse(txt || "{}") || {}; } catch (e) { return; }
+        root.apply();
+    }
+
+    function apply() {
+        const o = root.raw;
+        root.glitch = pick(o.glitch, ["subtle", "loud", "off"]);
         root.lockLayer = o.lockLayer !== false;
-        root.popupFx = ["blast", "scan", "hex"].indexOf(o.popupFx) >= 0 ? o.popupFx : "blast";
-        root.popupAnim = ["default", "drop", "zoom", "flip", "unfold", "swing"].indexOf(o.popupAnim) >= 0 ? o.popupAnim : "default";
-        root.notifFx = ["bite", "slice", "static", "pixel"].indexOf(o.notifFx) >= 0 ? o.notifFx : "bite";
-        root.lockStyle = o.lockStyle === "matrix" ? "matrix" : "dedsec";
-        root.unlockFx = o.unlockFx === "crt" ? "crt" : "unzip";
+        root.popupFx = pick(o.popupFx, ["blast", "scan", "hex"], "popupFx");
+        root.popupAnim = pick(o.popupAnim, ["default", "drop", "zoom", "flip", "unfold", "swing"]);
+        root.notifFx = pick(o.notifFx, ["bite", "slice", "static", "pixel"], "notif");
+        root.lockStyle = pick(o.lockStyle, ["dedsec", "matrix"], "lock");
+        root.unlockFx = pick(o.unlockFx, ["unzip", "crt"], "unlock");
         root.calmSaver = o.calmSaver !== false;
-        root.fxSpeed = ["slow", "fast"].indexOf(o.fxSpeed) >= 0 ? o.fxSpeed : "normal";
+        root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"]);
     }
 
     function save(key, value) {
-        let o = { glitch: root.glitch, lockLayer: root.lockLayer,
+        const o = Object.assign({ glitch: root.glitch, lockLayer: root.lockLayer,
                   popupFx: root.popupFx, popupAnim: root.popupAnim, notifFx: root.notifFx,
-                  lockStyle: root.lockStyle, unlockFx: root.unlockFx, calmSaver: root.calmSaver, fxSpeed: root.fxSpeed };
+                  lockStyle: root.lockStyle, unlockFx: root.unlockFx, calmSaver: root.calmSaver, fxSpeed: root.fxSpeed }, root.raw);
         o[key] = value;
-        root[key] = value;
+        root.raw = o;
+        root.apply();
         let json = JSON.stringify(o, null, 2);
         Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2.tmp\" && mv \"$2.tmp\" \"$2\"", "sh", json, root.configPath]);
+    }
+
+    readonly property string toysDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/bite-os"
+    readonly property string packDir: toysDir + "/toys/bitefx"
+    property bool packOn: false
+    property var packList: ({})
+    property var raw: ({})
+
+    function extras(kind) {
+        return packOn ? packList[kind] || [] : [];
+    }
+
+    function packed(kind, value) {
+        return extras(kind).some(e => e.value === value);
+    }
+
+    function shader(kind, value) {
+        return "file://" + (packed(kind, value) ? packDir + "/fx/" : shaderDir + "/") + value + ".frag.qsb";
+    }
+
+    function readPack(txt) {
+        const out = {};
+        try {
+            const o = JSON.parse(txt || "{}");
+            for (const kind of ["notif", "popupFx", "lock", "unlock"])
+                out[kind] = (Array.isArray(o[kind]) ? o[kind] : []).filter(e => e && /^[a-z0-9]+$/.test(e.value) && typeof e.text === "string").slice(0, 12).map(e => ({ value: e.value, text: e.text }));
+        } catch (e) {}
+        root.packList = out;
+        root.apply();
+    }
+
+    function checkPack() {
+        toys.reload();
+    }
+
+    function togglePack() {
+        Quickshell.execDetached(root.packOn ? ["bite-toys", "remove", "bitefx"] : ["kitty", "--title", "bitefx", "bash", "-c", "bite-toys update >/dev/null; bite-toys fetch bitefx && bite-toys install bitefx && echo && echo 'Done, the new effects are in the BITE-OS style settings.'; echo; read -rsn1 -p 'Press a key to close'"]);
+    }
+
+    FileView {
+        id: toys
+        path: root.toysDir + "/toys.installed"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            root.packOn = text().split("\n").indexOf("bitefx") >= 0;
+            packFile.reload();
+            root.apply();
+        }
+        onLoadFailed: {
+            root.packOn = false;
+            root.apply();
+        }
+    }
+
+    FileView {
+        id: packFile
+        path: root.packDir + "/effects.json"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.readPack(text())
+        onLoadFailed: root.readPack("")
     }
 
     FileView {

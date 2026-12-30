@@ -254,6 +254,14 @@ StyledRect {
                 opacity: 0.6
             }
 
+            PackScene {
+                anchors.fill: parent
+                visible: tile.ready
+                style: tile.value
+                running: tile.playing || box.warm
+                sc: 0.34
+            }
+
             LockLayer {
                 visible: tile.ready && tile.value !== "plain"
                 style: tile.value

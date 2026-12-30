@@ -223,6 +223,11 @@ WlSessionLockSurface {
         opacity: background.opacity * 0.6
     }
 
+    PackScene {
+        anchors.fill: parent
+        opacity: background.opacity
+    }
+
     Item {
         id: lockContent
 

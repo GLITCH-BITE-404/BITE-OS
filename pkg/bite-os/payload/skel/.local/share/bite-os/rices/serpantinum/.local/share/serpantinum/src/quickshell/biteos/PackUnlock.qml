@@ -1,0 +1,46 @@
+import QtQuick
+import "../"
+
+Loader {
+    id: root
+    property string style: BiteStyle.unlockFx
+    property real sc: 1.0
+    property real progress: 0
+    property bool warming: true
+
+    function play() {
+        run.restart();
+    }
+
+    function reset() {
+        run.stop();
+        root.progress = 0;
+    }
+
+    active: BiteStyle.packed("unlock", root.style)
+    visible: root.progress > 0 || root.warming
+    opacity: root.progress > 0 ? 1 : 0.004
+    sourceComponent: ShaderEffect {
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property real progress: root.progress
+        property real seed: 4
+        property real scale: root.sc
+        property color tint: ThemeBackend.mauve
+        fragmentShader: BiteStyle.shader("unlock", root.style)
+    }
+
+    Timer {
+        interval: 400
+        running: root.active
+        onTriggered: root.warming = false
+    }
+
+    NumberAnimation {
+        id: run
+        target: root
+        property: "progress"
+        from: 0
+        to: 1
+        duration: 560
+    }
+}

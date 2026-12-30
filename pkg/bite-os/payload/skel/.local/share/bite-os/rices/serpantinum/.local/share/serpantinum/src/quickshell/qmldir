@@ -121,6 +121,8 @@ PopupMotion 1.0 biteos/PopupMotion.qml
 BiteDefaultPreset 1.0 biteos/BiteDefaultPreset.qml
 LookShot 1.0 biteos/LookShot.qml
 FxTile 1.0 biteos/FxTile.qml
+PackScene 1.0 biteos/PackScene.qml
+PackUnlock 1.0 biteos/PackUnlock.qml
 FxRow 1.0 biteos/FxRow.qml
 FxShots 1.0 biteos/FxShots.qml
 LockPose 1.0 biteos/LockPose.qml

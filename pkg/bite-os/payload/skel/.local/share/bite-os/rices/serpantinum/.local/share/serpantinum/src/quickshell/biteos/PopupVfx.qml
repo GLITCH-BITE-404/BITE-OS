@@ -28,7 +28,7 @@ Item {
         if (!BiteStyle.glitchOn || frame.width < 10) return;
         root.activeStyle = root.style;
         root.power = (strength === undefined ? 1.0 : strength) * (BiteStyle.glitchLoud ? 1.5 : 1.0);
-        if (root.activeStyle === "blast") root.blastSeed = Math.random() * 100.0;
+        if (root.activeStyle === "blast" || packFx.active) root.blastSeed = Math.random() * 100.0;
         else if (root.activeStyle === "hex") hexes.reseed();
         else if (root.activeStyle === "reticle") labelText.decodeTo(root.label);
         burstAnim.restart();
@@ -67,6 +67,29 @@ Item {
         property color colCyan: root.cCyan
         property color colMauve: ThemeBackend.mauve
         fragmentShader: "file://" + BiteStyle.shaderDir + "/blast.frag.qsb"
+    }
+
+    Loader {
+        id: packFx
+        active: BiteStyle.packed("popupFx", root.activeStyle)
+        visible: root.running || root.armed
+        readonly property real margin: root.s(150) * root.power
+        x: root.frame.x - margin; y: root.frame.y - margin
+        width: root.frame.width + margin * 2; height: root.frame.height + margin * 2
+        sourceComponent: ShaderEffect {
+            property vector2d itemSize: Qt.vector2d(width, height)
+            property vector4d frame: Qt.vector4d(packFx.margin, packFx.margin, root.frame.width, root.frame.height)
+            property real progress: root.progress
+            property real power: root.power
+            property real jitter: root.jitter
+            property real radius: root.radius
+            property real seed: root.blastSeed
+            property real scale: root.sc
+            property color colRed: root.cRed
+            property color colCyan: root.cCyan
+            property color colMauve: ThemeBackend.mauve
+            fragmentShader: BiteStyle.shader("popupFx", root.activeStyle)
+        }
     }
 
     Repeater {

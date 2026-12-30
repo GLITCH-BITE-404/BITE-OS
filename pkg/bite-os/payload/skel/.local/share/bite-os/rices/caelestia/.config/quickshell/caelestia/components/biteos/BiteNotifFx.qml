@@ -69,7 +69,7 @@ Item {
             property real amount: glitch.amount
             property real seed: root.seed
             property color edgeColor: root.edgeColor
-            fragmentShader: "file://" + BiteStyle.shaderDir + "/" + root.activeStyle + ".frag.qsb"
+            fragmentShader: BiteStyle.shader("notif", root.activeStyle)
         }
     }
 }

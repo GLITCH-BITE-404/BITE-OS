@@ -260,10 +260,18 @@ Item {
     }
     NumberAnimation { id: crtAnim; target: root; property: "crt"; from: 0; to: 1; duration: 560; easing.type: Easing.InOutQuad }
 
+    PackUnlock {
+        id: packUnlock
+        anchors.fill: parent
+        style: root.unlockFx
+        sc: root.sc
+    }
+
     onUnlockingChanged: {
         if (unlocking && visible) {
-            if (root.unlockFx === "crt") { crtAnim.restart(); }
+            if (packUnlock.active) packUnlock.play();
+            else if (root.unlockFx === "crt") { crtAnim.restart(); }
             else grantAnim.restart();
-        } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); granting = false; zip = 0; crt = 0; }
+        } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); packUnlock.reset(); granting = false; zip = 0; crt = 0; }
     }
 }

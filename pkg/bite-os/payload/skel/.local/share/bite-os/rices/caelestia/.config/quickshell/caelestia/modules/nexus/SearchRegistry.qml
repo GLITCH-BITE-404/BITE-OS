@@ -50,6 +50,12 @@ QtObject {
             sub: 4
         },
         {
+            label: qsTr("More effects"),
+            description: qsTr("The optional bitefx pack"),
+            words: "bite toys pack extra fangs vhs burn melt shatter warp circuit glass",
+            sub: 4
+        },
+        {
             label: qsTr("Hold power buttons"),
             description: qsTr("Hold to shut down or log out"),
             words: "power menu session hold",

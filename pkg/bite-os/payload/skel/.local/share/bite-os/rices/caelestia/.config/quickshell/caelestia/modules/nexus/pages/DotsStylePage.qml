@@ -14,6 +14,11 @@ PageBase {
     title: qsTr("BITE-OS style")
     isSubPage: true
 
+    onVisibleChanged: {
+        if (visible)
+            BiteStyle.checkPack();
+    }
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -38,7 +43,7 @@ PageBase {
                     value: "plain",
                     text: qsTr("Plain")
                 }
-            ]
+            ].concat(BiteStyle.extras("lock"))
             current: BiteStyle.lockStyle
             onPicked: value => BiteStyle.save("lockStyle", value)
             onShown: BiteStyle.showLock()
@@ -47,7 +52,7 @@ PageBase {
         FxRow {
             kind: "unlock"
             label: qsTr("Unlock effect")
-            subtext: qsTr("How it opens. Needs the Matrix or Dedsec lock screen")
+            subtext: qsTr("How it opens. Not used with the plain lock screen")
             options: [
                 {
                     value: "unzip",
@@ -57,7 +62,7 @@ PageBase {
                     value: "crt",
                     text: qsTr("CRT off")
                 }
-            ]
+            ].concat(BiteStyle.extras("unlock"))
             current: BiteStyle.unlockFx
             onPicked: value => BiteStyle.save("unlockFx", value)
             onShown: BiteStyle.showLock()
@@ -88,7 +93,7 @@ PageBase {
                     value: "pixel",
                     text: qsTr("Pixel")
                 }
-            ]
+            ].concat(BiteStyle.extras("notif"))
             current: BiteStyle.notifFx
             onPicked: value => BiteStyle.save("notifFx", value)
             onShown: Quickshell.execDetached(["notify-send", "-a", "BITE-OS", "BITE-OS", qsTr("This is how your notifications come in")])
@@ -136,6 +141,13 @@ PageBase {
             ]
             active: menuItems[values.indexOf(BiteStyle.glitch)]
             onSelected: item => BiteStyle.save("glitch", values[menuItems.indexOf(item)])
+        }
+
+        NavRow {
+            icon: BiteStyle.packOn ? "delete" : "download"
+            text: BiteStyle.packOn ? qsTr("Remove the extra effects") : qsTr("More effects")
+            subtext: BiteStyle.packOn ? qsTr("The bitefx pack is installed. This puts the normal effects back") : qsTr("Fangs, VHS, burn and more. An optional pack from bite-toys")
+            onClicked: BiteStyle.togglePack()
         }
 
         NavRow {

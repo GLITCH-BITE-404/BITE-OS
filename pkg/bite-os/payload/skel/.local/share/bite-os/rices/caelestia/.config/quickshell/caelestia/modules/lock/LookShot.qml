@@ -130,6 +130,10 @@ Scope {
                 opacity: 0.6
             }
 
+            PackScene {
+                anchors.fill: parent
+            }
+
             LockPose {
                 anchors.fill: parent
                 lock: win.fakeLock

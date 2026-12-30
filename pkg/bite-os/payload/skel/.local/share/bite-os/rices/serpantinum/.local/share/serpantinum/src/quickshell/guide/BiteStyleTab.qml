@@ -19,6 +19,8 @@ Item {
     transform: Translate { y: slideY }
     Behavior on opacity { NumberAnimation { duration: 250 } }
 
+    onVisibleChanged: if (visible) BiteStyle.checkPack()
+
     FxShots {
         rootObj: styleTabRoot.rootObj
         active: styleTabRoot.visible
@@ -69,7 +71,7 @@ Item {
             title: "Notification effect"
             description: "How notifications come in"
             most: 4
-            options: [{ value: "bite", text: "Bite" }, { value: "slice", text: "Slice" }, { value: "static", text: "Static" }, { value: "pixel", text: "Pixel" }]
+            options: [{ value: "bite", text: "Bite" }, { value: "slice", text: "Slice" }, { value: "static", text: "Static" }, { value: "pixel", text: "Pixel" }].concat(BiteStyle.extras("notif"))
             current: BiteStyle.notifFx
             onPicked: (v) => BiteStyle.save("notifFx", v)
             onShown: Quickshell.execDetached(["notify-send", "-a", "BITE-OS", "BITE-OS", "This is how your notifications come in"])
@@ -82,7 +84,7 @@ Item {
             title: "Popup effect"
             description: "What flies off a popup when it opens"
             most: 3
-            options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }]
+            options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }].concat(BiteStyle.extras("popupFx"))
             current: BiteStyle.popupFx
             onPicked: (v) => BiteStyle.save("popupFx", v)
             onShown: BiteStyle.showPopup()
@@ -108,7 +110,7 @@ Item {
             title: "Lock screen style"
             description: "Show me plays it without locking"
             most: 3
-            options: [{ value: "plain", text: "Plain" }, { value: "dedsec", text: "Dedsec" }, { value: "matrix", text: "Matrix" }]
+            options: [{ value: "plain", text: "Plain" }, { value: "dedsec", text: "Dedsec" }, { value: "matrix", text: "Matrix" }].concat(BiteStyle.extras("lock"))
             current: BiteStyle.lockLayer ? BiteStyle.lockStyle : "plain"
             onPicked: (v) => {
                 BiteStyle.save("lockLayer", v !== "plain");
@@ -122,12 +124,35 @@ Item {
             kind: "unlock"
             icon: "󰌿"
             title: "Unlock effect"
-            description: "How the lock screen opens. Needs Dedsec or Matrix"
+            description: "How the lock screen opens. Not used with the plain lock screen"
             most: 3
-            options: [{ value: "unzip", text: "Unzip" }, { value: "crt", text: "CRT off" }]
+            options: [{ value: "unzip", text: "Unzip" }, { value: "crt", text: "CRT off" }].concat(BiteStyle.extras("unlock"))
             current: BiteStyle.unlockFx
             onPicked: (v) => BiteStyle.save("unlockFx", v)
             onShown: BiteStyle.showLock()
+        }
+
+        SettingsRow {
+            id: packRow
+            rootObj: styleTabRoot.rootObj
+            icon: "󰏗"
+            title: "More effects"
+            description: BiteStyle.packOn ? "The bitefx pack is installed. Removing it puts the normal effects back" : "Fangs, lightning, VHS and 10 more. An optional pack from bite-toys"
+            searchKeywords: "bite bite-os bitefx toys pack extra effects download install remove"
+
+            ClickButton {
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                maxWidth: packRow.s(130)
+                implicitHeight: packRow.s(32)
+                cornerRadius: ThemeBackend.borderRadius
+                buttonText: BiteStyle.packOn ? "Remove" : "Get it"
+                buttonIcon: BiteStyle.packOn ? "󰩹" : "󰇚"
+                iconFontSize: packRow.s(14)
+                textFontSize: packRow.s(12)
+                accentColor: ThemeBackend.surface1
+                textColor: ThemeBackend.text
+                onTriggered: BiteStyle.togglePack()
+            }
         }
     }
 }

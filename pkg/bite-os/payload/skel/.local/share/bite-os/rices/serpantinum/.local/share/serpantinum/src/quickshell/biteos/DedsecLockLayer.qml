@@ -59,7 +59,7 @@ Item {
                 running: root.visible && stream.visible && !root.paused
                 triggeredOnStart: true
                 onTriggered: {
-                    let max = Math.floor((root.height - root.s(140)) / root.s(15));
+                    let max = Math.max(0, Math.floor((root.height - root.s(140)) / root.s(15)));
                     let l = stream.lines.slice();
                     l.unshift(root.hexLine(8));
                     if (l.length > max) l.length = max;
@@ -67,6 +67,13 @@ Item {
                 }
             }
         }
+    }
+
+    PackScene {
+        anchors.fill: parent
+        style: root.style
+        running: root.visible && !root.paused
+        sc: root.sc
     }
 
     Item {
@@ -347,10 +354,18 @@ Item {
     }
     NumberAnimation { id: crtAnim; target: root; property: "crt"; from: 0; to: 1; duration: 560; easing.type: Easing.InOutQuad }
 
+    PackUnlock {
+        id: packUnlock
+        anchors.fill: parent
+        style: root.unlockFx
+        sc: root.sc
+    }
+
     onUnlockingChanged: {
         if (unlocking && visible) {
-            if (root.unlockFx === "crt") { clockGlitch.burst(1.0, 0); crtAnim.restart(); }
+            if (packUnlock.active) { clockGlitch.burst(1.0, 0); packUnlock.play(); }
+            else if (root.unlockFx === "crt") { clockGlitch.burst(1.0, 0); crtAnim.restart(); }
             else grantAnim.restart();
-        } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); granting = false; zip = 0; crt = 0; }
+        } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); packUnlock.reset(); granting = false; zip = 0; crt = 0; }
     }
 }
