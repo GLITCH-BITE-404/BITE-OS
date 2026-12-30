@@ -2,7 +2,7 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.49
+## 1.1.49 (20261230)
 
 Fixed:
 - caelestia: menus at the bottom of the settings were cut off, they open upwards now
