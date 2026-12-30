@@ -30,6 +30,7 @@ MouseArea {
     property list<MenuItem> items
     property MenuItem active: items[0] ?? null
     property bool expanded
+    property bool flipped
 
     signal itemSelected(item: MenuItem)
 
@@ -44,6 +45,13 @@ MouseArea {
     hoverEnabled: expanded
     cursorShape: expanded ? Qt.ArrowCursor : undefined
     onClicked: expanded = false
+    onExpandedChanged: {
+        if (!expanded)
+            return;
+        const top = attachTo.mapToItem(parent, 0, 0).y;
+        const gap = Math.abs(marginY) + menu.height;
+        flipped = thisSideY === Menu.Top && top + attachTo.height + gap > height && top >= gap;
+    }
 
     opacity: expanded ? 1 : 0
     layer.enabled: opacity < 1
@@ -75,6 +83,8 @@ MouseArea {
         y: {
             watcher.transform; // mapToItem is not reactive so this forces updates
             const item = root.attachTo;
+            if (root.flipped)
+                return item.mapToItem(root.parent, 0, -height).y - Math.abs(root.marginY);
             let off = root.attachSideY === Menu.Top ? 0 : item.height;
             if (root.thisSideY === Menu.Bottom)
                 off -= height;
@@ -89,7 +99,7 @@ MouseArea {
 
         transform: Scale {
             yScale: root.expanded ? 1 : 0.1
-            origin.y: root.thisSideY === Menu.Bottom ? menu.height : 0
+            origin.y: root.thisSideY === Menu.Bottom || root.flipped ? menu.height : 0
 
             Behavior on yScale {
                 Anim {}

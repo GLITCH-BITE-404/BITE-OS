@@ -138,6 +138,7 @@ Scope {
             LockPose {
                 anchors.fill: parent
                 lock: win.fakeLock
+                real: root.demoing
             }
 
             Loader {

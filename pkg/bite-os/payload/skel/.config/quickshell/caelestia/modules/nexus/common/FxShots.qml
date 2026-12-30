@@ -76,6 +76,8 @@ Item {
         interval: 450
         onTriggered: {
             studio.active = true;
+            settle.tries = 0;
+            settle.interval = 900;
             settle.restart();
         }
     }
@@ -83,10 +85,19 @@ Item {
     Timer {
         id: settle
 
+        property int tries
+
         interval: 900
         onTriggered: {
-            if (studio.item)
-                root.shoot();
+            if (!studio.item)
+                return;
+            if (!studio.item.loaded && tries < 12) {
+                tries++;
+                interval = 200;
+                restart();
+                return;
+            }
+            root.shoot();
         }
     }
 
@@ -102,6 +113,7 @@ Item {
             readonly property Item corner: cornerItem
             readonly property Item card: cardItem
             readonly property Item lock: lockItem
+            readonly property bool loaded: deskWall.status !== Image.Loading && lockWall.status !== Image.Loading
             readonly property int pad: Tokens.padding.large
             readonly property int edge: Config.border.thickness
             readonly property real cardX: pad
@@ -126,6 +138,8 @@ Item {
                     color: "black"
 
                     CachingImage {
+                        id: deskWall
+
                         x: -parent.anchors.leftMargin
                         y: -set.edge
                         width: root.sw
@@ -171,6 +185,8 @@ Item {
                 height: root.sh
 
                 CachingImage {
+                    id: lockWall
+
                     anchors.fill: parent
                     path: Wallpapers.current
 
@@ -193,6 +209,7 @@ Item {
 
                 LockPose {
                     anchors.fill: parent
+                    real: true
                 }
             }
         }

@@ -11,6 +11,7 @@ Item {
     id: root
 
     property var lock: null
+    property bool real: false
     readonly property real cardHeight: height * Tokens.sizes.lock.heightMult
     readonly property real centerScale: Math.min(1, height / 1440)
     readonly property int centerWidth: Tokens.sizes.lock.centerWidth * centerScale
@@ -87,6 +88,8 @@ Item {
         border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
 
         RowLayout {
+            id: card
+
             anchors.fill: parent
             anchors.margins: Tokens.padding.extraLargeIncreased / 2
             spacing: Tokens.spacing.largeIncreased * 2
@@ -96,15 +99,46 @@ Item {
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.medium
 
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.real
+                    visible: active
+                    sourceComponent: WeatherInfo {
+                        rootHeight: card.height
+                    }
+                }
+
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.real
+                    visible: active
+                    sourceComponent: Fetch {
+                        rootHeight: card.height
+                    }
+                }
+
+                Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    active: root.real
+                    visible: active
+                    sourceComponent: Media {
+                        lock: root.lock
+                    }
+                }
+
                 Panel {
+                    visible: !root.real
                     icon: "partly_cloudy_day"
                 }
 
                 Panel {
+                    visible: !root.real
                     icon: "terminal"
                 }
 
                 Panel {
+                    visible: !root.real
                     icon: "music_note"
                 }
             }
@@ -127,7 +161,19 @@ Item {
                     font: Tokens.font.title.builders.medium.weight(Font.DemiBold).build()
                 }
 
+                Loader {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Tokens.spacing.extraLarge
+                    Layout.bottomMargin: Tokens.spacing.large
+                    active: root.real
+                    visible: active
+                    sourceComponent: ProfilePic {
+                        centerWidth: root.centerWidth
+                    }
+                }
+
                 StyledRect {
+                    visible: !root.real
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: Tokens.spacing.extraLarge
                     Layout.bottomMargin: Tokens.spacing.large
@@ -164,7 +210,17 @@ Item {
                 }
 
                 Panel {
-                    icon: "notifications"
+                    icon: root.real ? "" : "notifications"
+
+                    Loader {
+                        anchors.fill: parent
+                        active: root.real
+                        sourceComponent: Item {
+                            NotifDock {
+                                lock: root.lock
+                            }
+                        }
+                    }
                 }
             }
         }
