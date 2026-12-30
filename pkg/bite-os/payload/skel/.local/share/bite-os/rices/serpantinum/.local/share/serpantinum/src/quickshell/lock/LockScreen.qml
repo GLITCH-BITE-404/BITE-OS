@@ -348,6 +348,10 @@ FocusScope {
             }
         }
 
+        PauseAnimation {
+            duration: BiteStyle.lockLayer ? Math.max(0, BiteStyle.unlockTime - 380) : 0
+        }
+
         ParallelAnimation {
             NumberAnimation {
                 target: lockScreenRoot

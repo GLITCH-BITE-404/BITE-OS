@@ -35,6 +35,7 @@ Singleton {
     readonly property bool glitchOn: glitch !== "off"
     readonly property bool glitchLoud: glitch === "loud"
     readonly property real pace: fxSpeed === "slow" ? 1.7 : fxSpeed === "fast" ? 0.65 : 1.0
+    readonly property int unlockTime: 900 * pace
     readonly property real glitchPeak: glitch === "loud" ? 1.0 : 0.6
     readonly property int glitchDuration: glitch === "loud" ? 380 : 240
     readonly property string shaderDir: Quickshell.shellPath("assets/shaders/biteos")

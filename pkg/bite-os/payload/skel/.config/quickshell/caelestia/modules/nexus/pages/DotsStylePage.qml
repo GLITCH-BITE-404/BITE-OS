@@ -104,8 +104,8 @@ PageBase {
 
             readonly property var values: ["slow", "normal", "fast"]
 
-            label: qsTr("Notification speed")
-            subtext: qsTr("For everything except the plain glitch")
+            label: qsTr("Speed")
+            subtext: qsTr("For unlocking and notifications, except the plain glitch")
             menuItems: [
                 MenuItem {
                     text: qsTr("Slow")

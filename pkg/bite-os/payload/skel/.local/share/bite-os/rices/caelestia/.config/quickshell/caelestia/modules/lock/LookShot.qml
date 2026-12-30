@@ -58,7 +58,7 @@ Scope {
             value: true
         }
         PauseAnimation {
-            duration: 640
+            duration: BiteStyle.unlockTime + 80
         }
         PropertyAction {
             target: root

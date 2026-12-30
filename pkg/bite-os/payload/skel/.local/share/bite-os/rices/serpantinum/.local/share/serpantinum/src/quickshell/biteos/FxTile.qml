@@ -300,7 +300,7 @@ Rectangle {
                 id: seq
                 PauseAnimation { duration: 200 }
                 PropertyAction { target: layer; property: "unlocking"; value: true }
-                PauseAnimation { duration: 560 }
+                PauseAnimation { duration: BiteStyle.unlockTime }
                 PropertyAction { target: box; property: "gone"; value: true }
                 PropertyAction { target: layer; property: "unlocking"; value: false }
             }

@@ -45,7 +45,7 @@ Item {
                 rootObj: styleTabRoot.rootObj
                 icon: "󰓅"
                 title: "Speed"
-                description: "How fast popups and notifications play"
+                description: "How fast popups, notifications and unlocking play"
                 words: "slow fast animation"
                 options: [{ value: "slow", text: "Slow" }, { value: "normal", text: "Normal" }, { value: "fast", text: "Fast" }]
                 current: BiteStyle.fxSpeed

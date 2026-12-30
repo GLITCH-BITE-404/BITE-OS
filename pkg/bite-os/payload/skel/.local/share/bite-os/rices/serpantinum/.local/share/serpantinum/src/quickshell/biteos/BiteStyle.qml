@@ -24,6 +24,7 @@ Singleton {
     signal showLock
 
     readonly property real pace: fxSpeed === "slow" ? 1.7 : fxSpeed === "fast" ? 0.65 : 1.0
+    readonly property int unlockTime: 900 * pace
     readonly property bool powerSaver: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool calm: calmSaver && powerSaver
 

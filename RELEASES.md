@@ -2,6 +2,11 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.46
+
+Fixed:
+- Unlock effects were too fast, and on serpantinum the lock screen closed before they finished. They get to play now, and follow the speed setting
+
 ## 1.1.45 (20261230)
 
 New:

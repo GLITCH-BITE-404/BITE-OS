@@ -68,7 +68,7 @@ WlSessionLockSurface {
                 type: Anim.StandardLarge
             }
             PauseAnimation {
-                duration: BiteStyle.lockStyle === "plain" ? 0 : 560
+                duration: BiteStyle.lockStyle === "plain" ? 0 : BiteStyle.unlockTime
             }
             SequentialAnimation {
                 PauseAnimation {

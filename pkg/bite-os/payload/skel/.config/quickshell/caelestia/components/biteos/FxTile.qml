@@ -305,7 +305,7 @@ StyledRect {
                     value: true
                 }
                 PauseAnimation {
-                    duration: 560
+                    duration: BiteStyle.unlockTime
                 }
                 PropertyAction {
                     target: box

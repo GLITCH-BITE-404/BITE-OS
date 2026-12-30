@@ -83,7 +83,7 @@ Scope {
         id: demo
         PauseAnimation { duration: 2400 }
         PropertyAction { target: root; property: "leaving"; value: true }
-        PauseAnimation { duration: 640 }
+        PauseAnimation { duration: BiteStyle.unlockTime + 80 }
         PropertyAction { target: root; property: "open"; value: false }
         PropertyAction { target: root; property: "leaving"; value: false }
     }

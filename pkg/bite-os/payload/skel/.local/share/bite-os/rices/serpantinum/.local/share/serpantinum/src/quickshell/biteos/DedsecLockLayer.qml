@@ -326,7 +326,7 @@ Item {
             hudBottom.decodeTo("> welcome back, " + (Quickshell.env("USER") || "root"));
             clockGlitch.burst(1.0, 0);
         } }
-        NumberAnimation { target: root; property: "zip"; to: 1; duration: 480; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "zip"; to: 1; duration: BiteStyle.unlockTime * 0.86; easing.type: Easing.OutCubic }
     }
     property real crt: 0
     Item {
@@ -352,7 +352,7 @@ Item {
             opacity: crtFx.shrink >= 1 ? Math.max(0, 1 - (root.crt - 0.8) / 0.2) : crtFx.shrink
         }
     }
-    NumberAnimation { id: crtAnim; target: root; property: "crt"; from: 0; to: 1; duration: 560; easing.type: Easing.InOutQuad }
+    NumberAnimation { id: crtAnim; target: root; property: "crt"; from: 0; to: 1; duration: BiteStyle.unlockTime; easing.type: Easing.InOutQuad }
 
     PackUnlock {
         id: packUnlock
