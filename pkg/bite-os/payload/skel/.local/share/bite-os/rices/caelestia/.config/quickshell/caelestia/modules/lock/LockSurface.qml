@@ -217,6 +217,15 @@ WlSessionLockSurface {
         }
     }
 
+    Loader {
+        id: deskShot
+
+        anchors.fill: parent
+        active: BiteStyle.lockStyle !== "plain"
+        visible: false
+        sourceComponent: screencopyBackground
+    }
+
     MatrixRain {
         anchors.fill: parent
         visible: BiteStyle.lockStyle === "matrix"
@@ -295,5 +304,6 @@ WlSessionLockSurface {
     LockLayer {
         failed: root.pam.state === Pam.Failed || root.pam.state === Pam.MaxTries
         unlocking: root.unlocking
+        desk: deskShot.item?.hasContent ? deskShot.item : null
     }
 }

@@ -320,6 +320,8 @@ StyledRect {
             }
 
             Shot {
+                id: deskShot
+
                 of: "desk"
                 anchors.fill: parent
             }
@@ -339,6 +341,7 @@ StyledRect {
                     visible: tile.ready
                     style: "dedsec"
                     unlockFx: tile.value
+                    desk: deskShot
                     sc: 0.34
                     paused: !tile.playing
                 }

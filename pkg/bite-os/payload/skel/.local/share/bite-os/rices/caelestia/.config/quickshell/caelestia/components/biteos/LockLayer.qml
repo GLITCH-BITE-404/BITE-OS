@@ -13,6 +13,7 @@ Item {
     property bool unlocking: false
     property string style: BiteStyle.lockStyle
     property string unlockFx: BiteStyle.unlockFx
+    property Item desk: null
     property bool paused: false
     property real sc: 1.0
     function s(v) { return Math.round(v * root.sc); }
@@ -217,6 +218,7 @@ Item {
         id: packUnlock
         anchors.fill: parent
         style: root.unlockFx
+        desk: root.desk
         sc: root.sc
     }
 

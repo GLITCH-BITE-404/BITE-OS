@@ -7,6 +7,7 @@ Loader {
     property real sc: 1.0
     property real progress: 0
     property bool warming: true
+    property Item desk: null
 
     function play() {
         run.restart();
@@ -21,6 +22,10 @@ Loader {
     visible: root.progress > 0 || root.warming
     opacity: root.progress > 0 ? 1 : 0.004
     sourceComponent: ShaderEffect {
+        property real hasDesk: root.desk ? 1 : 0
+        property var desk: ShaderEffectSource {
+            sourceItem: root.desk
+        }
         property vector2d itemSize: Qt.vector2d(width, height)
         property real progress: root.progress
         property real seed: 4

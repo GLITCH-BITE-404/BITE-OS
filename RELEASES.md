@@ -5,7 +5,8 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 ## 1.1.47
 
 Changed:
-- The built-in effects are redone: Bite has real teeth, Unzip is an actual zipper, Hex is an energy shield, and Slice, Static, Pixel, Blast, Scan and CRT off all look better
+- The built-in effects are redone: Unzip is an actual zipper, Hex is an energy shield, and Slice, Static, Pixel, Blast, Scan and CRT off all look better
+- Unlocking opens onto your real desktop instead of black
 - Cleaner lock screen: the green hacker text only shows with the Dedsec style now
 
 Fixed:

@@ -304,12 +304,12 @@ Rectangle {
                 PropertyAction { target: box; property: "gone"; value: true }
                 PropertyAction { target: layer; property: "unlocking"; value: false }
             }
-            Shot { of: "desk"; anchors.fill: parent }
+            Shot { id: deskShot; of: "desk"; anchors.fill: parent }
             Item {
                 anchors.fill: parent
                 visible: !box.gone
                 Shot { of: "lock"; anchors.fill: parent }
-                DedsecLockLayer { id: layer; visible: tile.ready; style: BiteStyle.lockStyle; preview: true; unlockFx: tile.value; sc: 0.34; paused: !tile.playing }
+                DedsecLockLayer { id: layer; visible: tile.ready; style: BiteStyle.lockStyle; preview: true; unlockFx: tile.value; desk: deskShot; sc: 0.34; paused: !tile.playing }
             }
         }
     }

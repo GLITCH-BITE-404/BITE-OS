@@ -41,6 +41,7 @@ FocusScope {
         failed: lockScreenRoot.lockUI.failed
         unlocking: lockScreenRoot.isUnlocking
         clockTarget: clockModule
+        desk: lockScreenRoot.currentFreezePath !== "" && lockScreenRoot.freezeWallpaperView.status === Image.Ready ? lockScreenRoot.freezeWallpaperView : null
         sc: lockScreenRoot.s(100) / 100
     }
 
