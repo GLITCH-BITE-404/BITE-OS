@@ -12,8 +12,24 @@ SettingsRow {
     property int most: 3
     signal picked(string value)
     signal shown()
+    readonly property bool open: BiteStyle.unfolded === kind
+    readonly property string currentText: (options.find(o => o.value === current) || { text: "" }).text
+
+    clickable: true
+    innerSpacing: s(12) * fold.amount
+    onClicked: BiteStyle.unfolded = open ? "" : kind
+    onHighlightTriggered: BiteStyle.unfolded = kind
 
     searchKeywords: "bite bite-os style effects glitch animation preview " + options.map(o => o.text).join(" ")
+
+    Text {
+        text: row.currentText
+        font.family: ThemeBackend.fontFamily
+        font.pixelSize: row.s(12)
+        font.weight: Font.Bold
+        color: ThemeBackend.mauve
+        Layout.rightMargin: row.s(6)
+    }
 
     ClickButton {
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -29,33 +45,53 @@ SettingsRow {
         onTriggered: row.shown()
     }
 
-    bottomContent: GridLayout {
-        id: grid
+    Text {
+        text: "󰅀"
+        font.family: ThemeBackend.iconFont
+        font.pixelSize: row.s(16)
+        color: ThemeBackend.subtext0
+        rotation: 180 * fold.amount
+        Layout.leftMargin: row.s(4)
+    }
+
+    bottomContent: Item {
+        id: fold
+        property real amount: row.open ? 1 : 0
+        Behavior on amount { NumberAnimation { duration: 250; easing.type: Easing.InOutCubic } }
         Layout.fillWidth: true
-        columns: Math.max(1, Math.min(row.most, Math.floor(width / row.s(160))))
-        columnSpacing: row.s(10)
-        rowSpacing: row.s(10)
+        implicitHeight: grid.implicitHeight * amount
+        visible: amount > 0
+        opacity: amount
+        clip: amount < 1
 
-        Repeater {
-            model: row.options
-            FxTile {
-                required property var modelData
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                rootObj: row.rootObj
-                kind: row.kind
-                value: modelData.value
-                label: modelData.text
-                selected: row.current === modelData.value
-                onPicked: row.picked(modelData.value)
+        GridLayout {
+            id: grid
+            width: parent.width
+            columns: Math.max(1, Math.min(row.most, Math.floor(width / row.s(160))))
+            columnSpacing: row.s(10)
+            rowSpacing: row.s(10)
+
+            Repeater {
+                model: fold.visible ? row.options : []
+                FxTile {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    rootObj: row.rootObj
+                    kind: row.kind
+                    value: modelData.value
+                    label: modelData.text
+                    selected: row.current === modelData.value
+                    onPicked: row.picked(modelData.value)
+                }
             }
-        }
 
-        Repeater {
-            model: (grid.columns - row.options.length % grid.columns) % grid.columns
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
+            Repeater {
+                model: (grid.columns - row.options.length % grid.columns) % grid.columns
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
             }
         }
     }

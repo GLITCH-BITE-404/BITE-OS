@@ -23,24 +23,27 @@ QtObject {
             label: qsTr("Lock screen"),
             description: qsTr("Matrix, Dedsec or plain"),
             words: "lockscreen rain login",
-            sub: 4
+            sub: 4,
+            fold: "lock"
         },
         {
             label: qsTr("Unlock effect"),
             description: qsTr("How the lock screen opens"),
             words: "unzip crt unlock animation",
-            sub: 4
+            sub: 4,
+            fold: "unlock"
         },
         {
             label: qsTr("Notification effect"),
             description: qsTr("Glitch, Bite, Slice, Static or Pixel"),
             words: "notifications popup animation",
-            sub: 4
+            sub: 4,
+            fold: "notif"
         },
         {
-            label: qsTr("Notification speed"),
+            label: qsTr("Effect speed"),
             description: qsTr("Slow, normal or fast"),
-            words: "notifications animation",
+            words: "notifications unlock animation",
             sub: 4
         },
         {
@@ -110,7 +113,8 @@ QtObject {
                     icon: PageRegistry.pages[bitePage].icon,
                     words: "bite bite-os " + b.words,
                     page: bitePage,
-                    sub: b.sub
+                    sub: b.sub,
+                    fold: b.fold
                 })));
         const score = e => {
             const name = e.label.toLowerCase().replace(/-/g, "");

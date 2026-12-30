@@ -25,6 +25,7 @@ Singleton {
 
     property Item preview: null
     property var shots: ({})
+    property string unfolded: ""
 
     signal showLock
     signal hackCover

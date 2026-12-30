@@ -64,72 +64,74 @@ Item {
             }
         }
 
-        FxRow {
-            rootObj: styleTabRoot.rootObj
-            kind: "notif"
-            icon: "󰂚"
-            title: "Notification effect"
-            description: "How notifications come in"
-            most: 4
-            options: [{ value: "bite", text: "Bite" }, { value: "slice", text: "Slice" }, { value: "static", text: "Static" }, { value: "pixel", text: "Pixel" }].concat(BiteStyle.extras("notif"))
-            current: BiteStyle.notifFx
-            onPicked: (v) => BiteStyle.save("notifFx", v)
-            onShown: Quickshell.execDetached(["notify-send", "-a", "BITE-OS", "BITE-OS", "This is how your notifications come in"])
-        }
-
-        FxRow {
-            rootObj: styleTabRoot.rootObj
-            kind: "popupFx"
-            icon: "󱐋"
-            title: "Popup effect"
-            description: "What flies off a popup when it opens"
-            most: 3
-            options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }].concat(BiteStyle.extras("popupFx"))
-            current: BiteStyle.popupFx
-            onPicked: (v) => BiteStyle.save("popupFx", v)
-            onShown: BiteStyle.showPopup()
-        }
-
-        FxRow {
-            rootObj: styleTabRoot.rootObj
-            kind: "popupAnim"
-            icon: "󰖲"
-            title: "Popup animation"
-            description: "How popups move when they open"
-            most: 3
-            options: [{ value: "default", text: "Default" }, { value: "drop", text: "Drop" }, { value: "zoom", text: "Zoom" }, { value: "flip", text: "Flip" }, { value: "unfold", text: "Unfold" }, { value: "swing", text: "Swing" }]
-            current: BiteStyle.popupAnim
-            onPicked: (v) => BiteStyle.save("popupAnim", v)
-            onShown: BiteStyle.showPopup()
-        }
-
-        FxRow {
-            rootObj: styleTabRoot.rootObj
-            kind: "lock"
-            icon: "󰌾"
-            title: "Lock screen style"
-            description: "Show me plays it without locking"
-            most: 3
-            options: [{ value: "plain", text: "Plain" }, { value: "dedsec", text: "Dedsec" }, { value: "matrix", text: "Matrix" }].concat(BiteStyle.extras("lock"))
-            current: BiteStyle.lockLayer ? BiteStyle.lockStyle : "plain"
-            onPicked: (v) => {
-                BiteStyle.save("lockLayer", v !== "plain");
-                if (v !== "plain") BiteStyle.save("lockStyle", v);
+        SettingsBlob {
+            FxRow {
+                rootObj: styleTabRoot.rootObj
+                kind: "notif"
+                icon: "󰂚"
+                title: "Notification effect"
+                description: "How notifications come in"
+                most: 4
+                options: [{ value: "bite", text: "Bite" }, { value: "slice", text: "Slice" }, { value: "static", text: "Static" }, { value: "pixel", text: "Pixel" }].concat(BiteStyle.extras("notif"))
+                current: BiteStyle.notifFx
+                onPicked: (v) => BiteStyle.save("notifFx", v)
+                onShown: Quickshell.execDetached(["notify-send", "-a", "BITE-OS", "BITE-OS", "This is how your notifications come in"])
             }
-            onShown: BiteStyle.showLock()
-        }
 
-        FxRow {
-            rootObj: styleTabRoot.rootObj
-            kind: "unlock"
-            icon: "󰌿"
-            title: "Unlock effect"
-            description: "How the lock screen opens. Not used with the plain lock screen"
-            most: 3
-            options: [{ value: "unzip", text: "Unzip" }, { value: "crt", text: "CRT off" }].concat(BiteStyle.extras("unlock"))
-            current: BiteStyle.unlockFx
-            onPicked: (v) => BiteStyle.save("unlockFx", v)
-            onShown: BiteStyle.showLock()
+            FxRow {
+                rootObj: styleTabRoot.rootObj
+                kind: "popupFx"
+                icon: "󱐋"
+                title: "Popup effect"
+                description: "What flies off a popup when it opens"
+                most: 3
+                options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }].concat(BiteStyle.extras("popupFx"))
+                current: BiteStyle.popupFx
+                onPicked: (v) => BiteStyle.save("popupFx", v)
+                onShown: BiteStyle.showPopup()
+            }
+
+            FxRow {
+                rootObj: styleTabRoot.rootObj
+                kind: "popupAnim"
+                icon: "󰖲"
+                title: "Popup animation"
+                description: "How popups move when they open"
+                most: 3
+                options: [{ value: "default", text: "Default" }, { value: "drop", text: "Drop" }, { value: "zoom", text: "Zoom" }, { value: "flip", text: "Flip" }, { value: "unfold", text: "Unfold" }, { value: "swing", text: "Swing" }]
+                current: BiteStyle.popupAnim
+                onPicked: (v) => BiteStyle.save("popupAnim", v)
+                onShown: BiteStyle.showPopup()
+            }
+
+            FxRow {
+                rootObj: styleTabRoot.rootObj
+                kind: "lock"
+                icon: "󰌾"
+                title: "Lock screen style"
+                description: "Show me plays it without locking"
+                most: 3
+                options: [{ value: "plain", text: "Plain" }, { value: "dedsec", text: "Dedsec" }, { value: "matrix", text: "Matrix" }].concat(BiteStyle.extras("lock"))
+                current: BiteStyle.lockLayer ? BiteStyle.lockStyle : "plain"
+                onPicked: (v) => {
+                    BiteStyle.save("lockLayer", v !== "plain");
+                    if (v !== "plain") BiteStyle.save("lockStyle", v);
+                }
+                onShown: BiteStyle.showLock()
+            }
+
+            FxRow {
+                rootObj: styleTabRoot.rootObj
+                kind: "unlock"
+                icon: "󰌿"
+                title: "Unlock effect"
+                description: "How the lock screen opens. Not used with the plain lock screen"
+                most: 3
+                options: [{ value: "unzip", text: "Unzip" }, { value: "crt", text: "CRT off" }].concat(BiteStyle.extras("unlock"))
+                current: BiteStyle.unlockFx
+                onPicked: (v) => BiteStyle.save("unlockFx", v)
+                onShown: BiteStyle.showLock()
+            }
         }
 
         SettingsRow {

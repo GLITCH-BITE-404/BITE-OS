@@ -22,6 +22,8 @@ VerticalFadeFlickable {
         const stack = nState.subPageIdxStack;
         if (entry.sub > 0 && stack[stack.length - 1] !== entry.sub)
             nState.openSubPage(entry.sub);
+        if (entry.fold)
+            BiteStyle.unfolded = entry.fold;
         opened();
     }
 

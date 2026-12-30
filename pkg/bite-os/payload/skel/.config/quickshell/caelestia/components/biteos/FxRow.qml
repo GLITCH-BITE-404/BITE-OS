@@ -18,11 +18,24 @@ ConnectedRect {
     property string current
     property int columns: 3
 
+    readonly property bool open: BiteStyle.unfolded === kind
+    readonly property string currentText: options.find(o => o.value === current)?.text ?? ""
+    property real fold: open ? 1 : 0
+
     signal picked(value: string)
     signal shown
 
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
+
+    Behavior on fold {
+        Anim {}
+    }
+
+    StateLayer {
+        anchors.bottomMargin: root.height - header.height - Tokens.padding.medium * 2
+        onClicked: BiteStyle.unfolded = root.open ? "" : root.kind
+    }
 
     ColumnLayout {
         id: content
@@ -33,9 +46,11 @@ ConnectedRect {
         anchors.margins: Tokens.padding.medium
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
-        spacing: Tokens.spacing.small
+        spacing: Tokens.spacing.small * root.fold
 
         RowLayout {
+            id: header
+
             Layout.fillWidth: true
             spacing: Tokens.spacing.medium
 
@@ -59,33 +74,62 @@ ConnectedRect {
                 }
             }
 
+            StyledText {
+                text: root.currentText
+                color: Colours.palette.m3primary
+                font: Tokens.font.label.medium
+            }
+
             TextButton {
                 text: qsTr("Show me")
                 type: TextButton.Tonal
                 onClicked: root.shown()
             }
+
+            MaterialIcon {
+                text: "expand_more"
+                rotation: 180 * root.fold
+                color: Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.medium
+            }
         }
 
-        GridLayout {
-            id: grid
-
+        Item {
             Layout.fillWidth: true
-            columns: root.columns
-            columnSpacing: Tokens.spacing.small
-            rowSpacing: Tokens.spacing.small
+            implicitHeight: grid.implicitHeight * root.fold
+            visible: root.fold > 0
+            opacity: root.fold
+            clip: root.fold < 1
 
-            Repeater {
-                model: root.options
+            GridLayout {
+                id: grid
 
-                FxTile {
-                    required property var modelData
+                width: parent.width
+                columns: root.columns
+                columnSpacing: Tokens.spacing.small
+                rowSpacing: Tokens.spacing.small
 
-                    Layout.preferredWidth: (content.width - grid.columnSpacing * (root.columns - 1)) / root.columns
-                    kind: root.kind
-                    value: modelData.value
-                    label: modelData.text
-                    selected: root.current === modelData.value
-                    onPicked: root.picked(modelData.value)
+                Repeater {
+                    model: root.fold > 0 ? root.options : []
+
+                    FxTile {
+                        required property var modelData
+
+                        Layout.preferredWidth: (content.width - grid.columnSpacing * (root.columns - 1)) / root.columns
+                        kind: root.kind
+                        value: modelData.value
+                        label: modelData.text
+                        selected: root.current === modelData.value
+                        onPicked: root.picked(modelData.value)
+                    }
+                }
+
+                Repeater {
+                    model: (root.columns - root.options.length % root.columns) % root.columns
+
+                    Item {
+                        Layout.preferredWidth: (content.width - grid.columnSpacing * (root.columns - 1)) / root.columns
+                    }
                 }
             }
         }
