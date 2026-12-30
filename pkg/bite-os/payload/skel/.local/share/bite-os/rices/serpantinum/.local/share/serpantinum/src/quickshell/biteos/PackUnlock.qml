@@ -17,7 +17,7 @@ Loader {
         root.progress = 0;
     }
 
-    active: BiteStyle.packed("unlock", root.style)
+    active: root.style !== ""
     visible: root.progress > 0 || root.warming
     opacity: root.progress > 0 ? 1 : 0.004
     sourceComponent: ShaderEffect {

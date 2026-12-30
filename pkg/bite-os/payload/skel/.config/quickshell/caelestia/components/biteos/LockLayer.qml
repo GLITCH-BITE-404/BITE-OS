@@ -206,63 +206,12 @@ Item {
 
     onFailedChanged: if (failed && visible) alert("ACCESS DENIED", root.alarm)
     property bool granting: false
-    property real zip: 0
-    Repeater {
-        model: [-1, 1]
-        delegate: Item {
-            required property var modelData
-            visible: root.granting
-            width: root.width
-            height: root.s(46)
-            y: root.height / 2 - height / 2 + modelData * root.zip * root.height / 2
-            opacity: 1.0 - Math.max(0, root.zip - 0.7) / 0.3
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width; height: parent.height
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Qt.alpha(root.neon, 0.35) }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
-            }
-            Rectangle { anchors.centerIn: parent; width: parent.width; height: root.s(3); color: "#eaffea" }
-        }
+    function grant() {
+        root.granting = true;
+        hudTopLeft.decodeTo("> KEY ACCEPTED // DECRYPTING");
+        hudTopRight.decodeTo("ctOS link: SEVERED");
+        hudBottom.decodeTo("> welcome back, " + (Quickshell.env("USER") || "root"));
     }
-    SequentialAnimation {
-        id: grantAnim
-        ScriptAction { script: {
-            root.granting = true; root.zip = 0;
-            hudTopLeft.decodeTo("> KEY ACCEPTED // DECRYPTING");
-            hudTopRight.decodeTo("ctOS link: SEVERED");
-            hudBottom.decodeTo("> welcome back, " + (Quickshell.env("USER") || "root"));
-        } }
-        NumberAnimation { target: root; property: "zip"; to: 1; duration: BiteStyle.unlockTime * 0.86; easing.type: Easing.OutCubic }
-    }
-    property real crt: 0
-    Item {
-        id: crtFx
-        anchors.fill: parent
-        visible: root.crt > 0
-        readonly property real squeeze: Math.min(1, root.crt / 0.45)
-        readonly property real shrink: Math.max(0, Math.min(1, (root.crt - 0.45) / 0.35))
-        readonly property real lineH: Math.max(root.s(3), root.height * (1 - crtFx.squeeze) * 0.5)
-        Rectangle { width: parent.width; height: root.height / 2 - crtFx.lineH / 2; color: "black" }
-        Rectangle { width: parent.width; height: root.height / 2 - crtFx.lineH / 2; y: root.height - height; color: "black" }
-        Rectangle {
-            readonly property real w: root.width * (1 - crtFx.shrink) + root.s(6)
-            width: w; height: crtFx.squeeze >= 1 ? root.s(3) : 0
-            x: (root.width - w) / 2; y: root.height / 2 - height / 2
-            color: "#eaffea"
-            opacity: crtFx.shrink < 1 ? 1 : Math.max(0, 1 - (root.crt - 0.8) / 0.2)
-        }
-        Rectangle {
-            width: root.s(18) * (crtFx.shrink); height: width; radius: width / 2
-            x: (root.width - width) / 2; y: (root.height - height) / 2
-            color: "#eaffea"
-            opacity: crtFx.shrink >= 1 ? Math.max(0, 1 - (root.crt - 0.8) / 0.2) : crtFx.shrink
-        }
-    }
-    NumberAnimation { id: crtAnim; target: root; property: "crt"; from: 0; to: 1; duration: BiteStyle.unlockTime; easing.type: Easing.InOutQuad }
 
     PackUnlock {
         id: packUnlock
@@ -273,9 +222,11 @@ Item {
 
     onUnlockingChanged: {
         if (unlocking && visible) {
-            if (packUnlock.active) packUnlock.play();
-            else if (root.unlockFx === "crt") { crtAnim.restart(); }
-            else grantAnim.restart();
-        } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); packUnlock.reset(); granting = false; zip = 0; crt = 0; }
+            if (root.style === "dedsec") root.grant();
+            packUnlock.play();
+        } else if (!unlocking) {
+            packUnlock.reset();
+            root.granting = false;
+        }
     }
 }
