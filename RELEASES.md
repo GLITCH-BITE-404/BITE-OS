@@ -2,6 +2,11 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.47 (20261230)
+
+Fixed:
+- caelestia: open windows could be read behind the lock screen, they are blurred again
+
 ## 1.1.46 (20261230)
 
 Changed:
