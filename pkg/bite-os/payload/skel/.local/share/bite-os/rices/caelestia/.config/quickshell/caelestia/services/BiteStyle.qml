@@ -59,7 +59,7 @@ Singleton {
         const o = root.raw;
         root.glitch = pick(o.glitch, ["subtle", "loud", "off"], "");
         root.lockStyle = pick(o.lockStyle, ["matrix", "dedsec", "plain"], "lock");
-        root.unlockFx = pick(o.unlockFx, ["unzip", "crt"], "unlock");
+        root.unlockFx = pick(o.unlockFx, ["unzip", "crt", "plain"], "unlock");
         root.notifFx = pick(o.notifFx, ["glitch", "bite", "slice", "static", "pixel"], "notif");
         root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"], "");
         root.holdPower = o.holdPower !== false;

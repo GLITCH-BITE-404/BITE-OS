@@ -55,6 +55,10 @@ PageBase {
             subtext: qsTr("How it opens. Not used with the plain lock screen")
             options: [
                 {
+                    value: "plain",
+                    text: qsTr("Default")
+                },
+                {
                     value: "unzip",
                     text: qsTr("Unzip")
                 },

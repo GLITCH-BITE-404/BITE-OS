@@ -38,19 +38,22 @@ void main() {
     float d0 = box(px, c, h, radius), p = clamp(progress, 0.0, 1.0);
     if (d0 > 46.0 * scale) { fragColor = vec4(0.0); return; }
     float t = p * p * (3.0 - 2.0 * p), y = frame.y - 12.0 * scale + (frame.w + 24.0 * scale) * t;
-    float behind = (y - px.y) / scale, in1 = 1.0 - smoothstep(-1.0, 1.0, d0), die = 1.0 - smoothstep(0.86, 1.0, p);
+    float behind = (y - px.y) / scale, in1 = 1.0 - smoothstep(-1.0, 1.0, d0), die = 1.0 - smoothstep(0.80, 1.0, p);
+    float after = max(behind, 0.0), trail = step(0.0, behind) * exp(-after / 150.0);
     vec4 col = vec4(0.0);
-    float trail = step(0.0, behind) * exp(-max(behind, 0.0) / 95.0);
-    vec2 g = abs(fract((px - c) / (22.0 * scale)) - 0.5) * 22.0;
-    float grid = 1.0 - smoothstep(0.4, 1.3, 11.0 - max(g.x, g.y));
-    vec2 node = 11.0 - g;
-    float dots = 1.0 - smoothstep(1.0, 2.4, length(node));
-    col = over(col, colCyan.rgb, trail * in1 * (0.05 + 0.20 * grid + 0.55 * dots) * die);
-    float edge = exp(-abs(d0) / (1.2 * scale)) + 0.35 * exp(-abs(d0) / (8.0 * scale));
-    col = over(col, mix(colCyan.rgb, vec3(1.0), 0.4 * trail), edge * step(0.0, behind) * (0.18 + 0.82 * trail) * (1.0 - smoothstep(0.7, 1.0, p)));
-    float wide = 1.0 - smoothstep(h.x - 10.0 * scale, h.x + 40.0 * scale, abs(px.x - c.x));
-    float b = abs(behind);
-    col = over(col, colCyan.rgb, (exp(-b / 12.0) * 0.45) * wide * die);
-    col = over(col, vec3(1.0), exp(-b * b / 2.2) * wide * die);
+    vec2 m = (px - c) / (150.0 * scale) + seed;
+    float hgt = fbm(m + 0.35 * vec2(noise(m * 1.7), noise(m * 1.7 + 8.0))), lv = hgt * 17.0;
+    float fw = max(fwidth(lv), 0.001), f = abs(fract(lv) - 0.5), major = step(3.5, mod(floor(lv), 4.0) + 0.5 * step(0.0, lv));
+    float line = 1.0 - smoothstep(0.35, 1.25 + 0.5 * major, (0.5 - f) / fw);
+    float fresh = exp(-after / 26.0);
+    vec3 low = colMauve.rgb, high = colCyan.rgb, tone = mix(low, high, smoothstep(0.32, 0.68, hgt));
+    col = over(col, tone * 0.55, trail * in1 * 0.10 * die);
+    col = over(col, mix(tone, vec3(1.0), 0.65 * fresh), line * trail * in1 * (0.45 + 0.35 * major + 0.2 * fresh) * die);
+    float edge = exp(-abs(d0) / (1.1 * scale));
+    col = over(col, mix(tone, vec3(1.0), 0.4 * fresh), edge * step(0.0, behind) * (0.15 + 0.75 * trail) * die);
+    float wide = 1.0 - smoothstep(h.x - 10.0 * scale, h.x + 34.0 * scale, abs(px.x - c.x));
+    float b = abs(behind), bump = 0.75 + 0.5 * noise(vec2(px.x / (9.0 * scale), p * 40.0));
+    col = over(col, high, exp(-b / (9.0 * bump)) * 0.42 * wide * die);
+    col = over(col, mix(high, vec3(1.0), 0.85), exp(-b * b / 1.7) * wide * die);
     fragColor = col * qt_Opacity;
 }

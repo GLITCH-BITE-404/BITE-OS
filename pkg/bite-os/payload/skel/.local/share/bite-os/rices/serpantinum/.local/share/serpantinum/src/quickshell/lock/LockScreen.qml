@@ -350,7 +350,7 @@ FocusScope {
         }
 
         PauseAnimation {
-            duration: BiteStyle.lockLayer ? Math.max(0, BiteStyle.unlockTime - 380) : 0
+            duration: BiteStyle.lockLayer && BiteStyle.unlockFx !== "plain" ? Math.max(0, BiteStyle.unlockTime - 380) : 0
         }
 
         ParallelAnimation {

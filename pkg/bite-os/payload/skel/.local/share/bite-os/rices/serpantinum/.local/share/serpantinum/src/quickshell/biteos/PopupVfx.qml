@@ -11,9 +11,9 @@ Item {
     property string label: ""
     function s(v) { return v * root.sc; }
 
-    readonly property color cRed: "#ff2a6d"
-    readonly property color cCyan: "#00f0ff"
-    readonly property color cNeon: "#39ff14"
+    readonly property color cRed: ThemeBackend.red
+    readonly property color cCyan: ThemeBackend.sapphire
+    readonly property color cNeon: ThemeBackend.green
     readonly property real cx: frame.x + frame.width / 2
     readonly property real cy: frame.y + frame.height / 2
     property real progress: 1.0

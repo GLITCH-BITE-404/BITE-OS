@@ -18,7 +18,7 @@ Loader {
         root.progress = 0;
     }
 
-    active: root.style !== ""
+    active: root.style !== "" && root.style !== "plain"
     visible: root.progress > 0 || root.warming
     opacity: root.progress > 0 ? 1 : 0.004
     sourceComponent: ShaderEffect {

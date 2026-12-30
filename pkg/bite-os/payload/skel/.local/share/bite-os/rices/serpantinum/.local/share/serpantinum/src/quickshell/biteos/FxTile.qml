@@ -308,6 +308,10 @@ Rectangle {
             Item {
                 anchors.fill: parent
                 visible: !box.gone
+                opacity: tile.value === "plain" && layer.unlocking ? 0 : 1
+                scale: tile.value === "plain" && layer.unlocking ? 0.85 : 1
+                Behavior on opacity { enabled: layer.unlocking; NumberAnimation { duration: 380; easing.type: Easing.InCubic } }
+                Behavior on scale { enabled: layer.unlocking; NumberAnimation { duration: 380; easing.type: Easing.InCubic } }
                 Shot { of: "lock"; anchors.fill: parent }
                 DedsecLockLayer { id: layer; visible: tile.ready; style: BiteStyle.lockStyle; preview: true; unlockFx: tile.value; desk: deskShot; sc: 0.34; paused: !tile.playing }
             }

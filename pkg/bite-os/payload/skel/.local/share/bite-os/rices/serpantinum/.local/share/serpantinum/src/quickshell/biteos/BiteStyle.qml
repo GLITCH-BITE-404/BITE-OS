@@ -72,7 +72,7 @@ Singleton {
         root.popupAnim = pick(o.popupAnim, ["default", "drop", "zoom", "flip", "unfold", "swing"]);
         root.notifFx = pick(o.notifFx, ["bite", "slice", "static", "pixel"], "notif");
         root.lockStyle = pick(o.lockStyle, ["dedsec", "matrix"], "lock");
-        root.unlockFx = pick(o.unlockFx, ["unzip", "crt"], "unlock");
+        root.unlockFx = pick(o.unlockFx, ["unzip", "crt", "plain"], "unlock");
         root.calmSaver = o.calmSaver !== false;
         root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"]);
     }

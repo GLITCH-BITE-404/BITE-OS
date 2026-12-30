@@ -5,7 +5,9 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 ## 1.1.48
 
 Changed:
-- The built-in effects are redone: Unzip is an actual zipper, Hex is an energy shield, and Slice, Static, Pixel, Blast, Scan and CRT off all look better
+- The built-in effects are redone: Unzip is an actual zipper, Hex is glass plates, Scan draws a map, Blast throws sparks, and Slice, Static, Pixel and CRT off look better
+- Unlock effect has a Default now, the normal fade of each desktop
+- Popup effects use your theme colors instead of always being cyan
 - Unlocking opens onto your real desktop instead of black
 - Cleaner lock screen: the green hacker text only shows with the Dedsec style now
 

@@ -329,6 +329,20 @@ StyledRect {
             Item {
                 anchors.fill: parent
                 visible: !box.gone
+                opacity: tile.value === "plain" && layer.unlocking ? 0 : 1
+                scale: tile.value === "plain" && layer.unlocking ? 0.85 : 1
+
+                Behavior on opacity {
+                    enabled: layer.unlocking
+
+                    Anim {}
+                }
+
+                Behavior on scale {
+                    enabled: layer.unlocking
+
+                    Anim {}
+                }
 
                 Shot {
                     of: "lock"

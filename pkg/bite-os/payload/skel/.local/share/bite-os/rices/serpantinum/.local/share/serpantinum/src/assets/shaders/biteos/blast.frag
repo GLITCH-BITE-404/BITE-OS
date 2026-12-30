@@ -35,30 +35,36 @@ float box(vec2 p, vec2 c, vec2 h, float r) {
 
 void main() {
     vec2 px = qt_TexCoord0 * itemSize, c = frame.xy + frame.zw * 0.5, h = frame.zw * 0.5;
-    float d0 = box(px, c, h, radius), reach = 140.0 * scale * power;
-    if (d0 < -5.0 * scale || d0 > reach) { fragColor = vec4(0.0); return; }
-    float p = clamp(progress, 0.0, 1.0);
-    vec2 q = px - c, e = clamp(q, -h + radius, h - radius), n = normalize(q - e + 0.0001);
-    float ang = atan(n.y, n.x), s = (e.x * sign(-n.y + 0.0001) + e.y * sign(n.x)) + ang * radius * 5.0;
-    float o = max(d0, 0.0);
+    float d0 = box(px, c, h, radius), reach = 148.0 * scale * power;
+    if (d0 < -6.0 * scale || d0 > reach) { fragColor = vec4(0.0); return; }
+    float p = clamp(progress, 0.0, 1.0), o = max(d0, 0.0);
     vec4 col = vec4(0.0);
-    float sides = clamp(0.5 + 0.5 * s / max(h.x, h.y), 0.0, 1.0);
-    vec3 base = mix(colMauve.rgb, colCyan.rgb, 0.5 + 0.5 * sin(sides * 9.0 + seed));
-    float front = reach * 0.86 * p;
-    float wave = o - front;
-    float ripple = 0.55 * exp(-pow(wave / (5.0 * scale), 2.0)) + 0.35 * exp(-max(-wave, 0.0) / (20.0 * scale)) * step(wave, 0.0);
-    col = over(col, mix(base, vec3(1.0), 0.45), ripple * 0.75 * pow(1.0 - p, 1.5));
-    for (int k = 0; k < 2; k++) {
-        float w = (k == 0 ? 9.0 : 15.0) * scale, x = s / w + float(k) * 37.0, id = floor(x), f = abs(fract(x) - 0.5) * 2.0;
-        float r = hash(id * 1.3 + floor(seed) + float(k) * 11.0);
-        if (r < 0.52) continue;
-        float far = reach * (0.25 + 0.75 * pow((r - 0.52) / 0.48, 1.6));
-        float hd = far * p, len = (26.0 + 84.0 * r) * scale * (1.0 - 0.7 * p);
-        float tail = clamp((o - hd + len) / len, 0.0, 1.0) * step(o, hd);
-        float thin = 1.0 - smoothstep(0.10, 0.55 * (0.35 + 0.65 * tail), f);
-        col = over(col, mix(base, vec3(1.0), 0.25 + 0.75 * tail * tail), tail * tail * thin * (1.0 - p * p));
+    vec2 q = px - c;
+    bool flat2 = abs(q.y) - h.y > abs(q.x) - h.x;
+    float len2 = flat2 ? h.x : h.y, s = flat2 ? q.x : q.y, side = flat2 ? step(0.0, q.y) : 2.0 + step(0.0, q.x);
+    vec2 nrm = flat2 ? vec2(0.0, sign(q.y)) : vec2(sign(q.x), 0.0), tng = flat2 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    float lane = 24.0 * scale, base = floor(s / lane);
+    for (int i = -4; i <= 4; i++) for (int k = 0; k < 2; k++) {
+        float id = base + float(i), r = hash(id * 1.9 + side * 17.0 + float(k) * 53.0 + floor(seed));
+        if (abs((id + 0.5) * lane) > len2 || r < 0.25) continue;
+        float r2 = hash(id * 5.3 + side * 7.0 + float(k) * 29.0 + floor(seed)), r3 = hash(id * 3.7 + side * 3.0 + float(k) * 71.0 + floor(seed));
+        vec2 from = c + nrm * (flat2 ? h.y : h.x) + tng * (id + r2) * lane;
+        vec2 vel = nrm * (35.0 + 150.0 * r * r) + tng * (r3 - 0.5) * 95.0;
+        float age = p * (0.75 + 0.25 * r3), a0 = max(age - 0.10 - 0.05 * r, 0.0);
+        vec2 fall = vec2(0.0, 78.0);
+        vec2 b = from + (vel * age + fall * age * age) * scale * power, a = from + (vel * a0 + fall * a0 * a0) * scale * power;
+        vec2 ba = b - a, pa = px - a;
+        float u = clamp(dot(pa, ba) / max(dot(ba, ba), 0.01), 0.0, 1.0), d = length(pa - ba * u) / scale;
+        float cool = clamp(1.0 - age * (1.0 + 0.5 * r2), 0.0, 1.0), w = (0.6 + 1.3 * r2) * (0.25 + 0.75 * u);
+        float body = (1.0 - smoothstep(w, w + 1.1, d)) * u * smoothstep(0.0, 0.25, cool);
+        vec3 hot = mix(mix(colMauve.rgb, colCyan.rgb, r3), vec3(1.0), clamp(cool * 1.5 - 0.45, 0.0, 1.0) * u);
+        col = over(col, hot, exp(-d / 5.0) * u * cool * 0.32);
+        col = over(col, hot, body);
     }
-    float rim = exp(-abs(d0) / (1.6 * scale)) + 0.5 * exp(-o / (11.0 * scale));
-    col = over(col, mix(base, vec3(1.0), 0.7 * (1.0 - p)), rim * pow(1.0 - p, 1.3));
-    fragColor = col * qt_Opacity;
+    float n = fbm(px / (44.0 * scale) + seed - vec2(0.0, -p * 0.8));
+    float dust = smoothstep(0.42, 0.72, n) * exp(-o / (10.0 + 60.0 * p) / scale) * smoothstep(0.0, 0.10, p) * pow(1.0 - p, 1.4);
+    col = over(col, mix(vec3(0.55), colMauve.rgb, 0.45) * (0.45 + 0.8 * n), dust * 0.50 * (1.0 - col.a));
+    float flash = pow(1.0 - p, 5.0);
+    col = over(col, mix(colMauve.rgb, vec3(1.0), 0.65), (exp(-abs(d0) / (2.0 * scale)) + 0.45 * exp(-o / (16.0 * scale))) * flash);
+    fragColor = col * qt_Opacity * smoothstep(-6.0 * scale, -1.0 * scale, d0) * (1.0 - smoothstep(reach * 0.88, reach, d0));
 }
