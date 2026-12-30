@@ -396,6 +396,15 @@ ShellOverlayWindow {
     Timer { id: bitePopupVfxDelay; interval: 110; property real strength: 1.0; onTriggered: bitePopupVfx.fire(strength) }
     PopupMotion { id: bitePopupMotion; sc: masterWindow.globalUiScale || 1.0 }
     Connections {
+        target: BiteStyle
+        function onShowPopup() {
+            if (!masterWindow.isVisible) return;
+            bitePopupMotion.open();
+            bitePopupVfxDelay.strength = 1.0;
+            bitePopupVfxDelay.restart();
+        }
+    }
+    Connections {
         target: masterWindow
         function onIsVisibleChanged() {
             if (masterWindow.isVisible) { bitePopupMotion.open(); bitePopupVfxDelay.strength = 1.0; bitePopupVfxDelay.restart(); }

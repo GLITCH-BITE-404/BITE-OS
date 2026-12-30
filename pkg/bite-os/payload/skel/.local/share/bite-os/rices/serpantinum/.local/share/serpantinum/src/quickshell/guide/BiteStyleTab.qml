@@ -74,52 +74,73 @@ Item {
 
         StyleChoice {
             rootObj: styleTabRoot.rootObj
-            label: "Popup effect"
-            options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }]
-            current: BiteStyle.popupFx
-            onPicked: (v) => BiteStyle.save("popupFx", v)
+            label: "Speed"
+            options: [{ value: "slow", text: "Slow" }, { value: "normal", text: "Normal" }, { value: "fast", text: "Fast" }]
+            current: BiteStyle.fxSpeed
+            onPicked: (v) => BiteStyle.save("fxSpeed", v)
         }
-        Hint { font.pixelSize: rootObj.s(11); text: "Blast: outline and slivers explode outward. Scan: a neon bar sweeps through. Hex: hex code bursts from the centre." }
-
-        StyleChoice {
-            rootObj: styleTabRoot.rootObj
-            label: "Popup animation"
-            options: [{ value: "default", text: "Default" }, { value: "drop", text: "Drop" }, { value: "zoom", text: "Zoom" },
-                      { value: "flip", text: "Flip" }, { value: "unfold", text: "Unfold" }, { value: "swing", text: "Swing" }]
-            current: BiteStyle.popupAnim
-            onPicked: (v) => BiteStyle.save("popupAnim", v)
+        Hint {
+            font.pixelSize: rootObj.s(11)
+            text: BiteStyle.glitchOn ? "For the popups and notifications. Hover a picture to see it move, Show me plays it for real." : "Intensity is off, so popups and notifications don't play anything."
         }
-        Hint { font.pixelSize: rootObj.s(11); text: "How popups move when they open. Drop: falls in and bounces. Zoom: elastic punch from small. Flip: swings down off its top edge. Unfold: opens out of a line. Swing: swings in at an angle." }
 
-        StyleChoice {
+        FxRow {
             rootObj: styleTabRoot.rootObj
+            kind: "notif"
             label: "Notifications"
+            hint: "sends you a test one"
             options: [{ value: "bite", text: "Bite" }, { value: "slice", text: "Slice" }, { value: "static", text: "Static" }, { value: "pixel", text: "Pixel" }]
             current: BiteStyle.notifFx
             onPicked: (v) => BiteStyle.save("notifFx", v)
+            onShown: Quickshell.execDetached(["notify-send", "-a", "BITE-OS", "BITE-OS", "This is how your notifications come in"])
         }
-        Hint { font.pixelSize: rootObj.s(11); text: "Bite: jaws slam shut. Slice: strips slide in from both sides. Static: TV static tunes into the card. Pixel: it builds from chunky blocks." }
 
-        StyleChoice {
+        FxRow {
             rootObj: styleTabRoot.rootObj
+            kind: "popupFx"
+            label: "Popup effect"
+            hint: "plays on this window"
+            options: [{ value: "blast", text: "Blast" }, { value: "scan", text: "Scan" }, { value: "hex", text: "Hex" }]
+            current: BiteStyle.popupFx
+            onPicked: (v) => BiteStyle.save("popupFx", v)
+            onShown: BiteStyle.showPopup()
+        }
+
+        FxRow {
+            rootObj: styleTabRoot.rootObj
+            kind: "popupAnim"
+            label: "Popup animation"
+            hint: "how popups open"
+            options: [{ value: "default", text: "Default" }, { value: "drop", text: "Drop" }, { value: "zoom", text: "Zoom" }, { value: "flip", text: "Flip" }, { value: "unfold", text: "Unfold" }, { value: "swing", text: "Swing" }]
+            current: BiteStyle.popupAnim
+            onPicked: (v) => BiteStyle.save("popupAnim", v)
+            onShown: BiteStyle.showPopup()
+        }
+
+        FxRow {
+            rootObj: styleTabRoot.rootObj
+            kind: "lock"
             label: "Lock screen"
+            hint: "shows it for a moment, without locking"
             options: [{ value: "plain", text: "Plain" }, { value: "dedsec", text: "Dedsec" }, { value: "matrix", text: "Matrix" }]
             current: BiteStyle.lockLayer ? BiteStyle.lockStyle : "plain"
             onPicked: (v) => {
                 BiteStyle.save("lockLayer", v !== "plain");
                 if (v !== "plain") BiteStyle.save("lockStyle", v);
             }
+            onShown: BiteStyle.showLock()
         }
-        Hint { font.pixelSize: rootObj.s(11); text: "Dedsec: HUD and hex streams on the edges. Matrix: rain across the whole screen. Both glitch the clock." }
 
-        StyleChoice {
+        FxRow {
             rootObj: styleTabRoot.rootObj
+            kind: "unlock"
             label: "Unlock"
+            hint: "needs the Dedsec or Matrix lock screen"
             options: [{ value: "unzip", text: "Unzip" }, { value: "crt", text: "CRT off" }]
             current: BiteStyle.unlockFx
             onPicked: (v) => BiteStyle.save("unlockFx", v)
+            onShown: BiteStyle.showLock()
         }
-        Hint { font.pixelSize: rootObj.s(11); text: "Unzip: the screen tears open from the middle while the HUD decrypts. CRT off: it collapses to a line, then a dot." }
     }
     }
 }

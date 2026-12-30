@@ -43,7 +43,7 @@ Item {
     SequentialAnimation {
         id: enterAnim
         PauseAnimation { duration: 60 }
-        NumberAnimation { target: root; property: "gap"; to: 0; duration: root.slam; easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "gap"; to: 0; duration: root.slam * BiteStyle.pace; easing.type: Easing.InQuad }
         ScriptAction { script: glitch.burst(1.0, 0) }
         NumberAnimation { target: root; property: "gap"; to: 0.06; duration: 70; easing.type: Easing.OutQuad }
         NumberAnimation { target: root; property: "gap"; to: 0; duration: 110; easing.type: Easing.InQuad }
@@ -53,13 +53,13 @@ Item {
         id: leaveAnim
         ScriptAction { script: glitch.burst(1.0, 0) }
         PauseAnimation { duration: 140 }
-        NumberAnimation { target: root; property: "gap"; to: 1.0; duration: 300; easing.type: Easing.InBack }
+        NumberAnimation { target: root; property: "gap"; to: 1.0; duration: 300 * BiteStyle.pace; easing.type: Easing.InBack }
         ScriptAction { script: root.finish() }
     }
 
     SequentialAnimation {
         id: enterSmooth
-        NumberAnimation { target: root; property: "gap"; to: 0; duration: BiteStyle.glitchLoud ? 640 : 520; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "gap"; to: 0; duration: (BiteStyle.glitchLoud ? 640 : 520) * BiteStyle.pace; easing.type: Easing.OutCubic }
         ScriptAction { script: glitch.burst(0.6, 0) }
     }
 
@@ -67,7 +67,7 @@ Item {
         id: leaveSmooth
         ScriptAction { script: glitch.burst(0.8, 0) }
         PauseAnimation { duration: 90 }
-        NumberAnimation { target: root; property: "gap"; to: 1.0; duration: 370; easing.type: Easing.InCubic }
+        NumberAnimation { target: root; property: "gap"; to: 1.0; duration: 370 * BiteStyle.pace; easing.type: Easing.InCubic }
         ScriptAction { script: root.finish() }
     }
 

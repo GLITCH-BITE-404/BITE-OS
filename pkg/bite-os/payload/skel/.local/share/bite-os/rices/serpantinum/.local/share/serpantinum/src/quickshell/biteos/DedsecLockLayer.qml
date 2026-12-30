@@ -11,6 +11,10 @@ Item {
 
     property bool failed: false
     property bool unlocking: false
+    property string style: BiteStyle.lockStyle
+    property string unlockFx: BiteStyle.unlockFx
+    property bool paused: false
+    property bool preview: false
     property Item clockTarget: null
     property real sc: 1.0
     function s(v) { return Math.round(v * root.sc); }
@@ -30,7 +34,7 @@ Item {
         delegate: Column {
             id: stream
             required property int index
-            visible: BiteStyle.lockStyle === "dedsec"
+            visible: root.style === "dedsec"
             x: index === 0 ? root.s(28) : root.width - width - root.s(28)
             y: root.s(70)
             spacing: root.s(2)
@@ -52,7 +56,7 @@ Item {
             Timer {
                 interval: root.granting ? 30 : 140
                 repeat: true
-                running: root.visible && stream.visible
+                running: root.visible && stream.visible && !root.paused
                 triggeredOnStart: true
                 onTriggered: {
                     let max = Math.floor((root.height - root.s(140)) / root.s(15));
@@ -68,11 +72,11 @@ Item {
     Item {
         id: rain
         anchors.fill: parent
-        visible: BiteStyle.lockStyle === "matrix"
-        opacity: 0.32
+        visible: root.style === "matrix"
+        opacity: root.preview ? 0.8 : 0.32
         readonly property real colW: root.s(20)
         readonly property real lineH: root.s(20)
-        readonly property int cols: Math.ceil(width / colW)
+        readonly property int cols: Math.max(0, Math.ceil(width / colW))
         readonly property string glyphs: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEF"
         function rnd() { return glyphs[Math.floor(Math.random() * glyphs.length)]; }
         Repeater {
@@ -82,7 +86,7 @@ Item {
                 required property int index
                 x: index * rain.colW
                 width: rain.colW; height: rain.height
-                property real head: -Math.random() * rain.height
+                property real head: (root.preview ? 1 : -1) * Math.random() * rain.height
                 property real speed: root.s(5 + Math.random() * 9)
                 property int len: 8 + Math.floor(Math.random() * 16)
                 property string trail: ""
@@ -110,7 +114,7 @@ Item {
                 }
                 Timer {
                     interval: 60; repeat: true
-                    running: rain.visible && root.visible
+                    running: rain.visible && root.visible && !root.paused
                     onTriggered: {
                         col.head += col.speed;
                         if (col.head - col.len * rain.lineH > rain.height) {
@@ -164,7 +168,7 @@ Item {
     }
 
     QtObject { id: blink; property bool on: true }
-    Timer { interval: 530; repeat: true; running: root.visible; onTriggered: blink.on = !blink.on }
+    Timer { interval: 530; repeat: true; running: root.visible && !root.paused; onTriggered: blink.on = !blink.on }
 
     Hud {
         id: hudTopLeft
@@ -214,7 +218,7 @@ Item {
             from: -root.s(90); to: root.height
             duration: 5200
             loops: Animation.Infinite
-            running: root.visible
+            running: root.visible && !root.paused
         }
     }
 
@@ -345,7 +349,7 @@ Item {
 
     onUnlockingChanged: {
         if (unlocking && visible) {
-            if (BiteStyle.unlockFx === "crt") { clockGlitch.burst(1.0, 0); crtAnim.restart(); }
+            if (root.unlockFx === "crt") { clockGlitch.burst(1.0, 0); crtAnim.restart(); }
             else grantAnim.restart();
         } else if (!unlocking) { grantAnim.stop(); crtAnim.stop(); granting = false; zip = 0; crt = 0; }
     }

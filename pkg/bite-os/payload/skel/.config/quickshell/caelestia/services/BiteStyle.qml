@@ -11,6 +11,8 @@ Singleton {
     property string glitch: "subtle"
     property string lockStyle: "matrix"
     property string unlockFx: "unzip"
+    property string notifFx: "glitch"
+    property string fxSpeed: "normal"
     property bool holdPower: true
     property bool hacker: false
     property string hackShow: "popups"
@@ -21,12 +23,17 @@ Singleton {
     property string hackGlass: "bit"
     property string hackIntro: "full"
 
+    property Item preview: null
+
+    signal showLock
     signal hackCover
     signal hackBite
     signal hackOff
 
     readonly property bool calm: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool glitchOn: glitch !== "off"
+    readonly property bool glitchLoud: glitch === "loud"
+    readonly property real pace: fxSpeed === "slow" ? 1.7 : fxSpeed === "fast" ? 0.65 : 1.0
     readonly property real glitchPeak: glitch === "loud" ? 1.0 : 0.6
     readonly property int glitchDuration: glitch === "loud" ? 380 : 240
     readonly property string shaderDir: Quickshell.shellPath("assets/shaders/biteos")
@@ -46,6 +53,8 @@ Singleton {
         root.glitch = pick(o.glitch, ["subtle", "loud", "off"]);
         root.lockStyle = pick(o.lockStyle, ["matrix", "dedsec", "plain"]);
         root.unlockFx = pick(o.unlockFx, ["unzip", "crt"]);
+        root.notifFx = pick(o.notifFx, ["glitch", "bite", "slice", "static", "pixel"]);
+        root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"]);
         root.holdPower = o.holdPower !== false;
         root.hackShow = pick(o.hackShow, ["popups", "terminals", "off"]);
         root.hackColor = pick(o.hackColor, ["yellow", "red", "green", "blue", "pink", "white", "mix", "theme"]);
@@ -66,6 +75,8 @@ Singleton {
             glitch: root.glitch,
             lockStyle: root.lockStyle,
             unlockFx: root.unlockFx,
+            notifFx: root.notifFx,
+            fxSpeed: root.fxSpeed,
             holdPower: root.holdPower,
             hackShow: root.hackShow,
             hackColor: root.hackColor,

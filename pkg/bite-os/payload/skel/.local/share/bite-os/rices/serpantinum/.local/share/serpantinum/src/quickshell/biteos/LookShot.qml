@@ -11,12 +11,15 @@ Scope {
 
     property bool open: false
     property string kind: "lock"
+    property bool leaving: false
     readonly property var safe: ["clock", "user", "avatar", "lockstatus", "password", "keyboard", "battery", "fingerprint",
         "widget:clock", "widget:cpu", "widget:ram", "widget:temp", "widget:disk", "widget:battery"]
 
     IpcHandler {
         target: "lookShot"
         function pose(kind: string): void {
+            demo.stop();
+            root.leaving = false;
             root.kind = kind === "login" ? "login" : "lock";
             root.open = true;
             closer.restart();
@@ -67,6 +70,26 @@ Scope {
             CommunityPresets.applyLockscreen(o.lockscreen);
         });
         CommunityPresets.runStaged(stages);
+    }
+
+    Connections {
+        target: BiteStyle
+        function onShowLock() {
+            root.kind = "lock";
+            root.leaving = false;
+            root.open = true;
+            closer.restart();
+            demo.restart();
+        }
+    }
+
+    SequentialAnimation {
+        id: demo
+        PauseAnimation { duration: 2400 }
+        PropertyAction { target: root; property: "leaving"; value: true }
+        PauseAnimation { duration: 640 }
+        PropertyAction { target: root; property: "open"; value: false }
+        PropertyAction { target: root; property: "leaving"; value: false }
     }
 
     Timer {
@@ -201,7 +224,7 @@ Scope {
                 }
             }
 
-            DedsecLockLayer {}
+            DedsecLockLayer { unlocking: root.leaving }
         }
     }
 }

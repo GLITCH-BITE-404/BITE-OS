@@ -36,7 +36,7 @@ Item {
         id: burstAnim
         target: root; property: "progress"
         from: 0; to: 1
-        duration: (root.activeStyle === "blast" ? 480 : 700) * (BiteStyle.glitchLoud ? 1.3 : 1.0)
+        duration: (root.activeStyle === "blast" ? 480 : 700) * (BiteStyle.glitchLoud ? 1.3 : 1.0) * BiteStyle.pace
         easing.type: Easing.OutCubic
     }
     Timer {

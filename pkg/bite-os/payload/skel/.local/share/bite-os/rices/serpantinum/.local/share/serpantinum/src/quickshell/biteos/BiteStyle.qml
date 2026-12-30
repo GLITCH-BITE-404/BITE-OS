@@ -16,6 +16,13 @@ Singleton {
     property string lockStyle: "dedsec"
     property string unlockFx: "unzip"
     property bool calmSaver: true
+    property string fxSpeed: "normal"
+
+    property Item preview: null
+    signal showPopup
+    signal showLock
+
+    readonly property real pace: fxSpeed === "slow" ? 1.7 : fxSpeed === "fast" ? 0.65 : 1.0
     readonly property bool powerSaver: PowerProfiles.profile === PowerProfile.PowerSaver
     readonly property bool calm: calmSaver && powerSaver
 
@@ -56,12 +63,13 @@ Singleton {
         root.lockStyle = o.lockStyle === "matrix" ? "matrix" : "dedsec";
         root.unlockFx = o.unlockFx === "crt" ? "crt" : "unzip";
         root.calmSaver = o.calmSaver !== false;
+        root.fxSpeed = ["slow", "fast"].indexOf(o.fxSpeed) >= 0 ? o.fxSpeed : "normal";
     }
 
     function save(key, value) {
         let o = { glitch: root.glitch, lockLayer: root.lockLayer,
                   popupFx: root.popupFx, popupAnim: root.popupAnim, notifFx: root.notifFx,
-                  lockStyle: root.lockStyle, unlockFx: root.unlockFx, calmSaver: root.calmSaver };
+                  lockStyle: root.lockStyle, unlockFx: root.unlockFx, calmSaver: root.calmSaver, fxSpeed: root.fxSpeed };
         o[key] = value;
         root[key] = value;
         let json = JSON.stringify(o, null, 2);

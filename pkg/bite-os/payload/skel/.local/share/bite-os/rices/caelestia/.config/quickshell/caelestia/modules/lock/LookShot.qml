@@ -17,6 +17,8 @@ Scope {
 
     required property Pam pam
     property bool open: false
+    property bool demoing: false
+    property bool leaving: false
 
     component Panel: StyledRect {
         property alias icon: glyph.text
@@ -39,6 +41,9 @@ Scope {
 
     IpcHandler {
         function pose(kind: string): void {
+            demo.stop();
+            root.demoing = false;
+            root.leaving = false;
             root.open = true;
             closer.restart();
         }
@@ -48,6 +53,39 @@ Scope {
         }
 
         target: "lookShot"
+    }
+
+    Connections {
+        function onShowLock(): void {
+            root.leaving = false;
+            root.demoing = true;
+            root.open = true;
+            closer.restart();
+            demo.restart();
+        }
+
+        target: BiteStyle
+    }
+
+    SequentialAnimation {
+        id: demo
+
+        PauseAnimation {
+            duration: 2400
+        }
+        PropertyAction {
+            target: root
+            property: "leaving"
+            value: true
+        }
+        PauseAnimation {
+            duration: 640
+        }
+        PropertyAction {
+            target: root
+            properties: "open,leaving,demoing"
+            value: false
+        }
     }
 
     Timer {
@@ -208,6 +246,14 @@ Scope {
                             icon: "notifications"
                         }
                     }
+                }
+            }
+
+            Loader {
+                anchors.fill: parent
+                active: root.demoing
+                sourceComponent: LockLayer {
+                    unlocking: root.leaving
                 }
             }
         }

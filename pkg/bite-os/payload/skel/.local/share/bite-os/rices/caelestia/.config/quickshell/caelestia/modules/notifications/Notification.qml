@@ -32,7 +32,7 @@ StyledRect {
     Component.onCompleted: {
         x = 0;
         modelData.lock(this);
-        glitch.burst(0.8, 160);
+        glitch.enter();
     }
     Component.onDestruction: modelData.unlock(this)
 
@@ -45,8 +45,10 @@ StyledRect {
     layer.enabled: glitch.active
     layer.effect: glitch.effect
 
-    GlitchBurst {
+    BiteNotifFx {
         id: glitch
+
+        edgeColor: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3error : Colours.palette.m3primary
     }
 
     MouseArea {

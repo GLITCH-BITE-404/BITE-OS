@@ -18,7 +18,7 @@ Item {
         openAnim.easing.type = ({ drop: Easing.OutBack, zoom: Easing.OutBack, flip: Easing.OutBack,
                                    unfold: Easing.OutExpo, swing: Easing.OutBack })[root.activeStyle] || Easing.OutCubic;
         openAnim.easing.overshoot = ({ drop: 1.4, zoom: 2.2, flip: 1.2, swing: 1.6 })[root.activeStyle] || 1.0;
-        openAnim.duration = ({ drop: 460, zoom: 420, flip: 520, unfold: 380, swing: 520 })[root.activeStyle] || 400;
+        openAnim.duration = (({ drop: 460, zoom: 420, flip: 520, unfold: 380, swing: 520 })[root.activeStyle] || 400) * BiteStyle.pace;
         openAnim.restart();
     }
     function close() {
