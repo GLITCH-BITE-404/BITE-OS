@@ -87,7 +87,7 @@ StyledRect {
             if (frameTime > 0.1 && ran < 1 && again < 2) {
                 again++;
                 rewind();
-            } else if (ran > 1.7 * Math.max(1, BiteStyle.pace)) {
+            } else if (ran > (tile.kind === "unlock" ? 2.6 : 1.7) * Math.max(1, BiteStyle.pace)) {
                 if (hover.hovered)
                     hold();
                 else
@@ -306,7 +306,7 @@ StyledRect {
                     value: true
                 }
                 PauseAnimation {
-                    duration: BiteStyle.unlockTime
+                    duration: BiteStyle.unlockTimeOf(tile.value)
                 }
                 PropertyAction {
                     target: box

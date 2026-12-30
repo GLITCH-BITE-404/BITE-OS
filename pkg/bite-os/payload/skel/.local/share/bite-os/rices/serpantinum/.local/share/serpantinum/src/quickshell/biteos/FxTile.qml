@@ -94,7 +94,7 @@ Rectangle {
             if (frameTime > 0.1 && ran < 1.0 && again < 2) {
                 again++;
                 rewind();
-            } else if (ran > 1.7 * Math.max(1, BiteStyle.pace)) {
+            } else if (ran > (tile.kind === "unlock" ? 2.6 : 1.7) * Math.max(1, BiteStyle.pace)) {
                 if (mouse.containsMouse) hold();
                 else tile.stop();
             }
@@ -300,7 +300,7 @@ Rectangle {
                 id: seq
                 PauseAnimation { duration: 200 }
                 PropertyAction { target: layer; property: "unlocking"; value: true }
-                PauseAnimation { duration: BiteStyle.unlockTime }
+                PauseAnimation { duration: BiteStyle.unlockTimeOf(tile.value) }
                 PropertyAction { target: box; property: "gone"; value: true }
                 PropertyAction { target: layer; property: "unlocking"; value: false }
             }

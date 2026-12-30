@@ -38,11 +38,15 @@ Singleton {
     readonly property bool glitchOn: glitch !== "off"
     readonly property bool glitchLoud: glitch === "loud"
     readonly property real pace: fxSpeed === "slow" ? 1.7 : fxSpeed === "fast" ? 0.65 : 1.0
-    readonly property int unlockTime: 900 * pace
+    readonly property int unlockTime: unlockTimeOf(unlockFx)
     readonly property real glitchPeak: glitch === "loud" ? 1.0 : 0.6
     readonly property int glitchDuration: glitch === "loud" ? 380 : 240
     readonly property string shaderDir: Quickshell.shellPath("assets/shaders/biteos")
     readonly property string configPath: Quickshell.env("HOME") + "/.config/caelestia/bite-style.json"
+
+    function unlockTimeOf(style: string): int {
+        return (style === "jaws" ? 1800 : 900) * root.pace;
+    }
 
     function rollUnlock(last: string): string {
         const all = ["shatter", "crt"].concat(root.extras("unlock").map(e => e.value)).filter(v => v !== last);

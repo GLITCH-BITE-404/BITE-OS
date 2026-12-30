@@ -78,6 +78,6 @@ Loader {
         property: "progress"
         from: 0
         to: 1
-        duration: BiteStyle.unlockTime
+        duration: BiteStyle.unlockTimeOf(root.style)
     }
 }
