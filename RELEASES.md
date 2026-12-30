@@ -2,7 +2,7 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.48
+## 1.1.48 (20261230)
 
 Changed:
 - The built-in effects are redone: Hex is glass plates, Scan draws a map, Blast throws sparks, and Slice, Static, Pixel and CRT off look better
@@ -10,6 +10,7 @@ Changed:
 - Unlock effect has a Default now, the normal fade of each desktop, and a Random button that picks another one every time
 - Popup effects use your theme colors instead of always being cyan
 - Unlocking opens onto your real desktop instead of black
+- `bitefx` 1.1 is out too: the Bite unlock rips your lock screen apart like cloth, and most of the other effects are redone
 - Cleaner lock screen: the green hacker text only shows with the Dedsec style now
 
 Fixed:
