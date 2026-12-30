@@ -2,11 +2,12 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.44 (20261228)
+## 1.1.44 (20261230)
 
 Fixed:
 - `SUPER+L` and closing the lid on serpantinum could do nothing if the shell's lock screen got stuck. It checks that the screen really locked now, and uses the backup lock screen if it didn't
 - `SUPER+U` could copy files from other packages into your home, like the CachyOS welcome app opening on every login. It only touches BITE-OS files now. If you still see that window, turn off its autostart switch or delete `~/.config/autostart/cachyos-hello.desktop`
+- New installs started with serpantinum in Hebrew and with Russian and Hebrew keyboards. It follows your system language now and starts with the US layout, add more in the settings
 
 ## 1.1.43 (20261228)
 

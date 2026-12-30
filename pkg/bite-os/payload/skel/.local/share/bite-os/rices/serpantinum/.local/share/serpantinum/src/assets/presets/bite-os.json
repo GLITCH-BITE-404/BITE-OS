@@ -53,7 +53,7 @@
   },
   "settings": {
     "general": {
-      "language": "he",
+      "language": "",
       "muteSfx": false,
       "weatherInterval": 15,
       "weatherUnit": "metric",

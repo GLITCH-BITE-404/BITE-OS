@@ -16,9 +16,9 @@ My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way t
 
 </div>
 
-## Latest: 1.1.40 (20261227)
+## Latest: 1.1.44 (20261230)
 
-Hyprland 0.57 stopped reading `hyprland.conf`, which broke every rice out there including this one. BITE-OS works on it since 1.1.38, without touching your config files. It also restarts the shell if it crashes and repairs a missing kernel on new installs. Full list is in [RELEASES.md](RELEASES.md).
+`SUPER+B` on caelestia is a hacker mode now, you can share your whole look or download someone else's from a link, and `SUPER+L` checks that the screen really locked. Full list is in [RELEASES.md](RELEASES.md).
 
 If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [Updating](#updating).
 
@@ -26,9 +26,9 @@ If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [
 
 | caelestia | serpantinum |
 |:---:|:---:|
-| ![caelestia desktop](assets/screenshots/desktop-caelestia.png) | ![serpantinum desktop](assets/screenshots/desktop-serpantinum.png) |
-| ![dashboard](assets/screenshots/smth.png) | ![splash](assets/screenshots/bite-os-splash.png) |
-| ![updater](assets/screenshots/updater.png) | ![wallpaper picker](assets/screenshots/wallpaper-picker.png) |
+| ![caelestia settings](assets/screenshots/desktop-caelestia.png) | ![serpantinum with the Share page open](assets/screenshots/desktop-serpantinum.png) |
+| ![hacker mode](assets/screenshots/hacker-mode.png) | ![matrix lock screen](assets/screenshots/lock-matrix.png) |
+| hacker mode, `SUPER+B` on caelestia | the Matrix lock screen |
 
 ## What's in it
 
@@ -37,6 +37,7 @@ It started as me bricking my install and rebuilding it from a TTY (long story, i
 - **Two desktops.** caelestia and serpantinum, both fully set up. `SUPER+ESC` swaps between them. It backs up your config before every swap, and if the new one doesn't come up in 30 seconds it switches back on its own.
 - **Rice menu.** Type `rice` or open My Rice from the launcher. Save your desktop, go back to your last save, or switch.
 - **Share your look.** The same menu makes one file with your whole look: wallpaper, colours, bar, widgets, lock screen, terminal. Someone else downloads it from a link or drops it in Downloads, picks the parts they want, and can undo it. It has no scripts in it, so it can't run anything on their PC.
+- **Hacker mode.** `SUPER+B` on caelestia: a TTY login, the jaws bite the screen, then terminals doing random stuff over a DedSec wallpaper. Pick the colours, cursor and animations in the settings.
 - **Self repair.** A check runs at login and rebuilds the config from the vault if it's wiped or broken.
 - **`SUPER+U` updates everything** (kernel, apps, AUR, the rice) and puts the BITE-OS branding back after, so it doesn't turn back into plain CachyOS. Rice files you edited yourself are left alone.
 - **BITE-OS Style** in the settings of both desktops: Dedsec and Matrix lock screens and glitchy menus, plus popup effects and notifications that bite onto the screen in serpantinum. All shaders, nothing runs when it's idle.
