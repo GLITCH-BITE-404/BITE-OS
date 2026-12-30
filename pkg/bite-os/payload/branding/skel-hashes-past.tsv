@@ -3980,6 +3980,8 @@ ccd55cda7ad2db98017eb27913ad548df93fe07a	.local/share/bite-os/rices/serpantinum/
 cce5f7f0effc17f3bf932ca28287f1b4cbc36e3d	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/assets/languages/ar.json
 cd1622999647ae63d4d001e00508441005c37639	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/image/ImageFaceBase.qml
 cd283b1f9d5460682b87976bbf06697e9ece2dcb	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/scripts/config.sh
+cd3d1bf154a401a73774708c89f1de40736a41dc	.config/quickshell/caelestia/modules/lock/LockSurface.qml
+cd3d1bf154a401a73774708c89f1de40736a41dc	.local/share/bite-os/rices/caelestia/.config/quickshell/caelestia/modules/lock/LockSurface.qml
 cd4cd6756abe8c04a56fc70035737cf469dc9bd3	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/quickshell/widgets/faces/qmldir
 cd57a8b95d6d1de42ed8ae15fa6c449ed7c9863c	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/src/version.txt
 cd57a8b95d6d1de42ed8ae15fa6c449ed7c9863c	.local/share/bite-os/rices/serpantinum/.local/share/serpantinum/version.txt

@@ -2,7 +2,7 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.47
+## 1.1.48
 
 Changed:
 - The built-in effects are redone: Unzip is an actual zipper, Hex is an energy shield, and Slice, Static, Pixel, Blast, Scan and CRT off all look better
@@ -11,6 +11,11 @@ Changed:
 
 Fixed:
 - Upgrading `bitefx` made its effects disappear until you logged back in
+
+## 1.1.47 (20261230)
+
+Fixed:
+- caelestia: open windows could be read behind the lock screen, they are blurred again
 
 ## 1.1.46 (20261230)
 
