@@ -14,7 +14,9 @@ Singleton {
     property string popupAnim: "default"
     property string notifFx: "bite"
     property string lockStyle: "dedsec"
-    property string unlockFx: "unzip"
+    property string unlockSet: "shatter"
+    property string unlockRoll: "shatter"
+    readonly property string unlockFx: unlockSet === "random" ? unlockRoll : unlockSet
     property bool calmSaver: true
     property string fxSpeed: "normal"
 
@@ -55,6 +57,15 @@ Singleton {
         return false;
     }
 
+    function rollUnlock(last) {
+        const all = ["shatter", "crt"].concat(root.extras("unlock").map(e => e.value)).filter(v => v !== last);
+        return all[Math.floor(Math.random() * all.length)];
+    }
+
+    function reroll() {
+        root.unlockRoll = root.rollUnlock(root.unlockRoll);
+    }
+
     function pick(value, core, kind) {
         return core.indexOf(value) >= 0 || (kind && root.packed(kind, value)) ? value : core[0];
     }
@@ -72,7 +83,9 @@ Singleton {
         root.popupAnim = pick(o.popupAnim, ["default", "drop", "zoom", "flip", "unfold", "swing"]);
         root.notifFx = pick(o.notifFx, ["bite", "slice", "static", "pixel"], "notif");
         root.lockStyle = pick(o.lockStyle, ["dedsec", "matrix"], "lock");
-        root.unlockFx = pick(o.unlockFx, ["unzip", "crt", "plain"], "unlock");
+        root.unlockSet = pick(o.unlockFx, ["shatter", "crt", "plain", "random"], "unlock");
+        if (root.unlockRoll !== "shatter" && root.unlockRoll !== "crt" && !root.packed("unlock", root.unlockRoll))
+            root.unlockRoll = "shatter";
         root.calmSaver = o.calmSaver !== false;
         root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"]);
     }
@@ -80,7 +93,7 @@ Singleton {
     function save(key, value) {
         const o = Object.assign({ glitch: root.glitch, lockLayer: root.lockLayer,
                   popupFx: root.popupFx, popupAnim: root.popupAnim, notifFx: root.notifFx,
-                  lockStyle: root.lockStyle, unlockFx: root.unlockFx, calmSaver: root.calmSaver, fxSpeed: root.fxSpeed }, root.raw);
+                  lockStyle: root.lockStyle, unlockFx: root.unlockSet, calmSaver: root.calmSaver, fxSpeed: root.fxSpeed }, root.raw);
         o[key] = value;
         root.raw = o;
         root.apply();

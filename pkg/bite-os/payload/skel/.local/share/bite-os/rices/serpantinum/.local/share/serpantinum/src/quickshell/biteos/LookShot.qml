@@ -71,6 +71,7 @@ Scope {
     Connections {
         target: BiteStyle
         function onShowLock() {
+            BiteStyle.reroll();
             root.kind = "lock";
             root.leaving = false;
             root.open = true;

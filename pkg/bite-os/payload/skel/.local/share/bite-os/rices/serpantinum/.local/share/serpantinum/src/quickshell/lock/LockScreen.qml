@@ -506,6 +506,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        BiteStyle.reroll();
         lockScreenRoot.updateForecastData();
         lockScreenRoot.restoreFocus();
         if (freezeWallpaperView.status === Image.Ready) {

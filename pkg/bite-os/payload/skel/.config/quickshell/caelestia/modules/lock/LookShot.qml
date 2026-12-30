@@ -36,6 +36,7 @@ Scope {
 
     Connections {
         function onShowLock(): void {
+            BiteStyle.reroll();
             root.leaving = false;
             root.demoing = true;
             root.open = true;

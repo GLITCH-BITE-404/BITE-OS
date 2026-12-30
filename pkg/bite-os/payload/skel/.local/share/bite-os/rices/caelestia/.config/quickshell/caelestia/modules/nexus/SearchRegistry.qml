@@ -29,7 +29,7 @@ QtObject {
         {
             label: qsTr("Unlock effect"),
             description: qsTr("How the lock screen opens"),
-            words: "unzip crt unlock animation",
+            words: "shatter random crt unlock animation",
             sub: 4,
             fold: "unlock"
         },

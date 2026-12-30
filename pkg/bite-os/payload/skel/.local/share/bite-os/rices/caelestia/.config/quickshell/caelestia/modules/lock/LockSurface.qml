@@ -22,6 +22,8 @@ WlSessionLockSurface {
 
     color: "transparent"
 
+    Component.onCompleted: BiteStyle.reroll()
+
     Connections {
         function onUnlock(): void {
             unlockAnim.start();

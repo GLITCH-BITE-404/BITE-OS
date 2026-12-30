@@ -10,7 +10,9 @@ Singleton {
 
     property string glitch: "subtle"
     property string lockStyle: "matrix"
-    property string unlockFx: "unzip"
+    property string unlockSet: "shatter"
+    property string unlockRoll: "shatter"
+    readonly property string unlockFx: unlockSet === "random" ? unlockRoll : unlockSet
     property string notifFx: "glitch"
     property string fxSpeed: "normal"
     property bool holdPower: true
@@ -42,6 +44,15 @@ Singleton {
     readonly property string shaderDir: Quickshell.shellPath("assets/shaders/biteos")
     readonly property string configPath: Quickshell.env("HOME") + "/.config/caelestia/bite-style.json"
 
+    function rollUnlock(last: string): string {
+        const all = ["shatter", "crt"].concat(root.extras("unlock").map(e => e.value)).filter(v => v !== last);
+        return all[Math.floor(Math.random() * all.length)];
+    }
+
+    function reroll(): void {
+        root.unlockRoll = root.rollUnlock(root.unlockRoll);
+    }
+
     function pick(value: var, core: var, kind: string): string {
         return core.indexOf(value) >= 0 || (kind && root.packed(kind, value)) ? value : core[0];
     }
@@ -59,7 +70,9 @@ Singleton {
         const o = root.raw;
         root.glitch = pick(o.glitch, ["subtle", "loud", "off"], "");
         root.lockStyle = pick(o.lockStyle, ["matrix", "dedsec", "plain"], "lock");
-        root.unlockFx = pick(o.unlockFx, ["unzip", "crt", "plain"], "unlock");
+        root.unlockSet = pick(o.unlockFx, ["shatter", "crt", "plain", "random"], "unlock");
+        if (root.unlockRoll !== "shatter" && root.unlockRoll !== "crt" && !root.packed("unlock", root.unlockRoll))
+            root.unlockRoll = "shatter";
         root.notifFx = pick(o.notifFx, ["glitch", "bite", "slice", "static", "pixel"], "notif");
         root.fxSpeed = pick(o.fxSpeed, ["normal", "slow", "fast"], "");
         root.holdPower = o.holdPower !== false;
@@ -80,7 +93,7 @@ Singleton {
         const o = Object.assign({
             glitch: root.glitch,
             lockStyle: root.lockStyle,
-            unlockFx: root.unlockFx,
+            unlockFx: root.unlockSet,
             notifFx: root.notifFx,
             fxSpeed: root.fxSpeed,
             holdPower: root.holdPower,

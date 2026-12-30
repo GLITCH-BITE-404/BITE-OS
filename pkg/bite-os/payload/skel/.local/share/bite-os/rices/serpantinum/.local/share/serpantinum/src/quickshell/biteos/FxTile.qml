@@ -10,6 +10,7 @@ Rectangle {
     property string value: ""
     property string label: ""
     property bool selected: false
+    property string rolled: "crt"
     readonly property bool playing: BiteStyle.preview === tile
     readonly property var shots: BiteStyle.shots
     readonly property bool ready: !!shots.desk
@@ -295,7 +296,7 @@ Rectangle {
             property bool gone: false
             function arm() { seq.stop(); layer.unlocking = false; box.gone = false; }
             function go() { seq.restart(); }
-            function end() { arm(); }
+            function end() { arm(); tile.rolled = BiteStyle.rollUnlock(tile.rolled); }
             SequentialAnimation {
                 id: seq
                 PauseAnimation { duration: 200 }
@@ -313,7 +314,7 @@ Rectangle {
                 Behavior on opacity { enabled: layer.unlocking; NumberAnimation { duration: 380; easing.type: Easing.InCubic } }
                 Behavior on scale { enabled: layer.unlocking; NumberAnimation { duration: 380; easing.type: Easing.InCubic } }
                 Shot { of: "lock"; anchors.fill: parent }
-                DedsecLockLayer { id: layer; visible: tile.ready; style: BiteStyle.lockStyle; preview: true; unlockFx: tile.value; desk: deskShot; sc: 0.34; paused: !tile.playing }
+                DedsecLockLayer { id: layer; visible: tile.ready; style: BiteStyle.lockStyle; preview: true; unlockFx: tile.value === "random" ? tile.rolled : tile.value; desk: deskShot; sc: 0.34; paused: !tile.playing }
             }
         }
     }

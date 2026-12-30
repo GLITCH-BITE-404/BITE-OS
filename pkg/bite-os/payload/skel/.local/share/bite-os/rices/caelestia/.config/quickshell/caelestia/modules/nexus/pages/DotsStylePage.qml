@@ -59,15 +59,19 @@ PageBase {
                     text: qsTr("Default")
                 },
                 {
-                    value: "unzip",
-                    text: qsTr("Unzip")
+                    value: "random",
+                    text: qsTr("Random")
+                },
+                {
+                    value: "shatter",
+                    text: qsTr("Shatter")
                 },
                 {
                     value: "crt",
                     text: qsTr("CRT off")
                 }
             ].concat(BiteStyle.extras("unlock"))
-            current: BiteStyle.unlockFx
+            current: BiteStyle.unlockSet
             onPicked: value => BiteStyle.save("unlockFx", value)
             onShown: BiteStyle.showLock()
         }
