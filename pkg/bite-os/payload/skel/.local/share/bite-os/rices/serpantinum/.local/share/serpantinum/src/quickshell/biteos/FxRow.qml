@@ -10,6 +10,7 @@ SettingsRow {
     property var options: []
     property string current: ""
     property int most: 3
+    property bool shuffles: false
     signal picked(string value)
     signal shown()
     readonly property bool open: BiteStyle.unfolded === kind
@@ -29,6 +30,21 @@ SettingsRow {
         font.weight: Font.Bold
         color: ThemeBackend.mauve
         Layout.rightMargin: row.s(6)
+    }
+
+    ClickButton {
+        visible: row.shuffles
+        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+        maxWidth: row.s(130)
+        implicitHeight: row.s(32)
+        cornerRadius: ThemeBackend.borderRadius
+        buttonText: "Random"
+        buttonIcon: "󰒝"
+        iconFontSize: row.s(14)
+        textFontSize: row.s(12)
+        accentColor: row.current === "random" ? ThemeBackend.mauve : ThemeBackend.surface1
+        textColor: row.current === "random" ? ThemeBackend.base : ThemeBackend.text
+        onTriggered: row.picked(row.current === "random" ? BiteStyle.unlockFx : "random")
     }
 
     ClickButton {

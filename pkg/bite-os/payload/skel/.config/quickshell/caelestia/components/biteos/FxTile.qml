@@ -12,7 +12,6 @@ StyledRect {
     property string value
     property string label
     property bool selected
-    property string rolled: "crt"
     readonly property bool playing: BiteStyle.preview === tile
     readonly property var shots: BiteStyle.shots
     readonly property bool ready: !!shots.desk
@@ -292,7 +291,7 @@ StyledRect {
 
             function end(): void {
                 arm();
-                tile.rolled = BiteStyle.rollUnlock(tile.rolled);
+               
             }
 
             SequentialAnimation {
@@ -356,7 +355,7 @@ StyledRect {
 
                     visible: tile.ready
                     style: "dedsec"
-                    unlockFx: tile.value === "random" ? tile.rolled : tile.value
+                    unlockFx: tile.value
                     desk: deskShot
                     sc: 0.34
                     paused: !tile.playing

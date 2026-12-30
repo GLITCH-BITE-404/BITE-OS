@@ -59,10 +59,6 @@ PageBase {
                     text: qsTr("Default")
                 },
                 {
-                    value: "random",
-                    text: qsTr("Random")
-                },
-                {
                     value: "shatter",
                     text: qsTr("Shatter")
                 },
@@ -71,6 +67,7 @@ PageBase {
                     text: qsTr("CRT off")
                 }
             ].concat(BiteStyle.extras("unlock"))
+            shuffles: true
             current: BiteStyle.unlockSet
             onPicked: value => BiteStyle.save("unlockFx", value)
             onShown: BiteStyle.showLock()

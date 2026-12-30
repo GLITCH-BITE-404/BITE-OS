@@ -7,7 +7,7 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 Changed:
 - The built-in effects are redone: Hex is glass plates, Scan draws a map, Blast throws sparks, and Slice, Static, Pixel and CRT off look better
 - Unzip is gone, Shatter takes its place: the lock screen cracks along a jagged line and breaks like glass
-- Unlock effect has a Default now, the normal fade of each desktop, and a Random that picks another one every time
+- Unlock effect has a Default now, the normal fade of each desktop, and a Random button that picks another one every time
 - Popup effects use your theme colors instead of always being cyan
 - Unlocking opens onto your real desktop instead of black
 - Cleaner lock screen: the green hacker text only shows with the Dedsec style now

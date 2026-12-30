@@ -17,6 +17,7 @@ ConnectedRect {
     property var options: []
     property string current
     property int columns: 3
+    property bool shuffles: false
 
     readonly property bool open: BiteStyle.unfolded === kind
     readonly property string currentText: options.find(o => o.value === current)?.text ?? ""
@@ -78,6 +79,13 @@ ConnectedRect {
                 text: root.currentText
                 color: Colours.palette.m3primary
                 font: Tokens.font.label.medium
+            }
+
+            TextButton {
+                visible: root.shuffles
+                text: qsTr("Random")
+                type: root.current === "random" ? TextButton.Filled : TextButton.Tonal
+                onClicked: root.picked(root.current === "random" ? BiteStyle.unlockFx : "random")
             }
 
             TextButton {

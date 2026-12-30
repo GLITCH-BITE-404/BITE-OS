@@ -312,6 +312,7 @@ Item {
         anchors.fill: parent
         style: root.unlockFx
         desk: root.desk
+        cloth: root.parent
         sc: root.sc
     }
 

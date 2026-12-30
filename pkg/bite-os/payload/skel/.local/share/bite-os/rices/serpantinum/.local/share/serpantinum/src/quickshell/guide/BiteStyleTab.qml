@@ -127,7 +127,8 @@ Item {
                 title: "Unlock effect"
                 description: "How the lock screen opens. Not used with the plain lock screen"
                 most: 3
-                options: [{ value: "plain", text: "Default" }, { value: "random", text: "Random" }, { value: "shatter", text: "Shatter" }, { value: "crt", text: "CRT off" }].concat(BiteStyle.extras("unlock"))
+                options: [{ value: "plain", text: "Default" }, { value: "shatter", text: "Shatter" }, { value: "crt", text: "CRT off" }].concat(BiteStyle.extras("unlock"))
+                shuffles: true
                 current: BiteStyle.unlockSet
                 onPicked: (v) => BiteStyle.save("unlockFx", v)
                 onShown: BiteStyle.showLock()
