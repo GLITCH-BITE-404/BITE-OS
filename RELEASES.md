@@ -2,6 +2,14 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.47
+
+Changed:
+- Cleaner lock screen: the green hacker text only shows with the Dedsec style now
+
+Fixed:
+- Upgrading `bitefx` made its effects disappear until you logged back in
+
 ## 1.1.46 (20261230)
 
 Changed:
