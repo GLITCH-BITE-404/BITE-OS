@@ -21,6 +21,8 @@ Item {
     property real power: 1.0
     property string activeStyle: style
     readonly property bool running: burstAnim.running
+    property bool armed: false
+    function stop() { burstAnim.stop(); progress = 1.0; }
 
     function fire(strength) {
         if (!BiteStyle.glitchOn || frame.width < 10) return;
@@ -47,7 +49,7 @@ Item {
     property real blastSeed: 0
     ShaderEffect {
         id: blastFx
-        visible: root.running && root.activeStyle === "blast"
+        visible: (root.running || root.armed) && root.activeStyle === "blast"
         readonly property real marginX: root.s(410) * root.power
         readonly property real marginY: root.s(50) * root.power
         x: root.frame.x - marginX; y: root.frame.y - marginY

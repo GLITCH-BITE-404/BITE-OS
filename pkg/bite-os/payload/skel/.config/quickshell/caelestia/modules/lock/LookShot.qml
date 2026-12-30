@@ -1,9 +1,7 @@
 pragma ComponentBehavior: Bound
 
-import "center"
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -19,25 +17,6 @@ Scope {
     property bool open: false
     property bool demoing: false
     property bool leaving: false
-
-    component Panel: StyledRect {
-        property alias icon: glyph.text
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        radius: Tokens.rounding.extraLarge
-        color: Qt.alpha(Colours.palette.m3surfaceContainer, Colours.transparency.enabled ? 0.55 : 0.92)
-        border.width: 1
-        border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.40)
-
-        MaterialIcon {
-            id: glyph
-
-            anchors.centerIn: parent
-            color: Colours.palette.m3outlineVariant
-            fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).build()
-        }
-    }
 
     IpcHandler {
         function pose(kind: string): void {
@@ -106,9 +85,6 @@ Scope {
                 readonly property bool unlocking: false
                 readonly property var screen: win.screen
             }
-            readonly property real cardHeight: screen.height * Tokens.sizes.lock.heightMult
-            readonly property real centerScale: Math.min(1, screen.height / 1440)
-            readonly property int centerWidth: Tokens.sizes.lock.centerWidth * centerScale
 
             screen: Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Quickshell.screens[0]
             color: "black"
@@ -154,99 +130,9 @@ Scope {
                 opacity: 0.6
             }
 
-            StyledRect {
-                anchors.centerIn: parent
-                width: win.cardHeight * Tokens.sizes.lock.ratio
-                height: win.cardHeight
-                radius: Tokens.rounding.extraLarge * 1.5
-                color: Qt.alpha(Colours.palette.m3surface, Colours.transparency.enabled ? 0.55 : 0.88)
-                border.width: 1
-                border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.35)
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.extraLargeIncreased / 2
-                    spacing: Tokens.spacing.largeIncreased * 2
-
-                    ColumnLayout {
-                        Layout.preferredWidth: 1
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        Panel {
-                            icon: "partly_cloudy_day"
-                        }
-
-                        Panel {
-                            icon: "terminal"
-                        }
-
-                        Panel {
-                            icon: "music_note"
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.preferredWidth: win.centerWidth
-                        Layout.fillWidth: false
-                        Layout.fillHeight: true
-                        spacing: Tokens.spacing.largeIncreased
-
-                        Clock {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: Tokens.padding.large
-                            centerScale: win.centerScale
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: Time.format("dddd • d MMM").toUpperCase()
-                            font: Tokens.font.title.builders.medium.weight(Font.DemiBold).build()
-                        }
-
-                        StyledRect {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: Tokens.spacing.extraLarge
-                            Layout.bottomMargin: Tokens.spacing.large
-                            implicitWidth: win.centerWidth / 2
-                            implicitHeight: implicitWidth
-                            radius: width / 2
-                            color: Colours.palette.m3primaryContainer
-
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: "person"
-                                color: Colours.palette.m3onPrimaryContainer
-                                fontStyle: Tokens.font.icon.builders.extraLarge.scale(3).build()
-                            }
-                        }
-
-                        PasswordInput {
-                            Layout.alignment: Qt.AlignHCenter
-                            centerScale: Math.max(0.8, win.centerScale)
-                            centerWidth: win.centerWidth
-                            lock: win.fakeLock
-                        }
-
-                        Item {
-                            Layout.fillHeight: true
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.preferredWidth: 1
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        Resources {
-                            Layout.fillWidth: true
-                        }
-
-                        Panel {
-                            icon: "notifications"
-                        }
-                    }
-                }
+            LockPose {
+                anchors.fill: parent
+                lock: win.fakeLock
             }
 
             Loader {

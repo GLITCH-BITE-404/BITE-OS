@@ -5,10 +5,14 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 ## 1.1.45
 
 New:
-- The BITE-OS style page shows the effects as small pictures now, hover one and it plays. On both desktops
+- The BITE-OS style page shows the effects as small pictures of your own desktop now, hover one and it plays. On both desktops
 - "Show me" plays an effect for real: a test notification, the popup effect on the settings window, or the lock screen for a moment without locking you out
 - Caelestia gets the notification effects from serpantinum: Bite, Slice, Static and Pixel. The old glitch is still the default
 - Speed setting for the effects: slow, normal or fast
+- The settings search finds the BITE-OS pages. On caelestia the search box did nothing before, it works now
+
+Fixed:
+- The About page in serpantinum's settings was empty
 
 ## 1.1.44 (20261230)
 

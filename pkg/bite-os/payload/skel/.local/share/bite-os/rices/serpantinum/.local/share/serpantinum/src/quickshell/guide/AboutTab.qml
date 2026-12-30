@@ -234,6 +234,7 @@ GuideTab {
                                     rootObj.dismissHost();
                                 }
                             }
+                        }
                     }
                 }
             }
@@ -446,7 +447,7 @@ GuideTab {
                                         : (index === 1 ? I18n.t("guide.about.system.kernel_version")
                                         : (index === 2 ? I18n.t("guide.about.system.desktop")
                                         : (index === 3 ? I18n.t("guide.about.system.shell")
-                                        : (index === 4 ? I18n.t("guide.about.system.uptime") : "BITE-OS")))))
+                                        : (index === 4 ? I18n.t("guide.about.system.uptime") : "BITE-OS"))))
                                     font.pixelSize: rootObj.s(12)
                                     color: ThemeBackend.text
                                     Layout.preferredWidth: rootObj.s(105)

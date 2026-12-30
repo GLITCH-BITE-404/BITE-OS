@@ -152,5 +152,10 @@ PageBase {
             checked: BiteStyle.holdPower
             onToggled: BiteStyle.save("holdPower", checked)
         }
+
+        FxShots {
+            screen: root.nState.screen
+            active: root.visible
+        }
     }
 }

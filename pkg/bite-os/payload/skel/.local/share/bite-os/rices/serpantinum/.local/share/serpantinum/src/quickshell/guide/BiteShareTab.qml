@@ -14,6 +14,10 @@ Item {
 
     anchors.fill: parent
     visible: rootObj.currentTab === tabIndex && rootObj.currentSubTab === subTabIndex
+
+    BiteSearch { targetItem: shareRoot; rootObj: shareRoot.rootObj; title: "Share my look"; description: "Send your whole look to someone, or try theirs"; searchKeywords: "bite bite-os rice theme look export import" }
+    BiteSearch { targetItem: shareRoot; rootObj: shareRoot.rootObj; title: "Download a look"; description: "Get a look from a link"; searchKeywords: "bite bite-os rice theme look link url import" }
+
     opacity: visible ? 1.0 : 0.0
     property real slideY: visible ? 0 : rootObj.s(10)
 

@@ -19,6 +19,7 @@ Singleton {
     property string fxSpeed: "normal"
 
     property Item preview: null
+    property var shots: ({})
     signal showPopup
     signal showLock
 

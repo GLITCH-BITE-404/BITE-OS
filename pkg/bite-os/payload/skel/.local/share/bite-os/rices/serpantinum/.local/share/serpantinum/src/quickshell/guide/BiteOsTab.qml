@@ -125,6 +125,9 @@ Item {
         anchors.fill: parent
         spacing: rootObj.s(14)
 
+        BiteSearch { title: "Save my desktop"; description: "Keep how your desktop is now"; searchKeywords: "bite bite-os save rice vault backup" }
+        BiteSearch { title: "Go back to my last save"; description: "Undo what you changed since then"; searchKeywords: "bite bite-os restore undo revert rice" }
+        BiteSearch { title: "Switch desktop"; description: "Swap between caelestia and serpantinum"; searchKeywords: "bite bite-os rice dots change caelestia serpantinum" }
         Text {
             text: "BITE-OS"
             font.family: ThemeBackend.fontFamily

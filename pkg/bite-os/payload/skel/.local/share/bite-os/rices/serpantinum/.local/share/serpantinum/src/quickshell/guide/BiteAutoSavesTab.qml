@@ -103,6 +103,7 @@ Item {
         anchors.fill: parent
         spacing: rootObj.s(14)
 
+        BiteSearch { title: "Auto saves"; description: "Copies made for you every time you switch"; searchKeywords: "bite bite-os backup restore rice copy" }
         Text {
             text: "Auto saves"
             font.family: ThemeBackend.fontFamily

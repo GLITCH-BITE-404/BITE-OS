@@ -17,6 +17,17 @@ Item {
 
     property var _done: null
 
+    function arm() {
+        root.finishNow();
+        root.activeStyle = root.style;
+        if (BiteStyle.glitchOn) root.gap = 1.0;
+    }
+
+    function finishNow() {
+        leaveAnim.stop(); leaveSmooth.stop(); enterSmooth.stop(); enterAnim.stop();
+        root.gap = 0;
+    }
+
     function enter() {
         if (!BiteStyle.glitchOn) return;
         leaveAnim.stop(); leaveSmooth.stop(); enterSmooth.stop(); enterAnim.stop();

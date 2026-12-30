@@ -13,21 +13,28 @@ StyledRect {
     property string label
     property bool selected
     readonly property bool playing: BiteStyle.preview === tile
+    readonly property var shots: BiteStyle.shots
+    readonly property bool ready: !!shots.desk
+    property bool moving
 
     signal picked
 
     function play(): void {
         if (!visible || !scene.item)
             return;
+        if (BiteStyle.preview && BiteStyle.preview !== tile)
+            BiteStyle.preview.stop();
         BiteStyle.preview = tile;
-        scene.item.play();
-        rest.restart();
+        clock.hold();
     }
 
     function stop(): void {
-        rest.stop();
-        if (playing)
-            BiteStyle.preview = null;
+        if (!playing)
+            return;
+        moving = false;
+        BiteStyle.preview = null;
+        if (scene.item)
+            scene.item.end();
     }
 
     implicitHeight: stage.height + name.implicitHeight + Tokens.padding.small * 3
@@ -38,18 +45,54 @@ StyledRect {
         if (!visible)
             stop();
     }
-
     Component.onDestruction: stop()
 
-    Timer {
-        id: rest
+    FrameAnimation {
+        id: clock
 
-        interval: 1900 * Math.max(1, BiteStyle.pace)
+        property int smooth
+        property real held
+        property real ran
+        property int again
+
+        function hold(): void {
+            again = 0;
+            rewind();
+        }
+
+        function rewind(): void {
+            smooth = 0;
+            held = 0;
+            ran = 0;
+            tile.moving = false;
+            scene.item.arm();
+        }
+
+        running: tile.playing
         onTriggered: {
-            if (hover.hovered)
-                tile.play();
-            else
-                tile.stop();
+            if (!tile.moving) {
+                held += frameTime;
+                smooth = frameTime < 0.04 ? smooth + 1 : 0;
+                if (!tile.ready && held > 4) {
+                    tile.stop();
+                    return;
+                }
+                if (!tile.ready || (held < 1.5 && (held < 0.12 || smooth < 4)))
+                    return;
+                tile.moving = true;
+                scene.item.go();
+                return;
+            }
+            ran += frameTime;
+            if (frameTime > 0.1 && ran < 1 && again < 2) {
+                again++;
+                rewind();
+            } else if (ran > 1.7 * Math.max(1, BiteStyle.pace)) {
+                if (hover.hovered)
+                    hold();
+                else
+                    tile.stop();
+            }
         }
     }
 
@@ -77,7 +120,8 @@ StyledRect {
             id: scene
 
             anchors.fill: parent
-            active: tile.visible
+            active: tile.visible && stage.width > 0
+            asynchronous: true
             sourceComponent: ({
                     notif: notifScene,
                     lock: lockScene,
@@ -104,64 +148,65 @@ StyledRect {
         }
     }
 
-    component Bar: Rectangle {
-        radius: height / 2
-        color: Colours.palette.m3outline
-    }
+    component Shot: Image {
+        property string of
 
-    component Card: Rectangle {
-        id: card
-
-        radius: 6
-        color: Colours.palette.m3surfaceContainerHighest
-
-        Bar {
-            x: card.width * 0.08
-            y: card.height * 0.2
-            width: card.width * 0.5
-            height: card.height * 0.1
-            color: Colours.palette.m3onSurface
-        }
-
-        Bar {
-            x: card.width * 0.08
-            y: card.height * 0.44
-            width: card.width * 0.78
-            height: card.height * 0.08
-        }
-
-        Bar {
-            x: card.width * 0.08
-            y: card.height * 0.63
-            width: card.width * 0.64
-            height: card.height * 0.08
-        }
-    }
-
-    component MiniClock: StyledText {
-        anchors.centerIn: parent
-        text: Time.format("hh:mm")
-        color: Colours.palette.m3primary
-        font.pixelSize: parent.height * 0.26
-        font.bold: true
+        source: tile.shots[of]?.url ?? ""
+        smooth: true
+        mipmap: true
     }
 
     Component {
         id: notifScene
 
         Item {
-            function play(): void {
+            id: box
+
+            readonly property real cornerW: tile.shots.cornerW ?? 400
+            readonly property real k: width / (cornerW * 1.2)
+
+            function arm(): void {
+                fx.arm();
+            }
+
+            function go(): void {
                 fx.enter();
             }
 
-            Card {
+            function end(): void {
+                fx.finishNow();
+            }
+
+            Shot {
+                of: "desk"
+                x: box.width - width
+                width: (tile.shots.sw ?? 1920) * box.k
+                height: (tile.shots.sh ?? 1080) * box.k
+            }
+
+            Shot {
+                id: corner
+
+                of: "corner"
+                x: box.width - width
+                width: box.cornerW * box.k
+                height: (tile.shots.cornerH ?? 90) * box.k
+            }
+
+            Item {
                 id: card
 
-                anchors.centerIn: parent
-                width: parent.width * 0.8
-                height: parent.height * 0.5
+                x: corner.x + (tile.shots.cardX ?? 0) * box.k
+                y: (tile.shots.cardY ?? 0) * box.k
+                width: (tile.shots.cardW ?? 0) * box.k
+                height: (tile.shots.cardH ?? 0) * box.k
                 layer.enabled: fx.active
                 layer.effect: fx.effect
+
+                Shot {
+                    of: "card"
+                    anchors.fill: parent
+                }
 
                 BiteNotifFx {
                     id: fx
@@ -177,33 +222,43 @@ StyledRect {
         id: lockScene
 
         Item {
-            id: lockBox
+            id: box
 
             property bool warm: true
 
-            function play(): void {
+            function arm(): void {
+            }
+
+            function go(): void {
+            }
+
+            function end(): void {
             }
 
             Timer {
                 interval: 1600
-                running: true
-                onTriggered: lockBox.warm = false
+                running: tile.ready
+                onTriggered: box.warm = false
+            }
+
+            Shot {
+                of: "lock"
+                anchors.fill: parent
             }
 
             MatrixRain {
                 anchors.fill: parent
-                visible: tile.value === "matrix"
-                running: tile.playing || lockBox.warm
-                cell: 9
+                visible: tile.ready && tile.value === "matrix"
+                running: tile.playing || box.warm
+                cell: 7
                 opacity: 0.6
             }
 
-            MiniClock {}
-
             LockLayer {
+                visible: tile.ready && tile.value !== "plain"
                 style: tile.value
-                sc: 0.42
-                paused: !tile.playing && !lockBox.warm
+                sc: 0.34
+                paused: !tile.playing && !box.warm
             }
         }
     }
@@ -212,21 +267,29 @@ StyledRect {
         id: unlockScene
 
         Item {
-            id: unlockBox
+            id: box
 
             property bool gone
 
-            function play(): void {
+            function arm(): void {
+                seq.stop();
                 layer.unlocking = false;
                 gone = false;
+            }
+
+            function go(): void {
                 seq.restart();
+            }
+
+            function end(): void {
+                arm();
             }
 
             SequentialAnimation {
                 id: seq
 
                 PauseAnimation {
-                    duration: 450
+                    duration: 200
                 }
                 PropertyAction {
                     target: layer
@@ -237,7 +300,7 @@ StyledRect {
                     duration: 560
                 }
                 PropertyAction {
-                    target: unlockBox
+                    target: box
                     property: "gone"
                     value: true
                 }
@@ -248,25 +311,27 @@ StyledRect {
                 }
             }
 
-            Card {
-                anchors.centerIn: parent
-                width: parent.width * 0.62
-                height: parent.height * 0.66
-                visible: unlockBox.gone
+            Shot {
+                of: "desk"
+                anchors.fill: parent
             }
 
             Item {
                 anchors.fill: parent
-                visible: !unlockBox.gone
+                visible: !box.gone
 
-                MiniClock {}
+                Shot {
+                    of: "lock"
+                    anchors.fill: parent
+                }
 
                 LockLayer {
                     id: layer
 
+                    visible: tile.ready
                     style: "dedsec"
                     unlockFx: tile.value
-                    sc: 0.42
+                    sc: 0.34
                     paused: !tile.playing
                 }
             }

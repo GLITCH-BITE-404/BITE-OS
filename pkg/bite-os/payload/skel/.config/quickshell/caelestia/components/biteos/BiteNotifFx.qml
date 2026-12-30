@@ -15,6 +15,17 @@ Item {
     readonly property Component effect: biteEffect
     readonly property int slam: BiteStyle.glitchLoud ? 420 : 340
 
+    function arm() {
+        root.finishNow();
+        root.activeStyle = root.style;
+        if (BiteStyle.glitchOn && root.activeStyle !== "glitch") root.gap = 1.0;
+    }
+
+    function finishNow() {
+        enterSmooth.stop(); enterAnim.stop();
+        root.gap = 0;
+    }
+
     function enter() {
         if (!BiteStyle.glitchOn) return;
         enterSmooth.stop(); enterAnim.stop();

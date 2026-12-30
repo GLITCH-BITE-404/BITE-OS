@@ -39,9 +39,24 @@ ColumnLayout {
             property: "searchOpen"
             value: searchField.text.length > 0
         }
+
+        Binding {
+            target: root.nState
+            property: "searchText"
+            value: searchField.text
+        }
+    }
+
+    NavResults {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: root.nState.searchOpen
+        nState: root.nState
+        onOpened: searchField.text = ""
     }
 
     NavLocations {
+        visible: !root.nState.searchOpen
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.topMargin: -topMargin

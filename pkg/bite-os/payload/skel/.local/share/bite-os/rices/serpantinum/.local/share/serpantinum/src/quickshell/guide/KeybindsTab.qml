@@ -72,6 +72,7 @@ Item {
         anchors.fill: parent
         spacing: rootObj.s(10)
 
+        BiteSearch { title: "Keybinds"; description: "Change your keyboard shortcuts"; searchKeywords: "bite bite-os shortcuts keys hotkeys binds super" }
         Text {
             text: "Keybinds"
             font.family: ThemeBackend.fontFamily

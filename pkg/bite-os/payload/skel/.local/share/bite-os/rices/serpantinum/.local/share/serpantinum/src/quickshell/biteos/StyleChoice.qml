@@ -1,52 +1,33 @@
 import QtQuick
 import QtQuick.Layouts
 import "../"
+import "../reusables"
+import "../reusables/guide"
 
-RowLayout {
+SettingsRow {
     id: choice
-    property var rootObj
-    property string label: ""
     property var options: []
     property string current: ""
+    property string words: ""
     signal picked(string value)
-    Layout.fillWidth: true
-    spacing: rootObj.s(6)
 
-    Text {
-        Layout.preferredWidth: rootObj.s(110)
-        text: choice.label
-        font.family: ThemeBackend.fontFamily
-        font.pixelSize: rootObj.s(12)
-        color: ThemeBackend.subtext0
-    }
+    searchKeywords: "bite bite-os style effects " + words
 
-    Repeater {
-        model: choice.options
-        delegate: Rectangle {
-            required property var modelData
-            readonly property bool active: choice.current === modelData.value
-            Layout.fillWidth: true
-            Layout.preferredHeight: rootObj.s(32)
-            radius: ThemeBackend.borderRadius
-            color: active ? ThemeBackend.mauve : (segMa.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0)
-            Behavior on color { ColorAnimation { duration: 120 } }
-
-            Text {
-                anchors.centerIn: parent
-                text: modelData.text
-                font.family: ThemeBackend.fontFamily
-                font.pixelSize: rootObj.s(11)
-                font.bold: parent.active
-                color: parent.active ? ThemeBackend.crust : ThemeBackend.text
-            }
-
-            MouseArea {
-                id: segMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: choice.picked(modelData.value)
-            }
+    Switch {
+        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+        implicitWidth: choice.s(choice.options.length > 2 ? 270 : 200)
+        implicitHeight: choice.s(32)
+        cornerRadius: ThemeBackend.borderRadius
+        fontPixelSize: choice.s(11)
+        options: choice.options.map(o => o.text)
+        currentIndex: Math.max(0, choice.options.findIndex(o => o.value === choice.current))
+        accentColor: ThemeBackend.mauve
+        baseColor: ThemeBackend.surface1
+        textColor: ThemeBackend.text
+        activeTextColor: ThemeBackend.crust
+        onValueChanged: function(index, value) {
+            const v = choice.options[index].value;
+            if (v !== choice.current) choice.picked(v);
         }
     }
 }

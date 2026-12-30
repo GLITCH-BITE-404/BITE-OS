@@ -125,6 +125,7 @@ Item {
         anchors.fill: parent
         spacing: rootObj.s(14)
 
+        BiteSearch { title: "Desktop widgets"; description: "Save your widgets or go back to an older layout"; searchKeywords: "bite bite-os widget layout save restore auto-save" }
         Text {
             text: "Widgets"
             font.family: ThemeBackend.fontFamily
