@@ -2,6 +2,11 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.50
+
+Fixed:
+- serpantinum: the install button on the preset website did nothing
+
 ## 1.1.49 (20261230)
 
 Fixed:
