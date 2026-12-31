@@ -59,7 +59,7 @@ BarFaceBase {
         let base = isCompact ? Qt.lighter(ThemeBackend.surface0, 1.18) : ThemeBackend.surface0;
         return isChristmas ? Qt.tint(base, Qt.rgba(Festive.green.r, Festive.green.g, Festive.green.b, 0.2)) : base;
     }
-    readonly property bool christmasRunning: isChristmas && isFaceVisible && root.visible && moduleActive && (!barWindow || (barWindow.visible !== false && barWindow.isStartupReady !== false))
+    readonly property bool christmasRunning: isChristmas && isFaceVisible && root.visible && moduleActive && barShown && (!barWindow || (barWindow.visible !== false && barWindow.isStartupReady !== false))
     readonly property var progressPlayer: isVertical ? targetPlayer : player
     readonly property real playProgress: {
         if (isPreview) return 0.42;
@@ -360,6 +360,8 @@ BarFaceBase {
                                     source: mediaArtImg
                                     maskEnabled: true
                                     maskSource: mediaArtMask
+                                    maskThresholdMin: 0.5
+                                    maskSpreadAtMin: 1.0
                                     visible: root.hasArt && mediaArtImg.status === Image.Ready
                                 }
 
@@ -569,6 +571,8 @@ BarFaceBase {
                         source: sideArtImg
                         maskEnabled: true
                         maskSource: sideArtMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
                         visible: isMediaActive && root.activeArtUrl !== "" && sideArtImg.status === Image.Ready
                     }
 
@@ -752,6 +756,8 @@ BarFaceBase {
                             source: miniArtImg
                             maskEnabled: true
                             maskSource: miniArtMask
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1.0
                             visible: root.ambientArtUrl !== "" && miniArtImg.status === Image.Ready
                         }
 

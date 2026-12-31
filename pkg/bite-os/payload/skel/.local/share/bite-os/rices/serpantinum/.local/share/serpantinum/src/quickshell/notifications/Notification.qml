@@ -103,10 +103,8 @@ Rectangle {
         let soundFile = cfg.soundFile !== undefined ? cfg.soundFile : "";
         if (!soundEnabled || soundFile === "") return;
 
-        if (typeof Sounds !== "undefined") {
-            _soundPlayed = true;
-            Sounds.play(soundFile);
-        }
+        _soundPlayed = true;
+        Sounds.play(soundFile);
     }
 
     onDelegateWrapperChanged: Qt.callLater(playPopupSound)
@@ -119,7 +117,7 @@ Rectangle {
         let notifDate = new Date(timestamp);
         let diffSec = Math.floor((now.getTime() - notifDate.getTime()) / 1000);
 
-        let fmt = (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar && Config.rawSettings.bar.time && Config.rawSettings.bar.time.format !== undefined) ? Config.rawSettings.bar.time.format : "HH:mm";
+        let fmt = (Config.rawSettings && Config.rawSettings.bar && Config.rawSettings.bar.time && Config.rawSettings.bar.time.format !== undefined) ? Config.rawSettings.bar.time.format : "HH:mm";
         let timePart = "HH:mm";
         if (fmt.includes("hh:")) {
             timePart = Qt.formatDateTime(notifDate, "hh:mm AP");
@@ -163,7 +161,7 @@ Rectangle {
     }
 
     Connections {
-        target: typeof Config !== "undefined" ? Config : null
+        target: Config
         function onSettingsLoaded() { updateTimeText(); }
     }
 
@@ -199,7 +197,7 @@ Rectangle {
     function getActionIcon(idStr, textStr) {
         let i = (idStr || "").toLowerCase();
         let t = (textStr || "").toLowerCase();
-        if (i.includes("reply") || t.includes("reply")) return "󰗊";
+        if (i.includes("reply") || t.includes("reply")) return "󰑚";
         if (i.includes("open") || t.includes("open")) return "󰏔";
         if (i.includes("close") || t.includes("close") || i.includes("dismiss") || t.includes("dismiss")) return "󰅖";
         if (i.includes("default")) return "󰍜";
@@ -373,8 +371,8 @@ Rectangle {
                         if (!mainAction && n.actions.length > 0) {
                             mainAction = n.actions[0];
                         }
-                        if (mainAction && typeof mainAction.invoke === "function") {
-                            mainAction.invoke();
+                        if (mainAction) {
+                            NotificationManager.invokeAction(n, mainAction.identifier);
                         }
                     }
                 }
@@ -724,6 +722,7 @@ Rectangle {
                             width: Math.max(0, Math.min(implicitWidth, parent.width - typeRoot.expandBtnSpace - timeMetrics.width - typeRoot.dotSpace))
                             horizontalAlignment: I18n.textAlignment
                             text: typeRoot.fullSummary
+                            textFormat: Text.PlainText
                             font.family: ThemeBackend.fontFamily
                             font.weight: Font.Bold
                             font.pixelSize: typeRoot.isPopup ? s(13) : s(12)
@@ -778,6 +777,7 @@ Rectangle {
                                         width: parent.width
                                         horizontalAlignment: I18n.textAlignment
                                         text: typeRoot.summaryPrefix
+                                        textFormat: Text.PlainText
                                         font.family: ThemeBackend.fontFamily
                                         font.weight: Font.Bold
                                         font.pixelSize: typeRoot.isPopup ? s(13) : s(12)
@@ -793,6 +793,7 @@ Rectangle {
 
                                         Text {
                                             text: typeRoot.summaryLastWord
+                                            textFormat: Text.PlainText
                                             font.family: ThemeBackend.fontFamily
                                             font.weight: Font.Bold
                                             font.pixelSize: typeRoot.isPopup ? s(13) : s(12)
@@ -863,6 +864,7 @@ Rectangle {
                                 Text {
                                     horizontalAlignment: I18n.textAlignment
                                     text: typeRoot.fullSummary
+                                    textFormat: Text.PlainText
                                     font.family: ThemeBackend.fontFamily
                                     font.weight: Font.Bold
                                     font.pixelSize: typeRoot.isPopup ? s(13) : s(12)
@@ -983,14 +985,7 @@ Rectangle {
                                             textColor: isPrimary ? ThemeBackend.crust : typeRoot.mutedText
                                             onTriggered: {
                                                 var n = delegateWrapper ? delegateWrapper.realNotif : null;
-                                                if (n && n.actions) {
-                                                    for (var i = 0; i < n.actions.length; i++) {
-                                                        if (n.actions[i].identifier === modelData.id) {
-                                                            n.actions[i].invoke();
-                                                            break;
-                                                        }
-                                                    }
-                                                }
+                                                NotificationManager.invokeAction(n, modelData.id);
                                                 if (delegateWrapper && typeof delegateWrapper.removeThisNotif === "function") {
                                                     delegateWrapper.removeThisNotif();
                                                 }

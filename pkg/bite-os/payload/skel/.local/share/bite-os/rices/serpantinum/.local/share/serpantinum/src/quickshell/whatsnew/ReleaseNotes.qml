@@ -5,11 +5,10 @@ Item {
     id: root
 
     readonly property var notes: [
-        I18n.t("whatsnew.notes.prism_focus", "New Prism look for the focus module"),
-        I18n.t("whatsnew.notes.preset_leaderboard", "Preset author leaderboard, sorted by downloads, likes or trending"),
-        I18n.t("whatsnew.notes.dock_reorder", "Drag to reorder apps in the bar dock"),
-        I18n.t("whatsnew.notes.gallery_drag", "Drag scrolling in the gallery wallpaper picker"),
-        I18n.t("whatsnew.notes.performance", "Performance improvements: lower CPU and memory use across the shell")
+        I18n.t("whatsnew.notes.wellbeing", "Redesigned digital wellbeing: clearer charts, easier navigation, and undo for removed limits"),
+        I18n.t("whatsnew.notes.settings_tabs", "Plugins can add their own tabs to the settings"),
+        I18n.t("whatsnew.notes.marketplace", "Open the plugin marketplace right from the welcome tab"),
+        I18n.t("whatsnew.notes.fixes", "Bug fixes and performance improvements")
     ]
 
     implicitHeight: notesColumn.implicitHeight

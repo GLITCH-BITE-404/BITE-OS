@@ -292,9 +292,7 @@ Item {
                             btnPopAnim.start();
                             root.flashOpacity = 0.2;
                             btnFlashAnim.start();
-                            if (typeof Sounds !== "undefined") {
-                                Sounds.playSfx(root.switchSound);
-                            }
+                            Sounds.playSfx(root.switchSound);
                             root.clicked();
                         }
                     }
@@ -309,7 +307,15 @@ Item {
             opacity: root.flashOpacity
             visible: !baseGlass.active && root.flashOpacity > 0.001
             z: 2
-            PropertyAnimation on opacity { id: btnFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+        }
+
+        NumberAnimation {
+            id: btnFlashAnim
+            target: root
+            property: "flashOpacity"
+            to: 0
+            duration: 400
+            easing.type: Easing.OutExpo
         }
     }
 

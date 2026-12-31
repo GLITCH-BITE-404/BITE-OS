@@ -32,6 +32,31 @@ PopoutMenuWindow {
     readonly property string dockPosition: DockAppMenuController.dockPosition
     property var windowsList: DockAppMenuController.windows
     readonly property bool hasWindows: windowsList && windowsList.length > 0
+    readonly property var windowAdditions: PluginManager.additionsFor("dock.menu", "window").filter(entry => entry.targets !== "").slice(0, 3)
+
+    function windowItem(win) {
+        return {
+            "kind": "window",
+            "id": String(win.id || ""),
+            "title": String(win.title || ""),
+            "appId": String(win.appId || ""),
+            "desktopId": String(win.desktopId || ""),
+            "workspace": String(win.workspaceLabel || ""),
+            "monitor": String(win.output || ""),
+            "focused": Boolean(win.focused)
+        };
+    }
+
+    function appItem() {
+        return {
+            "kind": "app",
+            "desktopId": DockAppMenuController.desktopId,
+            "name": DockAppMenuController.appName,
+            "icon": DockAppMenuController.appIcon,
+            "pinned": DockAppMenuController.isPinned,
+            "windows": (windowsList || []).map(windowItem)
+        };
+    }
 
     onMenuOpenChanged: {
         if (menuOpen) {
@@ -64,7 +89,7 @@ PopoutMenuWindow {
         }
     }
 
-    readonly property var dockSettings: (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.dock) ? Config.rawSettings.dock : ({})
+    readonly property var dockSettings: (Config.rawSettings && Config.rawSettings.dock) ? Config.rawSettings.dock : ({})
 
     readonly property real cornerRadius: ThemeBackend.borderRadius !== undefined && ThemeBackend.borderRadius !== null
         ? ThemeBackend.borderRadius
@@ -170,10 +195,8 @@ PopoutMenuWindow {
                     textColor: ThemeBackend.text
                     onClicked: {
                         if (dockAppMenuWindow.hasWindows) {
-                            if (typeof WindowTracker !== "undefined") {
-                                WindowTracker.focusWindow(dockAppMenuWindow.windowsList[0]);
-                            }
-                        } else if (typeof DesktopEntries !== "undefined" && DockAppMenuController.desktopId) {
+                            WindowTracker.focusWindow(dockAppMenuWindow.windowsList[0]);
+                        } else if (DockAppMenuController.desktopId) {
                             let entry = DesktopEntries.byId(DockAppMenuController.desktopId) || DesktopEntries.byId(String(DockAppMenuController.desktopId).replace(/\.desktop$/, ""));
                             if (entry) AppMatcher.launch(entry);
                         }
@@ -182,6 +205,7 @@ PopoutMenuWindow {
                 }
 
                 Image {
+                    id: appIcon
                     anchors.left: parent.left
                     anchors.leftMargin: dockAppMenuWindow.s(10)
                     anchors.verticalCenter: parent.verticalCenter
@@ -191,7 +215,7 @@ PopoutMenuWindow {
                     sourceSize.width: width
                     sourceSize.height: height
                     fillMode: Image.PreserveAspectFit
-                    visible: status === Image.Ready && !AppMatcher.iconMissing(source)
+                    visible: status === Image.Ready && !AppMatcher.iconMissing(appIcon)
                 }
 
                 Rectangle {
@@ -237,6 +261,7 @@ PopoutMenuWindow {
 
                     delegate: RowLayout {
                         id: windowRow
+                        required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredHeight: dockAppMenuWindow.s(30)
                         spacing: 0
@@ -261,10 +286,46 @@ PopoutMenuWindow {
                             bgOpacity: ThemeBackend.elementOpacity
                             textColor: modelData.focused ? ThemeBackend.crust : ThemeBackend.text
                             onClicked: {
-                                if (typeof WindowTracker !== "undefined") {
-                                    WindowTracker.focusWindow(modelData);
-                                }
+                                WindowTracker.focusWindow(modelData);
                                 DockAppMenuController.hide();
+                            }
+                        }
+
+                        Repeater {
+                            model: dockAppMenuWindow.windowAdditions
+
+                            Item {
+                                id: windowAddition
+                                required property var modelData
+
+                                Layout.preferredWidth: rowHover.hovered ? dockAppMenuWindow.s(30) + dockAppMenuWindow.s(2) : 0
+                                Layout.fillHeight: true
+                                clip: true
+                                Behavior on Layout.preferredWidth {
+                                    NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                }
+
+                                IconButton {
+                                    x: parent.width - width
+                                    width: dockAppMenuWindow.s(30)
+                                    height: dockAppMenuWindow.s(30)
+                                    size: dockAppMenuWindow.s(30)
+                                    cornerRadius: dockAppMenuWindow.windowItemRadius
+                                    accentColor: ThemeBackend.surface0
+                                    bgOpacity: ThemeBackend.elementOpacity
+                                    textColor: ThemeBackend.text
+                                    buttonIcon: windowAddition.modelData.icon
+                                    iconFontSize: dockAppMenuWindow.s(13)
+                                    opacity: rowHover.hovered ? 1.0 : 0.0
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                    }
+                                    onClicked: {
+                                        let item = dockAppMenuWindow.windowItem(windowRow.modelData);
+                                        DockAppMenuController.hide();
+                                        PluginManager.runAddition(windowAddition.modelData, item);
+                                    }
+                                }
                             }
                         }
 
@@ -291,9 +352,7 @@ PopoutMenuWindow {
                                     NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
                                 }
                                 onClicked: {
-                                    if (typeof WindowTracker !== "undefined") {
-                                        WindowTracker.close(modelData);
-                                    }
+                                    WindowTracker.close(modelData);
                                     DockAppMenuController.hide();
                                 }
                             }
@@ -332,7 +391,7 @@ PopoutMenuWindow {
                     bgOpacity: ThemeBackend.elementOpacity
                     textColor: ThemeBackend.text
                     onClicked: {
-                        if (typeof DesktopEntries !== "undefined" && DockAppMenuController.desktopId) {
+                        if (DockAppMenuController.desktopId) {
                             let entry = DesktopEntries.byId(DockAppMenuController.desktopId) || DesktopEntries.byId(String(DockAppMenuController.desktopId).replace(/\.desktop$/, ""));
                             if (entry) AppMatcher.launch(entry);
                         }
@@ -360,6 +419,32 @@ PopoutMenuWindow {
                             DockAppMenuController.pinApp(DockAppMenuController.desktopId, DockAppMenuController.appName, DockAppMenuController.appIcon);
                         }
                         DockAppMenuController.hide();
+                    }
+                }
+
+                Repeater {
+                    model: PluginManager.additionsFor("dock.menu", "app").slice(0, 6)
+
+                    ClickButton {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: dockAppMenuWindow.s(29)
+                        cornerRadius: dockAppMenuWindow.itemRadius
+                        contentAlignment: Qt.AlignLeft
+                        horizontalPadding: dockAppMenuWindow.s(8)
+                        buttonIcon: modelData.icon
+                        iconFontSize: dockAppMenuWindow.s(14)
+                        textFontSize: dockAppMenuWindow.s(11)
+                        buttonText: modelData.name
+                        accentColor: ThemeBackend.surface0
+                        bgOpacity: ThemeBackend.elementOpacity
+                        textColor: ThemeBackend.text
+                        onClicked: {
+                            let item = dockAppMenuWindow.appItem();
+                            DockAppMenuController.hide();
+                            PluginManager.runAddition(modelData, item);
+                        }
                     }
                 }
             }

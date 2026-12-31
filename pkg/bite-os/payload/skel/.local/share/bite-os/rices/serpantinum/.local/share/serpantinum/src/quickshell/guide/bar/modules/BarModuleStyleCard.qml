@@ -82,9 +82,7 @@ Rectangle {
             popAnim.start();
             styleCard.flashOpacity = 0.15;
             flashAnim.start();
-            if (typeof Sounds !== "undefined") {
-                Sounds.playSfx("reusables/clickbutton/click.wav");
-            }
+            Sounds.playSfx("reusables/clickbutton/click.wav");
             styleCard.picked(styleCard.variant.id);
         }
     }
@@ -99,6 +97,7 @@ Rectangle {
 
         BarModulePreview {
             tab: styleCard.tab
+            moduleId: styleCard.moduleId
             source: BarModuleRegistry.variantFaceFile(styleCard.moduleId, styleCard.variant.id)
             widgetComponent: styleCard.widgetComponent
             fallback: styleCard.fallback
@@ -112,6 +111,7 @@ Rectangle {
             Layout.rightMargin: rootObj.s(2)
             Layout.bottomMargin: rootObj.s(2)
             text: styleCard.variant.name
+            textFormat: Text.PlainText
             font.family: ThemeBackend.fontFamily
             font.pixelSize: rootObj.s(13)
             font.weight: Font.Bold

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "reusables"
 import "widgets"
+import "plugins"
 import "notifications/weather"
 import "notifications/battery"
 
@@ -13,6 +14,7 @@ ShellRoot {
     readonly property bool quickactionsEnabled: Config.getSetting("general.quickactions", true) !== false
     readonly property bool dockEnabled: Config.getSetting("dock.enabled", true) !== false
     readonly property bool bluetoothPairingAgentEnabled: Config.getSetting("network.bluetooth.pairingAgent", true) !== false
+    readonly property bool focusTimerLoaded: FocusTimer.stateLoaded
 
     onBluetoothPairingAgentEnabledChanged: {
         if (!bluetoothPairingAgentEnabled) btAgentRestartTimer.stop();
@@ -91,6 +93,12 @@ ShellRoot {
         active: CommunityPresets.popupOpen
         PresetInstallPopup {}
     }
+    LazyLoader {
+        active: PluginInstaller.popupOpen
+        PluginInstallPopup {}
+    }
+    PluginWindows {}
+    PluginIpc {}
     PopoutManager {}
 
     Loader {
@@ -146,5 +154,11 @@ ShellRoot {
         DailyPing.start();
         Updater.start();
         CommunityPresets.registerUrlHandler();
+        PluginManager.start();
+    }
+
+    Component.onDestruction: {
+        PluginManager.stop();
+        Config.flushOnExit();
     }
 }

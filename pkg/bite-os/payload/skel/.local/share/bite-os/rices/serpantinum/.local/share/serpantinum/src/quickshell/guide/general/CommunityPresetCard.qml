@@ -56,8 +56,16 @@ Rectangle {
         radius: ThemeBackend.borderRadius
         color: "#ffffff"
         opacity: card.flashOpacity
-        visible: !cardGlass.active
-        PropertyAnimation on opacity { id: flashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+        visible: !cardGlass.active && card.flashOpacity > 0.001
+    }
+
+    NumberAnimation {
+        id: flashAnim
+        target: card
+        property: "flashOpacity"
+        to: 0
+        duration: 400
+        easing.type: Easing.OutExpo
     }
 
     SequentialAnimation {
@@ -75,9 +83,7 @@ Rectangle {
             popAnim.start();
             card.flashOpacity = 0.15;
             flashAnim.start();
-            if (typeof Sounds !== "undefined") {
-                Sounds.playSfx("reusables/clickbutton/click.wav");
-            }
+            Sounds.playSfx("reusables/clickbutton/click.wav");
             card.clicked();
         }
     }

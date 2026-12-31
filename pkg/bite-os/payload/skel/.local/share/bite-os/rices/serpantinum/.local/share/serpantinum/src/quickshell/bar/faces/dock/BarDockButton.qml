@@ -32,7 +32,7 @@ Item {
     readonly property bool isOnlyElsewhere: runningInfo !== null && runningInfo.count === 0 && runningInfo.elsewhere.length > 0
 
     function openAppMenu(mode) {
-        if (face.isPreview || typeof DockAppMenuController === "undefined" || !face.barWindow) return;
+        if (face.isPreview || !face.barWindow) return;
         let pt = dockButton.mapToItem(null, 0, 0);
         let origin = SurfaceRegistry.windowOrigin(face.barWindow, face.barWindow.screen);
         let globX = origin.x + pt.x + (dockButton.width / 2);
@@ -109,7 +109,7 @@ Item {
             }
             property bool failedLoad: false
 
-            visible: source !== "" && status === Image.Ready && !failedLoad && !AppMatcher.iconMissing(source)
+            visible: source !== "" && status === Image.Ready && !failedLoad && !AppMatcher.iconMissing(appIcon)
             source: AppMatcher.iconSource(model.icon || "")
 
             onSourceChanged: failedLoad = false
@@ -132,14 +132,17 @@ Item {
             anchors.fill: parent
             radius: dockButton.cornerRadius
             color: "#ffffff"
-            visible: face.showButtonBox
+            visible: face.showButtonBox && dockButton.flashOpacity > 0.001
             opacity: dockButton.flashOpacity
-            PropertyAnimation on opacity {
-                id: btnFlashAnim
-                to: 0
-                duration: 360
-                easing.type: Easing.OutExpo
-            }
+        }
+
+        NumberAnimation {
+            id: btnFlashAnim
+            target: dockButton
+            property: "flashOpacity"
+            to: 0
+            duration: 360
+            easing.type: Easing.OutExpo
         }
     }
 
@@ -264,7 +267,7 @@ Item {
                     btnPopAnim.start();
                     dockButton.flashOpacity = 0.4;
                     btnFlashAnim.start();
-                    if (typeof Sounds !== "undefined") Sounds.playSfx("reusables/iconbutton/click.wav");
+                    Sounds.playSfx("reusables/iconbutton/click.wav");
                 }
                 face.launchApp(model.desktop_id);
                 return;
@@ -276,19 +279,19 @@ Item {
             }
 
             if (mouse.button === Qt.LeftButton) {
-                if (typeof DockAppMenuController !== "undefined" && DockAppMenuController.isVisible && DockAppMenuController.source === "bardock" && !DockAppMenuController.isSameApp(DockAppMenuController.desktopId, model.desktop_id)) {
+                if (DockAppMenuController.isVisible && DockAppMenuController.source === "bardock" && !DockAppMenuController.isSameApp(DockAppMenuController.desktopId, model.desktop_id)) {
                     dockButton.openAppMenu("show");
                     return;
                 }
 
-                if (typeof DockAppMenuController !== "undefined" && DockAppMenuController.isVisible && DockAppMenuController.source === "bardock" && DockAppMenuController.isSameApp(DockAppMenuController.desktopId, model.desktop_id)) {
+                if (DockAppMenuController.isVisible && DockAppMenuController.source === "bardock" && DockAppMenuController.isSameApp(DockAppMenuController.desktopId, model.desktop_id)) {
                     DockAppMenuController.hide();
                 }
 
                 if (dockButton.pinned) btnPopAnim.start();
                 dockButton.flashOpacity = 0.4;
                 btnFlashAnim.start();
-                if (typeof Sounds !== "undefined") Sounds.playSfx("reusables/iconbutton/click.wav");
+                Sounds.playSfx("reusables/iconbutton/click.wav");
                 face.activateOrLaunch(model.desktop_id, mouse.modifiers);
             }
         }

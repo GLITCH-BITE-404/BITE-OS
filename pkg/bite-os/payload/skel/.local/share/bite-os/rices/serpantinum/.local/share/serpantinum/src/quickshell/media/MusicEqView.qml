@@ -64,7 +64,7 @@ Item {
                         property real ringPulse: 0.0
                         property real flashFade: 0.0
                         property bool hasFired: false
-                        readonly property bool fillVfxActive: eqView.lightningActive && (sliderDelegate.flashFade > 0.001 || (sliderDelegate.trackPulse > 0.001 && sliderDelegate.trackPulse < 0.999))
+                        readonly property bool fillVfxActive: sliderDelegate.flashFade > 0.001 || (eqView.lightningActive && sliderDelegate.trackPulse > 0.001 && sliderDelegate.trackPulse < 0.999)
 
                         onDistChanged: {
                             if (dist <= 0.05) {
@@ -199,7 +199,7 @@ Item {
                                         height: (1 - eqSlider.visualPosition) * parent.height
                                         y: eqSlider.visualPosition * parent.height
 
-                                        layer.enabled: root.active && eqView.visible && height > 0
+                                        layer.enabled: root.active && eqView.visible && height > 0 && sliderDelegate.fillVfxActive
                                         layer.effect: MultiEffect {
                                             maskEnabled: true
                                             maskSource: eqFillMask
@@ -210,7 +210,7 @@ Item {
                                             anchors.fill: parent
                                             radius: ThemeBackend.borderRadius
                                             visible: false
-                                            layer.enabled: root.active && eqView.visible && eqFillWrap.height > 0
+                                            layer.enabled: root.active && eqView.visible && eqFillWrap.height > 0 && sliderDelegate.fillVfxActive
                                         }
 
                                         GlassFill {
@@ -227,6 +227,7 @@ Item {
 
                                         Rectangle {
                                             anchors.fill: parent
+                                            radius: ThemeBackend.borderRadius
                                             color: eqFillGlass.active ? "transparent" : (root ? root.eqAccentColor : ThemeBackend.mauve)
 
                                             Rectangle {
@@ -353,9 +354,17 @@ Item {
                                         anchors.fill: parent
                                         radius: parent.radius
                                         color: "#ffffff"
-                                        visible: opacity > 0.001
+                                        visible: eqHandle.flashOpacity > 0.001
                                         opacity: eqHandle.flashOpacity
-                                        PropertyAnimation on opacity { id: eqHandleFlashAnim; to: 0; duration: 250; easing.type: Easing.OutCubic }
+                                    }
+
+                                    NumberAnimation {
+                                        id: eqHandleFlashAnim
+                                        target: eqHandle
+                                        property: "flashOpacity"
+                                        to: 0
+                                        duration: 250
+                                        easing.type: Easing.OutCubic
                                     }
 
                                     scale: (targetScale * popScale) + (sliderDelegate.hitPulse * 0.4 * (1.0 - root.eqLightningFade))
@@ -425,27 +434,52 @@ Item {
             }
         }
 
-        ColumnLayout {
+        Flickable {
+            id: presetView
+            readonly property int columns: 4 + Math.ceil(root.pluginPresets.length / 2)
+
             Layout.fillWidth: true
-            spacing: root.s(7)
+            Layout.preferredHeight: presetRows.implicitHeight
+            contentWidth: Math.max(width, columns * root.s(88) + (columns - 1) * root.s(8))
+            interactive: contentWidth > width
+            clip: interactive
+            boundsBehavior: Flickable.StopAtBounds
 
             opacity: root.introPresets
             transform: Translate { y: root.s(18) * (1 - root.introPresets) }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: root.s(8)
-                Repeater {
-                    model: ["Flat", "Bass", "Treble", "Vocal"]
-                    delegate: MusicPresetButton { required property var modelData; root: eqView.root; name: modelData }
+            WheelHandler {
+                enabled: presetView.interactive
+                onWheel: event => {
+                    presetView.contentX = Math.max(0, Math.min(presetView.contentWidth - presetView.width, presetView.contentX - event.angleDelta.y));
                 }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: root.s(8)
+
+            ColumnLayout {
+                id: presetRows
+                width: presetView.contentWidth
+                spacing: root.s(7)
+
                 Repeater {
-                    model: ["Pop", "Rock", "Jazz", "Classic"]
-                    delegate: MusicPresetButton { required property var modelData; root: eqView.root; name: modelData }
+                    model: [["Flat", "Bass", "Treble", "Vocal"], ["Pop", "Rock", "Jazz", "Classic"]]
+
+                    RowLayout {
+                        id: presetRow
+                        required property var modelData
+                        required property int index
+
+                        Layout.fillWidth: true
+                        spacing: root.s(8)
+
+                        Repeater {
+                            model: presetRow.modelData
+                            delegate: MusicPresetButton { required property var modelData; root: eqView.root; name: modelData }
+                        }
+                        Repeater {
+                            model: root.pluginPresets.filter((entry, i) => i % 2 === presetRow.index)
+                            delegate: MusicPresetButton { required property var modelData; root: eqView.root; entry: modelData }
+                        }
+                    }
                 }
             }
         }
@@ -469,7 +503,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: typeof I18n !== "undefined" ? I18n.t("music.eq.dynamic_active", "Adapting to your sound") : "Adapting to your sound"
+            text: I18n.t("music.eq.dynamic_active", "Adapting to your sound")
             color: ThemeBackend.text || "#cdd6f4"
             font.family: ThemeBackend.fontFamily
             font.pixelSize: root.s(18)

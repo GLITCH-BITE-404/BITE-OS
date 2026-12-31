@@ -142,6 +142,7 @@ Item {
                                 id: mainLabel
                                 visible: root.buttonText !== ""
                                 text: root.buttonText
+                                textFormat: Text.PlainText
                                 font.family: ThemeBackend.fontFamily
                                 font.weight: Font.Bold
                                 font.pixelSize: root.textFontSize
@@ -175,7 +176,15 @@ Item {
             color: "#ffffff"
             opacity: root.flashOpacity
             visible: !glass.active && root.flashOpacity > 0.001
-            PropertyAnimation on opacity { id: btnFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+        }
+
+        NumberAnimation {
+            id: btnFlashAnim
+            target: root
+            property: "flashOpacity"
+            to: 0
+            duration: 400
+            easing.type: Easing.OutExpo
         }
     }
 
@@ -196,9 +205,7 @@ Item {
             btnPopAnim.start();
             root.flashOpacity = 0.15;
             btnFlashAnim.start();
-            if (typeof Sounds !== "undefined") {
-                Sounds.playSfx(root.clickSound);
-            }
+            Sounds.playSfx(root.clickSound);
             root.clicked();
             root.triggered();
         }

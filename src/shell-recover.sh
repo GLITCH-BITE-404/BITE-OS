@@ -3,8 +3,9 @@
 set -u
 
 QS_BIN="quickshell"
-PIDFILE="/tmp/serpantinumd.pid"
-LOCKFILE="/tmp/serpantinumd.lock"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+PIDFILE="$RUN/serpantinumd.pid"
+LOCKFILE="$RUN/serpantinumd.lock"
 
 note() { hyprctl notify -1 4000 "rgb(88ccff)" "◈ shell-recover: $*" >/dev/null 2>&1; }
 fail() { hyprctl notify -1 6000 "rgb(ff5555)" "◈ shell-recover: $*" >/dev/null 2>&1; }
@@ -44,7 +45,7 @@ stop_shell() {
     pkill -KILL -f "inotifywait.*serpantinum"                    2>/dev/null
     pkill -KILL -f "${QS_BIN} -p .*Runner\.qml"                 2>/dev/null
 
-    rm -f "$PIDFILE" "$LOCKFILE" 2>/dev/null
+    rm -f "$PIDFILE" "$LOCKFILE" /tmp/serpantinumd.pid /tmp/serpantinumd.lock 2>/dev/null
 }
 
 start_shell() {

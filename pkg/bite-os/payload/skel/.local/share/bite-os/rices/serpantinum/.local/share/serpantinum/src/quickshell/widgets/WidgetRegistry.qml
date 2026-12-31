@@ -89,10 +89,72 @@ QtObject {
         { id: "media", icon: String.fromCodePoint(0xF075A), name: I18n.t("widgets.redactor.category.media", "Media") },
         { id: "system", icon: String.fromCodePoint(0xF061A), name: I18n.t("widgets.redactor.category.system", "System") },
         { id: "info", icon: String.fromCodePoint(0xF02FD), name: I18n.t("widgets.redactor.category.info", "Info") },
-        { id: "biteos", icon: String.fromCodePoint(0xF018D), name: "BITE-OS" }
+        { id: "biteos", icon: String.fromCodePoint(0xF018D), name: "BITE-OS" },
+        { id: "plugins", icon: String.fromCodePoint(0xF03D7), name: I18n.t("widgets.redactor.category.plugins", "Plugins") }
     ]
 
-    readonly property var types: ({
+    property var pluginTypes: ({})
+    readonly property var types: Object.keys(pluginTypes).length === 0 ? builtinTypes : Object.assign({}, builtinTypes, pluginTypes)
+
+    function registerType(key, def) {
+        if (!key || !def) return;
+        let defaults = {};
+        for (let setting of def.additionalSettings || []) {
+            if (setting.property && setting.defaultValue !== undefined) defaults[setting.property] = setting.defaultValue;
+        }
+        let variants = {};
+        for (let id in def.variants) variants[id] = Object.assign({}, def.variants[id], { "props": Object.assign({}, defaults, def.variants[id].props) });
+        let updated = Object.assign({}, pluginTypes);
+        updated[key] = Object.assign({}, def, { "variants": variants });
+        pluginTypes = updated;
+    }
+
+    function unregisterType(key) {
+        if (!pluginTypes[key]) return;
+        let updated = Object.assign({}, pluginTypes);
+        delete updated[key];
+        pluginTypes = updated;
+    }
+
+    function isPluginType(type) {
+        return String(type).indexOf("p:") === 0;
+    }
+
+    function applyFace(loader, type, url) {
+        if (!isPluginType(type)) {
+            loader.source = url;
+            return;
+        }
+        let props = PluginManager.faceProps(type);
+        if (!props || String(url) === "") loader.source = "";
+        else loader.setSource(url, props);
+    }
+
+    function loadImagesInBackground(type, face) {
+        let changed = [];
+        if (!isPluginType(type) || !face) return changed;
+        let pending = [face];
+        while (pending.length > 0) {
+            let item = pending.pop();
+            if (item.asynchronous === false && item.retainWhileLoading !== undefined) {
+                changed.push({ image: item, retain: item.retainWhileLoading });
+                item.asynchronous = true;
+                item.retainWhileLoading = true;
+            }
+            for (let i = 0; i < item.children.length; i++) pending.push(item.children[i]);
+        }
+        return changed;
+    }
+
+    function restoreImageLoading(changed) {
+        for (let entry of changed) {
+            if (!entry.image || entry.image.asynchronous === undefined) continue;
+            entry.image.asynchronous = false;
+            entry.image.retainWhileLoading = entry.retain;
+        }
+    }
+
+    readonly property var builtinTypes: ({
         "visualizer": {
             name: I18n.t("widgets.types.visualizer"),
             icon: String.fromCodePoint(0xF147D),
@@ -738,7 +800,7 @@ QtObject {
         let autohide = false;
         let isFill = false;
 
-        if (typeof Config !== "undefined" && Config.rawSettings && Config.rawSettings.bar) {
+        if (Config.rawSettings && Config.rawSettings.bar) {
             let b = Config.rawSettings.bar;
             if (b.position !== undefined) pos = String(b.position).toLowerCase().trim();
             if (b.autohide !== undefined) autohide = !!b.autohide;
@@ -865,9 +927,15 @@ QtObject {
         return url;
     }
 
-    function variantProps(type, variant) {
+    function variantProps(type, variant, overrides) {
         let v = _variantEntry(type, variant);
-        return (v && v.props) ? v.props : null;
+        let props = (v && v.props) ? v.props : null;
+        if (!props || !overrides || !isPluginType(type)) return props;
+        let out = {};
+        for (let key in props) {
+            if (overrides[key] === undefined) out[key] = props[key];
+        }
+        return out;
     }
 
     function hasVariantSize(type, variant) {

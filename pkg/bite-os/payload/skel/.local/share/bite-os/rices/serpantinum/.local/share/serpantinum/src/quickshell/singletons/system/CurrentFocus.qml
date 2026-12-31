@@ -18,10 +18,16 @@ RefCountedService {
 
     onActivated: {
         Compositor.subscribe();
+        if (Compositor.name === "hyprland" && typeof Hyprland !== "undefined") {
+            root.hyprlandEmpty = false;
+            _syncHyprlandToplevelTarget();
+            Hyprland.refreshToplevels();
+        }
         update();
     }
 
     onDeactivated: {
+        hyprlandToplevelConn.target = null;
         Compositor.unsubscribe();
     }
 
@@ -51,7 +57,7 @@ RefCountedService {
         }
         let ipc = t.lastIpcObject || {};
         let cls = ipc.initialClass || ipc["class"] || (t.wayland ? t.wayland.appId : "");
-        let title = ipc.initialTitle || ipc.title || t.title;
+        let title = t.title || ipc.title || ipc.initialTitle;
         setWindow(cls, title);
     }
 
@@ -117,6 +123,7 @@ RefCountedService {
 
     Connections {
         target: (Compositor.name === "hyprland" && typeof Hyprland !== "undefined") ? Hyprland : null
+        enabled: root.active
         function onActiveToplevelChanged() {
             root._syncHyprlandToplevelTarget();
             Hyprland.refreshToplevels();
@@ -132,33 +139,40 @@ RefCountedService {
     Connections {
         id: hyprlandToplevelConn
         target: null
+        enabled: root.active
         function onLastIpcObjectChanged() { root.updateHyprland(); }
         function onTitleChanged() { root.updateHyprland(); }
     }
 
     Connections {
         target: Compositor.name === "niri" ? NiriState : null
+        enabled: root.active
         function onWindowsUpdated() { root.updateNiri(); }
     }
 
     Connections {
         target: Compositor.name === "sway" ? SwayState : null
+        enabled: root.active
         function onWindowsUpdated() { root.updateSway(); }
     }
 
     Connections {
         target: Compositor.name === "mango" ? MangoState : null
+        enabled: root.active
         function onClientsUpdated() { root.updateMango(); }
     }
 
     Connections {
         target: Compositor.name === "umbriel" ? UmbrielState : null
+        enabled: root.active
         function onWindowsUpdated() { root.updateUmbriel(); }
     }
 
     Component.onCompleted: {
-        _syncHyprlandToplevelTarget();
-        update();
+        if (root.active) {
+            _syncHyprlandToplevelTarget();
+            update();
+        }
     }
 
     Component.onDestruction: {

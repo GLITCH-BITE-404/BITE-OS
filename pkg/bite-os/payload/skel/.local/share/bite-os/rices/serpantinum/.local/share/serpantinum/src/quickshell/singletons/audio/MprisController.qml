@@ -156,8 +156,25 @@ Singleton {
     property string artRawUrl: ""
     property string grad: ""
     property string textColor: "#cdd6f4"
-    property string deviceIcon: "󰓃"
-    property string deviceName: "Speaker"
+    property string _fetchedDeviceIcon: "󰓃"
+    property string _fetchedDeviceName: ""
+    readonly property string deviceIcon: {
+        let sink = Audio.effectiveSink;
+        if (!sink) return root._fetchedDeviceIcon;
+        let name = String(sink.name || "");
+        if (name.indexOf("bluez") !== -1) return "󰂯";
+        return "󰓃";
+    }
+    readonly property string deviceName: {
+        let sink = Audio.effectiveSink;
+        if (!sink) return root._fetchedDeviceName;
+        let name = String(sink.name || "");
+        let desc = String(sink.description || sink.nickname || "");
+        if (name.indexOf("bluez") !== -1) return desc || I18n.t("music.bluetooth_audio", "Bluetooth audio");
+        if (name.indexOf("usb") !== -1) return I18n.t("music.usb_audio", "USB audio");
+        if (name.indexOf("pci") !== -1) return I18n.t("music.speaker", "Speaker");
+        return desc || I18n.t("music.speaker", "Speaker");
+    }
     property bool fetchPending: false
     property string fetchArtUrl: ""
     property double lastCompletedFetchAt: 0
@@ -214,7 +231,10 @@ Singleton {
             root.queueFetch();
         }
         function onPlaybackStateChanged() {
-            root.queueFetch();
+            let curTrack = root.activePlayerId + "\n" + root.trackTitle + "\n" + root.trackArtist;
+            if (curTrack !== root.artTrack || root.currentArtUrl !== root.artRawUrl || root.artUrl === "") {
+                root.queueFetch();
+            }
         }
     }
 
@@ -244,8 +264,8 @@ Singleton {
                     try {
                         let d = JSON.parse(txt);
                         root.lastCompletedFetchAt = Date.now();
-                        root.deviceIcon = d.deviceIcon || "󰓃";
-                        root.deviceName = d.deviceName || "Speaker";
+                        root._fetchedDeviceIcon = d.deviceIcon || "󰓃";
+                        root._fetchedDeviceName = d.deviceName || "";
 
                         if (d.playerId !== root.activePlayerId || d.title !== root.trackTitle || d.artist !== root.trackArtist) {
                             return;
@@ -272,7 +292,7 @@ Singleton {
                             root.grad = d.grad || "";
                             root.textColor = d.textColor || "#cdd6f4";
                         }
-                    } catch(e) {}
+                    } catch (e) { console.warn("MprisController: parsing art data failed", e); }
                 }
             }
         }

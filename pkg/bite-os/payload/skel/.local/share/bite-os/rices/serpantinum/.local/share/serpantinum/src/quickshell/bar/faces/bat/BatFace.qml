@@ -53,10 +53,7 @@ BarPillFaceBase {
         }
     }
 
-    Connections {
-        target: BiteStyle
-        function onCalmChanged() { if (BiteStyle.calm) waveAnimation.stop(); }
-    }
+    readonly property bool waveAllowed: !BiteStyle.calm && root.visible && !root.isDesktop && !root.isChristmasStyle && root.batStyle !== "text" && (typeof batPill !== "undefined" && batPill ? (batPill.fillRatio > 0.0 && batPill.fillRatio < 1.0) : false)
 
     NumberAnimation {
         id: waveAnimation
@@ -66,24 +63,24 @@ BarPillFaceBase {
         to: Math.PI * 2
         duration: root.isCharging ? 1200 : 2200
         loops: Animation.Infinite
-        running: root.visible && (!root.isDesktop) && root.batStyle !== "text" && (typeof batPill !== "undefined" && batPill ? (batPill.fillRatio > 0.0 && batPill.fillRatio < 1.0) : false) && root.isActivelyCharging && !BiteStyle.calm
+        running: root.waveAllowed && root.isActivelyCharging
     }
 
     onIsChargingChanged: {
-        if (isCharging && visible && !isDesktop && root.batStyle !== "text" && typeof batPill !== "undefined" && batPill && batPill.fillRatio > 0.0 && batPill.fillRatio < 1.0) {
-            if (!BiteStyle.calm) waveAnimation.start();
+        if (isCharging && root.waveAllowed) {
+            waveAnimation.start();
             waveSettleTimer.restart();
         } else if (!isCharging) {
             waveSettleTimer.restart();
         }
     }
 
-    onVisibleChanged: {
-        if (!visible) {
+    onWaveAllowedChanged: {
+        if (!root.waveAllowed) {
             waveAnimation.stop();
             waveSettleTimer.stop();
-        } else if (isActivelyCharging && !isDesktop && root.batStyle !== "text" && typeof batPill !== "undefined" && batPill && batPill.fillRatio > 0.0 && batPill.fillRatio < 1.0) {
-            if (!BiteStyle.calm) waveAnimation.start();
+        } else if (root.isActivelyCharging) {
+            waveAnimation.start();
         }
     }
 
@@ -389,7 +386,7 @@ BarPillFaceBase {
                         hovered: batMouseArea.containsMouse
                         active: false
                         ringAlways: root.batLow
-                        running: root.isFaceVisible
+                        running: root.isFaceVisible && root.barShown
                         mirrored: I18n.rtl
                         seed: 53
                         bulbColor: root.festiveBulb
@@ -595,7 +592,7 @@ BarPillFaceBase {
                         hovered: sideBatMouseArea.containsMouse
                         active: false
                         ringAlways: root.batLow
-                        running: root.isFaceVisible
+                        running: root.isFaceVisible && root.barShown
                         mirrored: I18n.rtl
                         seed: 53
                         bulbColor: root.festiveBulb

@@ -1,5 +1,5 @@
 pkgname=serpantinum-core
-pkgver=0.10.0
+pkgver=0.13.5
 pkgrel=1
 pkgdesc='Serpantinum shell core services daemon (prebuilt upstream release)'
 arch=('x86_64')
@@ -8,7 +8,7 @@ license=('AGPL-3.0-only')
 depends=('glibc' 'gcc-libs' 'dbus')
 options=('!strip' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver-x86_64-linux.tar.gz")
-sha256sums=('e02cf6df173f9a1244c4dfce23df60deb08b891852beabf217dabd3d0a718a9d')
+sha256sums=('96e560e7b2acf3fe5ab0a696e967381c6495dedbda1e0769c712f9e4657282b4')
 
 package() {
     cp -a "$srcdir/usr" "$pkgdir/"

@@ -101,6 +101,8 @@ Item {
                         source: mediaImage
                         maskEnabled: true
                         maskSource: maskRect
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
                     }
                 }
             }
@@ -112,8 +114,16 @@ Item {
             radius: root.imageRadius >= 0 ? root.imageRadius : Math.max(0, root.cornerRadius - root.borderWidth)
             color: "#ffffff"
             opacity: root.flashOpacity
-            visible: !glass.active
-            PropertyAnimation on opacity { id: btnFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+            visible: !glass.active && root.flashOpacity > 0.001
+        }
+
+        NumberAnimation {
+            id: btnFlashAnim
+            target: root
+            property: "flashOpacity"
+            to: 0
+            duration: 400
+            easing.type: Easing.OutExpo
         }
     }
 
@@ -135,9 +145,7 @@ Item {
             btnPopAnim.start();
             root.flashOpacity = 0.3;
             btnFlashAnim.start();
-            if (typeof Sounds !== "undefined") {
-                Sounds.playSfx(root.clickSound);
-            }
+            Sounds.playSfx(root.clickSound);
             root.clicked();
         }
 

@@ -335,9 +335,7 @@ Item {
                         onTextEdited: function(newText) {
                             if (root.isEditing) {
                                 root.searchText = newText;
-                                if (typeof Sounds !== "undefined") {
-                                    Sounds.playSfx(root.keySound);
-                                }
+                                Sounds.playSfx(root.keySound);
                                 root.filterData();
                                 root.searchChanged(newText);
                                 if (root.isPathSelector && legacyPathScanner.item && newText.length > 0) {
@@ -400,9 +398,17 @@ Item {
             anchors.fill: parent
             radius: parent.radius
             color: "#ffffff"
-            visible: !glass.active
+            visible: !glass.active && root.flashOpacity > 0.001
             opacity: root.flashOpacity
-            PropertyAnimation on opacity { id: btnFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+        }
+
+        NumberAnimation {
+            id: btnFlashAnim
+            target: root
+            property: "flashOpacity"
+            to: 0
+            duration: 400
+            easing.type: Easing.OutExpo
         }
 
         SequentialAnimation {
@@ -424,9 +430,7 @@ Item {
                 root.flashOpacity = 0.2;
                 btnFlashAnim.start();
 
-                if (typeof Sounds !== "undefined") {
-                    Sounds.playSfx(root.clickSound);
-                }
+                Sounds.playSfx(root.clickSound);
                 root.clicked();
 
                 if (root.isEditing) {
@@ -478,7 +482,6 @@ Item {
                 id: popupBg
                 radius: Math.min(root.cornerRadius, 16)
                 color: popupGlass.active ? "transparent" : root.dropdownColor
-                layer.enabled: !ThemeBackend.liquidGlass
                 property var glassBackdropItem: root.glassBackdrop
 
                 GlassFill {
@@ -649,9 +652,7 @@ Item {
                         onTriggered: {
                             if (!delegateRect.shown) {
                                 delegateRect.shown = true;
-                                if (typeof Sounds !== "undefined") {
-                                    Sounds.playSfx(root.listSound, 0.75);
-                                }
+                                Sounds.playSfx(root.listSound, 0.75);
                             }
                         }
                     }
@@ -720,9 +721,17 @@ Item {
                         anchors.fill: parent
                         radius: parent.radius
                         color: "#ffffff"
-                        visible: !delegateGlass.active
+                        visible: !delegateGlass.active && delegateRect.flashOpacity > 0.001
                         opacity: delegateRect.flashOpacity
-                        PropertyAnimation on opacity { id: itemFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+                    }
+
+                    NumberAnimation {
+                        id: itemFlashAnim
+                        target: delegateRect
+                        property: "flashOpacity"
+                        to: 0
+                        duration: 400
+                        easing.type: Easing.OutExpo
                     }
 
                     Text {
@@ -766,9 +775,7 @@ Item {
                             }
                             popup.close();
                             root.stopEditing();
-                            if (typeof Sounds !== "undefined") {
-                                Sounds.playSfx(root.clickSound);
-                            }
+                            Sounds.playSfx(root.clickSound);
                         }
                     }
                 }

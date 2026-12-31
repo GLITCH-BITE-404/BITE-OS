@@ -16,7 +16,9 @@ Item {
     readonly property var barMonitors: (rawSettings && rawSettings.bar && Array.isArray(rawSettings.bar.monitors)) ? rawSettings.bar.monitors : null
     readonly property bool autoUpdate: Boolean(_resolveSetting("general.autoUpdate", true))
     property bool isWriting: false
+    property bool parseFailed: false
     property var pendingPayload: null
+    property var _debouncedPayload: null
     property string lastWrittenContent: ""
 
     function isBarEnabledOnScreen(screen) {
@@ -28,17 +30,26 @@ Item {
     }
 
     readonly property string writerScript:
-        'target="$1"\n' +
-        'content="$2"\n' +
+        'target="$(readlink -f "$1" 2>/dev/null)"\n' +
+        '[ -n "$target" ] && [ -w "$(dirname "$target")" ] || target="$1"\n' +
+        'broken="$1.broken" keep="$2"\n' +
+        'shift 2\n' +
         'dir="$(dirname "$target")"\n' +
         'mkdir -p "$dir" || exit 1\n' +
         'tmp="$dir/.settings_tmp_$$\"\n' +
         'trap \'rm -f "$tmp"\' EXIT INT TERM HUP\n' +
-        'printf "%s\\n" "$content" > "$tmp" || exit 1\n' +
+        '{ printf "%s" "$@" && echo; } > "$tmp" || exit 1\n' +
         'if [ -s "$tmp" ]; then\n' +
         '  chmod 644 "$tmp" 2>/dev/null || true\n' +
+        '  [ "$keep" = 1 ] && cp "$target" "$broken"\n' +
         '  mv "$tmp" "$target"\n' +
         'fi\n'
+
+    function writerCommand(str) {
+        let keep = parseFailed ? "1" : "0";
+        parseFailed = false;
+        return ["bash", "-c", writerScript, "_", settingsJsonPath, keep].concat(str.match(/[\s\S]{1,30000}/gu));
+    }
 
     signal settingsLoaded()
 
@@ -68,10 +79,6 @@ Item {
             cur = cur[p];
         }
         cur[parts[parts.length - 1]] = value;
-    }
-
-    function sh(cmd) {
-        Quickshell.execDetached(["bash", "-c", cmd]);
     }
 
     function cloneValue(val) {
@@ -147,7 +154,7 @@ Item {
         }
         if (areEqual(rawSettings, next)) return;
         rawSettings = next;
-        dispatchWrite(next);
+        scheduleWrite(next);
     }
 
     function replaceSettings(settingsObj) {
@@ -155,7 +162,29 @@ Item {
         let next = cloneValue(settingsObj);
         if (areEqual(rawSettings, next)) return;
         rawSettings = next;
+        writeDebounceTimer.stop();
+        _debouncedPayload = null;
         dispatchWrite(next);
+    }
+
+    function scheduleWrite(settingsObj) {
+        _debouncedPayload = cloneValue(settingsObj);
+        writeDebounceTimer.restart();
+    }
+
+    function flushWrite() {
+        writeDebounceTimer.stop();
+        if (_debouncedPayload === null) return;
+        let next = _debouncedPayload;
+        _debouncedPayload = null;
+        dispatchWrite(next);
+    }
+
+    Timer {
+        id: writeDebounceTimer
+        interval: 200
+        repeat: false
+        onTriggered: config.flushWrite()
     }
 
     function dispatchWrite(settingsObj) {
@@ -163,10 +192,13 @@ Item {
             pendingPayload = cloneValue(settingsObj);
             return;
         }
-        isWriting = true;
         let str = JSON.stringify(settingsObj, null, 2);
+        if (str === lastWrittenContent) {
+            return;
+        }
+        isWriting = true;
         lastWrittenContent = str;
-        writerProc.command = ["bash", "-c", writerScript, "_", settingsJsonPath, str + "\n"];
+        writerProc.command = writerCommand(str);
         writerProc.running = true;
     }
 
@@ -179,7 +211,7 @@ Item {
                 let next = config.pendingPayload;
                 config.pendingPayload = null;
                 config.dispatchWrite(next);
-            } else {
+            } else if (!writeDebounceTimer.running && config._debouncedPayload === null) {
                 config.settingsLoaded();
             }
         }
@@ -191,23 +223,30 @@ Item {
         watchChanges: true
         onFileChanged: reload()
 
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) config.dataReady = true;
+        }
+
         onLoaded: {
             try {
                 let raw = typeof text === "function" ? text() : text;
                 if (typeof raw === "string") {
                     let trimmed = raw.trim();
-                    if (config.isWriting || config.pendingPayload !== null) {
+                    if (config.isWriting || config.pendingPayload !== null || writeDebounceTimer.running || config._debouncedPayload !== null) {
                         config.dataReady = true;
                         return;
                     }
 
                     if (trimmed === config.lastWrittenContent.trim()) {
+                        config.parseFailed = false;
                         config.dataReady = true;
                         return;
                     }
                     if (trimmed.length > 0) {
                         let parsed = JSON.parse(trimmed);
+                        config.parseFailed = false;
                         if (parsed && typeof parsed === "object") {
+                            config.lastWrittenContent = JSON.stringify(parsed, null, 2);
                             if (!config.areEqual(config.rawSettings, parsed)) {
                                 config.rawSettings = parsed;
                                 config.settingsLoaded();
@@ -216,6 +255,8 @@ Item {
                     }
                 }
             } catch (e) {
+                config.parseFailed = true;
+                console.warn("Config: settings.json is not valid JSON, it will be kept as settings.json.broken", e);
             }
             config.dataReady = true;
         }
@@ -227,10 +268,17 @@ Item {
         }
     }
 
-    Component.onDestruction: {
-        let targetObj = pendingPayload !== null ? pendingPayload : rawSettings;
+    function flushOnExit() {
+        writeDebounceTimer.stop();
+        if (!dataReady) return;
+        let targetObj = _debouncedPayload !== null ? _debouncedPayload : (pendingPayload !== null ? pendingPayload : rawSettings);
         let str = JSON.stringify(targetObj, null, 2);
+        if (_debouncedPayload === null && pendingPayload === null && (str === lastWrittenContent || (lastWrittenContent === "" && str === "{}"))) return;
+        _debouncedPayload = null;
+        pendingPayload = null;
         lastWrittenContent = str;
-        Quickshell.execDetached(["bash", "-c", writerScript, "_", settingsJsonPath, str + "\n"]);
+        Quickshell.execDetached(writerCommand(str));
     }
+
+    Component.onDestruction: flushOnExit()
 }

@@ -169,7 +169,6 @@ Item {
     }
 
     function playTickThrottled(vol) {
-        if (typeof Sounds === "undefined") return;
         let now = Date.now();
         if (now - root._lastTickTime >= 50) {
             root._lastTickTime = now;
@@ -346,7 +345,15 @@ Item {
             color: "#ffffff"
             opacity: handle.flashOpacity
             visible: !handleGlass.active && handle.flashOpacity > 0.001
-            PropertyAnimation on opacity { id: handleFlashAnim; to: 0; duration: 250; easing.type: Easing.OutCubic }
+        }
+
+        NumberAnimation {
+            id: handleFlashAnim
+            target: handle
+            property: "flashOpacity"
+            to: 0
+            duration: 250
+            easing.type: Easing.OutCubic
         }
 
         Text {

@@ -5,6 +5,7 @@ import Quickshell
 import "../"
 import "../reusables"
 import "../reusables/guide"
+import "plugins"
 
 GuideTab {
     id: dockTabRoot
@@ -249,9 +250,7 @@ GuideTab {
                                 onClicked: {
                                     let nextEditing = !dockTabRoot.currentEditing;
                                     dockTabRoot.updateDockSetting("editing", nextEditing);
-                                    if (typeof Sounds !== "undefined") {
-                                        Sounds.playSfx(nextEditing ? "guide/barconfig/out.wav" : "guide/barconfig/in.wav");
-                                    }
+                                    Sounds.playSfx(nextEditing ? "guide/barconfig/out.wav" : "guide/barconfig/in.wav");
                                     dockTabRoot.rootObj.dismissHost();
                                 }
                             }
@@ -326,7 +325,7 @@ GuideTab {
                                                 }
                                                 property bool failedLoad: false
 
-                                                visible: source !== "" && status === Image.Ready && !failedLoad && !AppMatcher.iconMissing(source)
+                                                visible: source !== "" && status === Image.Ready && !failedLoad && !AppMatcher.iconMissing(appCardIcon)
 
                                                 source: {
                                                     let ic = modelData.icon || "";
@@ -982,5 +981,7 @@ GuideTab {
                     }
                 }
             }
+
+            PluginCards { page: "dock"; tab: dockTabRoot }
         }
     }

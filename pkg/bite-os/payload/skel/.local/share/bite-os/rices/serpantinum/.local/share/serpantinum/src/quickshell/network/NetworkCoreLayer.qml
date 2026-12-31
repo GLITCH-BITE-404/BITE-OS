@@ -98,7 +98,7 @@ Item {
                             MultiEffect {
                                 source: centralCore
                                 anchors.fill: parent
-                                shadowEnabled: window.visible && window.currentPower
+                                shadowEnabled: window.visible
                                 shadowColor: "#000000"
                                 shadowOpacity: window.currentPower ? 0.5 : 0.0
                                 shadowBlur: 1.2
@@ -181,7 +181,15 @@ Item {
                             color: "#ffffff"
                             visible: !coreGlass.active && centralCore.flashOpacity > 0.001
                             opacity: centralCore.flashOpacity
-                            PropertyAnimation on opacity { id: coreFlashAnim; to: 0; duration: 500; easing.type: Easing.OutExpo }
+                        }
+
+                        NumberAnimation {
+                            id: coreFlashAnim
+                            target: centralCore
+                            property: "flashOpacity"
+                            to: 0
+                            duration: 500
+                            easing.type: Easing.OutExpo
                         }
 
                         Loader {

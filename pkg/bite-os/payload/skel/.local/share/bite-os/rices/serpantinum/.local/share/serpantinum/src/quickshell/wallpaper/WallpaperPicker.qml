@@ -32,6 +32,7 @@ HostedPanel {
     property string _lastFilter: "All"
     property string searchQuery: ""
     property bool isOnlineSearch: false
+    property string activeSource: ""
     property bool isSearchPaused: false
     property bool hasSearched: false
     property var colorMap: ({})
@@ -291,7 +292,8 @@ HostedPanel {
         { name: "All", hex: "", label: I18n.t("wallpaper.filters.all"), icon: "󰕰", iconSize: 15 },
         { name: "Favorites", hex: "", label: "", icon: "󰓎", iconSize: 16 },
         { name: "History", hex: "", label: I18n.t("wallpaper.filters.history"), icon: "󰦛", iconSize: 16 },
-        { name: "Video", hex: "", label: I18n.t("wallpaper.filters.vid"), icon: "󰐊", iconSize: 14 },
+        { name: "Video", hex: "", label: I18n.t("wallpaper.filters.vid"), icon: "󰐊", iconSize: 14 }
+    ].concat(window.pluginFilters.map(part => ({ name: part.entry.key, hex: "", label: part.entry.name, icon: part.entry.icon, iconSize: 16 })), [
         { name: "Red", hex: "#FF4500", label: "", icon: "", iconSize: 0 },
         { name: "Orange", hex: "#FFA500", label: "", icon: "", iconSize: 0 },
         { name: "Yellow", hex: "#FFD700", label: "", icon: "", iconSize: 0 },
@@ -300,7 +302,79 @@ HostedPanel {
         { name: "Purple", hex: "#8A2BE2", label: "", icon: "", iconSize: 0 },
         { name: "Pink", hex: "#FF69B4", label: "", icon: "", iconSize: 0 },
         { name: "Monochrome", hex: "#A9A9A9", label: "", icon: "", iconSize: 0 }
-    ]
+    ])
+
+    PluginParts {
+        id: filterParts
+        place: "wallpaper.filter"
+        shown: window.visible
+    }
+
+    PluginParts {
+        id: sourceParts
+        place: "wallpaper.source"
+        shown: window.visible
+    }
+
+    readonly property var pluginFilters: filterParts.ready.slice(0, 4)
+    readonly property var pluginWallpapers: {
+        let _v = window.cacheVersion;
+        if (window.pluginFilters.length === 0) return [];
+        let list = [];
+        for (let model of [localProxyModel, videoProxyModel]) {
+            for (let i = 0; i < model.count; i++) list.push(window.wallpaperItem(model.get(i).fileName));
+        }
+        return list;
+    }
+
+    onPluginFiltersChanged: {
+        if (window.isPluginFilter(window.currentFilter) && !window.pluginFilters.some(part => part.entry.key === window.currentFilter)) window.setFilter("All");
+    }
+
+    function isPluginFilter(name) {
+        return name.startsWith("p:");
+    }
+
+    function isListFilter(name) {
+        return name === "History" || name === "Favorites" || window.isPluginFilter(name);
+    }
+
+    function pluginFilterItems() {
+        let part = window.pluginFilters.find(part => part.entry.key === window.currentFilter);
+        return part ? window.namedItems(Array.from(part.item.names || []), window.currentFilter) : [];
+    }
+
+    function wallpaperItem(fileName) {
+        let item = window.thumbLookup[fileName] || window.thumbLookup[window.getCleanBaseName(fileName)] || {};
+        let name = window.getOriginalFileName(fileName);
+        return {
+            "name": name,
+            "path": window.srcDir + "/" + name,
+            "video": window.isVideoTarget(fileName),
+            "color": String(item.hex || ""),
+            "group": String(item.bucket || "")
+        };
+    }
+
+    Instantiator {
+        model: window.pluginFilters
+
+        QtObject {
+            id: filterLink
+            required property var modelData
+            readonly property Binding wallpapers: Binding {
+                target: filterLink.modelData.item
+                property: "wallpapers"
+                value: window.pluginWallpapers
+            }
+            readonly property Connections names: Connections {
+                target: filterLink.modelData.item
+                function onNamesChanged() {
+                    if (window.visible && window.currentFilter === filterLink.modelData.entry.key) window.applyFilters(false);
+                }
+            }
+        }
+    }
 
     FileView {
         id: wallpaperHistoryReader
@@ -404,9 +478,6 @@ HostedPanel {
             if (exitCode === 0) {
                 window.downloadErrorMessage = "";
                 window.setWallpaperOnMonitors(targetDestFile, targetTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(targetDestFile);
-                }
             } else {
                 window.downloadErrorMessage = I18n.t("wallpaper.notifications.download_failed", "Download failed");
                 downloadErrorTimer.restart();
@@ -449,6 +520,8 @@ HostedPanel {
                     if (nextState === "waiting") {
                         Qt.callLater(function() { if (!window._destroyed) window.maybeRequestMoreSearch(); });
                     }
+                } else if (msg.type === "page") {
+                    window.askSource(Number(msg.page), searchProcess.activeSession);
                 } else if (msg.type === "item" && msg.item) {
                     window.queueSearchItem(msg.item);
                 }
@@ -461,18 +534,6 @@ HostedPanel {
             window.flushSearchBatch();
             if (window.searchStatus === "searching" || window.searchStatus === "waiting") {
                 window.searchStatus = searchProxyModel.count > 0 ? "done" : (exitCode === 0 ? "empty" : "error");
-            }
-        }
-    }
-
-    Process {
-        id: videoSnapshotProcess
-        running: false
-        property string snapPath: Caching.getCacheDir("wallpaper") + "/current_wallpaper.png"
-
-        onExited: (exitCode) => {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(snapPath);
             }
         }
     }
@@ -706,13 +767,10 @@ HostedPanel {
             let existingFile = window.srcDir + "/" + window.getOriginalFileName(safeFileName);
             let targetSaveName = safeFileName.replace(/\.webp$/i, ".jpg");
             let destFile = window.srcDir + "/" + targetSaveName;
-            let cacheDir = Caching.getCacheDir("wallpaper");
+            let cacheDir = window.searchRunDir;
 
             if (alreadyExists) {
                 window.setWallpaperOnMonitors(existingFile, randomTransition);
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(existingFile);
-                }
             } else {
                 let meta = window.searchMetaLookup[safeFileName] || {};
                 window.downloadToken++;
@@ -742,34 +800,11 @@ HostedPanel {
 
         let lookup = window.thumbLookup[safeFileName] || window.thumbLookup[window.getCleanBaseName(safeFileName)] || {};
         let finalPath = lookup.filePath || (window.srcDir + "/" + realFileName);
-        let posterPath = lookup.posterPath || "";
 
         window.setWallpaperOnMonitors(finalPath, randomTransition);
-
-        let isVid = isVideo || window.isVideoTarget(safeFileName) || finalPath.toLowerCase().match(/\.(mp4|mkv|mov|webm)$/) !== null;
-
-        if (isVid) {
-            if (posterPath && posterPath !== "") {
-                if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                    Matugen.generate(posterPath);
-                }
-            } else {
-                let snap = Caching.getCacheDir("wallpaper") + "/current_wallpaper.png";
-                videoSnapshotProcess.command = [
-                    "bash", "-c",
-                    "ffmpeg -y -hide_banner -loglevel error -ss 0.5 -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null || ffmpeg -y -hide_banner -loglevel error -i \"$1\" -frames:v 1 -q:v 2 \"$2\" 2>/dev/null",
-                    "_",
-                    finalPath,
-                    snap
-                ];
-                videoSnapshotProcess.running = true;
-            }
-        } else {
-            if (typeof Matugen !== "undefined" && typeof Matugen.generate === "function") {
-                Matugen.generate(finalPath);
-            }
-        }
     }
+
+    property bool _searchSessionActive: false
 
     QtObject {
         id: searchState
@@ -777,16 +812,25 @@ HostedPanel {
         property bool searched: false
         property string lastName: ""
         property int sessionId: 0
+        property string _lastSavedJson: ""
+        property bool _hasPersistedState: false
 
         readonly property string filePath: Caching.getCacheDir("wallpaper") + "/search_state.json"
 
-        function save() {
-            let data = JSON.stringify({
+        function serialized() {
+            return JSON.stringify({
                 query: searchState.query,
                 searched: searchState.searched,
                 lastName: searchState.lastName,
                 sessionId: searchState.sessionId
             });
+        }
+
+        function save() {
+            let data = searchState.serialized();
+            if (data === searchState._lastSavedJson) return;
+            searchState._lastSavedJson = data;
+            searchState._hasPersistedState = true;
             searchStateFile.setText(data + "\n");
         }
     }
@@ -803,6 +847,34 @@ HostedPanel {
     function sendSearchCommand(cmd) {
         if (searchProcess.running && searchProcess.stdinEnabled) {
             searchProcess.write(cmd + "\n");
+        }
+    }
+
+    function askSource(page, session) {
+        let answered = false;
+        let done = list => {
+            if (answered || session !== window.searchSessionId) return;
+            answered = true;
+            let results = list ? Array.from(list).filter(it => it && /^https?:/.test(it.image)).map(it => ({
+                "image": String(it.image),
+                "thumb": String(it.thumb || it.image),
+                "referer": String(it.referer || ""),
+                "width": Number(it.width) || 0,
+                "height": Number(it.height) || 0,
+                "title": String(it.title || "")
+            })) : null;
+            window.sendSearchCommand("page " + JSON.stringify(results));
+        };
+        let part = sourceParts.ready.find(part => part.entry.key === window.activeSource);
+        if (!part) {
+            done(null);
+            return;
+        }
+        try {
+            part.item.search(window.searchQuery, page, done);
+        } catch (e) {
+            part.entry.context.log.error("wallpaper search failed: " + e);
+            done(null);
         }
     }
 
@@ -853,7 +925,7 @@ HostedPanel {
                 window._silentFilterChange = true;
                 window.currentFilter = "All";
                 window._silentFilterChange = false;
-            } else if (window.currentFilter !== "All" && window.currentFilter !== "History" && window.currentFilter !== "Favorites") {
+            } else if (window.currentFilter !== "All" && !window.isListFilter(window.currentFilter)) {
                 let b = window.bucketMap[window.targetWallName] || window.bucketMap[window.getCleanName(window.targetWallName)] || window.bucketMap[window.getCleanBaseName(window.targetWallName)] || "";
                 if (b !== window.currentFilter) {
                     window._silentFilterChange = true;
@@ -867,15 +939,20 @@ HostedPanel {
 
     function refreshForDisplay() {
         window._refreshedForDisplay = true;
-        if (!window.targetWallName) {
-            let scName = masterWindow.screen ? masterWindow.screen.name : "";
-            let current = (typeof Wallpaper !== "undefined") ? Wallpaper.getWallpaper(scName) : "";
-            if (current) window.targetWallName = current;
-        }
+        let scName = masterWindow.screen ? masterWindow.screen.name : "";
+        let activeWallpaper = Wallpaper.getWallpaper(scName);
         window.initialFocusSet = false;
-        window.trackerResolved = false;
-        wallpaperMonitorTracker.running = false;
-        wallpaperMonitorTracker.running = true;
+        if (activeWallpaper !== "") {
+            window.trackerResolved = true;
+            let newTarget = (window.widgetArg !== "") ? window.widgetArg : activeWallpaper;
+            if (newTarget !== "") {
+                window.targetWallName = newTarget;
+            }
+        } else {
+            window.trackerResolved = false;
+            wallpaperMonitorTracker.running = false;
+            wallpaperMonitorTracker.running = true;
+        }
         wallpaperHistoryReader.reload();
         window.isFilterAnimating = true;
         filterAnimationTimer.restart();
@@ -917,14 +994,19 @@ HostedPanel {
                     Caching.getRunDir("wallpaper")
                 ]);
             } else {
-                searchState.save();
-                window.sendSearchCommand("stop");
-                searchProcess.running = false;
-                Quickshell.execDetached([
-                    window.scriptDir + "/search_control.sh",
-                    "stop",
-                    Caching.getRunDir("wallpaper")
-                ]);
+                if (searchState._hasPersistedState) {
+                    searchState.save();
+                }
+                if (searchProcess.running || window._searchSessionActive) {
+                    window._searchSessionActive = false;
+                    window.sendSearchCommand("stop");
+                    searchProcess.running = false;
+                    Quickshell.execDetached([
+                        window.scriptDir + "/search_control.sh",
+                        "stop",
+                        Caching.getRunDir("wallpaper")
+                    ]);
+                }
             }
             Qt.callLater(function() {
                 if (!window._destroyed && !window.visible) gc();
@@ -971,6 +1053,10 @@ HostedPanel {
         if (window.currentFilter === "All" || window.currentFilter === "History") return "";
         if (window.currentFilter === "Favorites") return I18n.t("wallpaper.notifications.favorites", "Favorites");
         if (window.currentFilter === "Video") return I18n.t("wallpaper.notifications.videos");
+        if (window.isPluginFilter(window.currentFilter)) {
+            let part = window.pluginFilters.find(part => part.entry.key === window.currentFilter);
+            return part ? part.entry.name : "";
+        }
         return window.currentFilter;
     }
 
@@ -1042,7 +1128,10 @@ HostedPanel {
 
         let rawSearchDir = decodeURIComponent(window.searchDir.replace(/^file:\/\//, ""));
         let currentSession = window.searchSessionId;
-        let provider = Config.getSetting("wallpaperSearchProvider", "ddg") === "wallhaven" ? "wallhaven" : "ddg";
+        let provider = Config.getSetting("wallpaperSearchProvider", "ddg");
+        window.activeSource = sourceParts.ready.some(part => part.entry.key === provider) ? provider : "";
+        if (window.activeSource !== "") provider = "plugin";
+        else if (provider !== "wallhaven") provider = "ddg";
         let dpr = (typeof Screen !== "undefined" && Screen.devicePixelRatio > 0) ? Screen.devicePixelRatio : 1;
         let screenW = Math.max(1, Math.round(((typeof Screen !== "undefined" && Screen.width > 0) ? Screen.width : 1920) * dpr));
         let screenH = Math.max(1, Math.round(((typeof Screen !== "undefined" && Screen.height > 0) ? Screen.height : 1080) * dpr));
@@ -1061,7 +1150,7 @@ HostedPanel {
             "--provider", provider,
             "--search-dir", rawSearchDir,
             "--cache-dir", Caching.getCacheDir("wallpaper"),
-            "--run-dir", Caching.getRunDir("wallpaper"),
+            "--run-dir", window.searchRunDir,
             "--width", String(screenW),
             "--height", String(screenH),
             "--max-results", String(window.maxSearchWallpapers),
@@ -1070,11 +1159,13 @@ HostedPanel {
             "--on-demand"
         ];
         searchProcess.running = true;
+        window._searchSessionActive = true;
         view.forceActiveFocus();
     }
 
     readonly property string homeDir: "file://" + Quickshell.env("HOME")
-    readonly property string searchDir: "file://" + Caching.getCacheDir("wallpaper") + "/search_thumbs"
+    readonly property string searchRunDir: Caching.xdgRuntimeDir !== "" ? Caching.getRunDir("wallpaper") : Caching.getCacheDir("wallpaper")
+    readonly property string searchDir: "file://" + window.searchRunDir + "/search_thumbs"
 
     readonly property real itemWidth: window.s(400)
     readonly property real itemHeight: window.s(420)
@@ -1166,11 +1257,11 @@ HostedPanel {
         return items;
     }
 
-    function getFavoriteItems() {
+    function namedItems(names, bucket) {
         let items = [];
         let seen = {};
-        for (let i = 0; i < window.favoritesList.length; i++) {
-            let name = window.favoritesList[i];
+        for (let i = 0; i < names.length; i++) {
+            let name = names[i];
             let clean = window.getCleanBaseName(name);
             if (!clean || seen[clean]) continue;
             let lookup = window.thumbLookup[clean] || window.thumbLookup[name];
@@ -1184,7 +1275,7 @@ HostedPanel {
                 "posterUrl": String(lookup.posterUrl || ""),
                 "isVideo": !!lookup.isVideo,
                 "hex": lookup.hex || "#808080",
-                "bucket": "Favorites"
+                "bucket": bucket
             });
         }
         return items;
@@ -1271,7 +1362,7 @@ HostedPanel {
 
     FolderListModel {
         id: srcModel
-        folder: "file://" + window.srcDir
+        folder: Caching.fileUrl(window.srcDir)
         nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.gif", "*.bmp", "*.mp4", "*.mkv", "*.mov", "*.webm", "*.JPG", "*.JPEG", "*.PNG", "*.WEBP", "*.GIF", "*.BMP", "*.MP4", "*.MKV", "*.MOV", "*.WEBM"]
         caseSensitive: true
         showDirs: false
@@ -1310,8 +1401,11 @@ HostedPanel {
                     searchState.searched = !!data.searched;
                     searchState.lastName = data.lastName || "";
                     searchState.sessionId = data.sessionId || 0;
+                    searchState._lastSavedJson = searchState.serialized();
+                    searchState._hasPersistedState = true;
 
                     if (searchState.searched) {
+                        window._searchSessionActive = true;
                         searchInput.text = searchState.query;
                         window.searchQuery = searchState.query;
                         window.hasSearched = true;
@@ -1322,7 +1416,7 @@ HostedPanel {
                         searchMetaReader.reload();
                     }
                 }
-            } catch(e) {}
+            } catch (e) { console.warn("WallpaperPicker: restoring search state failed", e); }
         }
     }
 
@@ -1355,7 +1449,7 @@ HostedPanel {
                         window.appendSearchBatch(data.items);
                     }
                 }
-            } catch(e) {}
+            } catch (e) { console.warn("WallpaperPicker: parsing search metadata failed", e); }
         }
     }
 
@@ -1370,7 +1464,7 @@ HostedPanel {
                 if (data && data.srcDir === window.srcDir) {
                     window.loadIndexData(data);
                 }
-            } catch(e) {}
+            } catch (e) { console.warn("WallpaperPicker: parsing wallpaper index failed", e); }
         }
     }
 
@@ -1392,7 +1486,7 @@ HostedPanel {
                     try {
                         let data = JSON.parse(trimmed);
                         window.loadIndexData(data);
-                    } catch(e) {}
+                    } catch (e) { console.warn("WallpaperPicker: parsing wallpaper index failed", e); }
                 }
             }
         }
@@ -1597,7 +1691,7 @@ HostedPanel {
         if (displayModel.count > 0 && window._lastProxyVersion === window.cacheVersion) {
             if (isLocalMode && wasLocalMode) {
                 canReuseDisplay = true;
-            } else if (window.currentFilter === window._lastFilterApplied && window.currentFilter !== "History" && window.currentFilter !== "Favorites") {
+            } else if (window.currentFilter === window._lastFilterApplied && !window.isListFilter(window.currentFilter)) {
                 canReuseDisplay = true;
             }
         }
@@ -1712,8 +1806,8 @@ HostedPanel {
                     }
                 }
             }
-        } else if (window.currentFilter === "History" || window.currentFilter === "Favorites") {
-            let histItems = window.currentFilter !== "History" ? window.getFavoriteItems() : (window.recentMode === "added" ? window.getRecentlyAddedItems() : window.getHistoryItems());
+        } else if (window.isListFilter(window.currentFilter)) {
+            let histItems = window.isPluginFilter(window.currentFilter) ? window.pluginFilterItems() : window.currentFilter !== "History" ? window.namedItems(window.favoritesList, "Favorites") : (window.recentMode === "added" ? window.getRecentlyAddedItems() : window.getHistoryItems());
             for (let h = 0; h < histItems.length; h++) {
                 let fname = histItems[h].fileName;
                 if (!fname || seenNames[fname]) continue;
@@ -2296,7 +2390,7 @@ HostedPanel {
                         let player = window.ensurePreviewPlayer();
                         isPlayingVideo = true;
                         player.videoOutput = cardBodyLoader.item ? cardBodyLoader.item.previewOutput : null;
-                        player.source = delegateRoot.itemFileUrl !== "" ? delegateRoot.itemFileUrl : ("file://" + window.srcDir + "/" + window.getOriginalFileName(delegateRoot.safeFileName));
+                        player.source = delegateRoot.itemFileUrl !== "" ? delegateRoot.itemFileUrl : Caching.fileUrl(window.srcDir + "/" + window.getOriginalFileName(delegateRoot.safeFileName));
                         player.play();
                     }
                 }
@@ -2592,6 +2686,21 @@ HostedPanel {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: window.toggleFavorite(delegateRoot.safeFileName)
                                             }
+                                        }
+                                    }
+                                }
+
+                                Loader {
+                                    active: favoriteButtonLoader.active
+                                    anchors.left: favoriteButtonLoader.right
+                                    anchors.top: favoriteButtonLoader.top
+                                    anchors.leftMargin: window.s(4)
+                                    sourceComponent: Component {
+                                        WallpaperItemButtons {
+                                            host: window
+                                            fileName: delegateRoot.safeFileName
+                                            isVideo: delegateRoot.isVideo
+                                            transform: Matrix4x4 { property real s: -window.skewFactor; matrix: Qt.matrix4x4(1, s, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                                         }
                                     }
                                 }
@@ -3223,10 +3332,10 @@ HostedPanel {
     }
 
     Component.onCompleted: {
-        Quickshell.execDetached(["bash", "-c", "mkdir -p '" + decodeURIComponent(window.searchDir.replace("file://", "")) + "'"]);
+        Quickshell.execDetached(["mkdir", "-p", decodeURIComponent(window.searchDir.replace("file://", ""))]);
 
         searchStateReader.path = Caching.getCacheDir("wallpaper") + "/search_state.json";
-        searchMetaReader.path = Caching.getCacheDir("wallpaper") + "/search_meta.json";
+        searchMetaReader.path = window.searchRunDir + "/search_meta.json";
         indexDiskReader.path = Caching.getCacheDir("wallpaper") + "/current_index.json";
         window.syncFromSrcModel();
         indexerDebounceTimer.restart();

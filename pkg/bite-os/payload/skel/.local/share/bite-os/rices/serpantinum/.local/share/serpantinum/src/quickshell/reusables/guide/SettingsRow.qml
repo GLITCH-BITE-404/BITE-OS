@@ -69,7 +69,7 @@ Rectangle {
         for (let i = 0; i < groups.length; i++) {
             try {
                 if (groups[i] && typeof groups[i].releaseOpen === "function") groups[i].releaseOpen();
-            } catch (e) {}
+            } catch (e) { console.warn("SettingsRow: releasing a group failed", e); }
         }
     }
 
@@ -522,6 +522,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: !titleBadgeLoader.active
                         text: root.title
+                        textFormat: Text.PlainText
                         font.family: root.fontFamily
                         font.pixelSize: root.s(root.titlePixelSize)
                         font.bold: root.titleBold
@@ -549,6 +550,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: root.effectiveDescription
+                    textFormat: Text.PlainText
                     font.family: root.fontFamily
                     font.pixelSize: root.s(root.descriptionPixelSize)
                     color: root.dimmed ? ThemeBackend.subtext0 : root.descriptionColor

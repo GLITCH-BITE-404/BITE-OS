@@ -143,7 +143,7 @@ def read_current_version_and_manifest(paths: UpdatePaths) -> tuple[str | None, d
     manifest_data = read_tree_manifest(paths.tree_root)
     if isinstance(manifest_data, dict) and isinstance(manifest_data.get("version"), str):
         return manifest_data["version"], manifest_data
-    for cand in (paths.tree_root / "version.txt", paths.tree_root / "src" / "version.txt"):
+    for cand in (paths.tree_root / "version.txt", Path(__file__).resolve().parents[2] / "version.txt"):
         try:
             val = cand.read_text(encoding="utf-8").strip()
             if val:
@@ -572,6 +572,7 @@ def stage_manifest(
                         "bytes_total": bytes_total,
                     },
                 },
+                durable=False,
             )
             if progress_cb is not None:
                 progress_cb(files_done, total_items, bytes_done, bytes_total)
@@ -811,7 +812,7 @@ def check_for_update(
     auto_update = read_auto_update_setting(paths)
 
     try:
-        atomic_write_text(paths.last_check_file, f"{time.time()}\n")
+        atomic_write_text(paths.last_check_file, f"{time.time()}\n", durable=False)
     except OSError:
         pass
 
@@ -872,7 +873,12 @@ def check_for_update(
 
     url = manifest_url()
     try:
-        manifest_raw = fetch_bytes(url, engine_version=current_version or "0.0.0")
+        manifest_raw = fetch_bytes(
+            url,
+            engine_version=current_version or "0.0.0",
+            cache_path=paths.manifest_cache_file,
+            meta_path=paths.manifest_cache_meta_file,
+        )
     except NetworkError as exc:
         logger.info(f"background check skipped ({exc})")
         existing = read_status(paths.status_file)

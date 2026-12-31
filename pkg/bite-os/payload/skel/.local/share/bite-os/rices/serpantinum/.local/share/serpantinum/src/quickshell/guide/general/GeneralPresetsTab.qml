@@ -10,6 +10,7 @@ import "../../reusables/guide"
 import "../../widgets"
 import "../../lock/redactor"
 import "../display"
+import "../plugins"
 
 GuideTab {
     id: presetsTabRoot
@@ -140,8 +141,9 @@ GuideTab {
     property var pendingRuns: []
     readonly property bool lockLayoutLoaded: LockLayoutStore.loaded
 
-    readonly property string stripSettingsFilter: "del(.general.location, .general.avatarPath, .notifications.soundFile, .notifications.emptyGraphicPath, .wallpaperDir, .wallpaper_dir, .screenshotDir)"
-    readonly property string stripPresetFilter: "del(.wallpapers) | if (.settings | type) == \"object\" then .settings |= " + stripSettingsFilter + " else . end"
+    readonly property string stripSettingsFilter: "del(.general.location, .general.avatarPath, .notifications.soundFile, .notifications.emptyGraphicPath, .wallpaperDir, .wallpaper_dir, .screenshotDir, .plugins)"
+    readonly property string stripPluginsFilter: "def ref: type == \"string\" and test(\"^p:[a-z0-9-]+([.][a-z0-9-]+)+/\"); walk(if type == \"array\" then map(select((ref or (type == \"object\" and (.type | ref))) | not)) elif type == \"object\" then with_entries(select(.key | ref | not)) else . end)"
+    readonly property string stripPresetFilter: "del(.wallpapers, .plugins) | if (.settings | type) == \"object\" then .settings |= " + stripSettingsFilter + " else . end | " + stripPluginsFilter
 
     function startProcessRun(run) {
         if (destroyed) return;
@@ -392,7 +394,7 @@ GuideTab {
         for (let i = 0; widgets && i < widgets.length; i++) {
             let w = widgets[i];
             let typeStr = w.type || w.wType || "time";
-            let defSize = (typeof WidgetRegistry !== "undefined" && typeof WidgetRegistry.defaultSize === "function")
+            let defSize = (typeof WidgetRegistry.defaultSize === "function")
                 ? WidgetRegistry.defaultSize(typeStr)
                 : ({ w: 250, h: 120 });
             let isStretchW = !!(w.stretchWidth || w.wStretchWidth);
@@ -625,6 +627,12 @@ GuideTab {
             settings: JSON.parse(JSON.stringify(Config.rawSettings || {})),
             wallpapers: Object.assign({}, Wallpaper.screenWallpaperPaths)
         };
+        let pluginSettings = payload.settings.plugins || {};
+        delete payload.settings.plugins;
+        payload.plugins = {};
+        for (let info of PluginManager.plugins) {
+            payload.plugins[info.id] = { name: info.name, enabled: info.enabled, settings: (pluginSettings[info.id] || {}).settings || {} };
+        }
         if (lockLayoutLoaded) payload.lockscreen = LockLayoutStore.toData();
         abortCapture(id);
         let gen = captureGen[id];
@@ -731,7 +739,7 @@ GuideTab {
     }
 
     function applyPreset(preset) {
-        if (preset && !preset.isSystem) preset = presets.find(p => p.id === preset.id) || preset;
+        if (preset) preset = (preset.isSystem ? systemPresets : presets).find(p => p.id === preset.id) || preset;
         if (!preset || !preset.settings) return;
         abortAllCaptures();
         let settings = preset.isSystem ? CommunityPresets.mergeSettings(Config.rawSettings || {}, preset.settings) : preset.settings;
@@ -739,6 +747,19 @@ GuideTab {
             settings = CommunityPresets.mergeSettings(settings, { "notifications": { "soundFile":systemAssetsDir + "/" + preset.notificationSound } });
         }
         let finalSettings = CommunityPresets.withLocalMachineSettings(CommunityPresets.withInstalledDockApps(settings));
+        let installedPlugins = PluginManager.plugins.map(p => p.id);
+        for (let id in preset.plugins || {}) {
+            if (installedPlugins.indexOf(id) === -1) continue;
+            let saved = preset.plugins[id];
+            if (!finalSettings.plugins) finalSettings.plugins = {};
+            finalSettings.plugins[id] = Object.assign({}, finalSettings.plugins[id], { enabled: saved.enabled, settings: JSON.parse(JSON.stringify(saved.settings)) });
+        }
+        let runningPlugins = installedPlugins.filter(id => preset.plugins && preset.plugins[id] ? preset.plugins[id].enabled : PluginManager.isActive(id));
+        let pluginState = finalSettings.plugins;
+        delete finalSettings.plugins;
+        finalSettings = CommunityPresets.keepPlugins(finalSettings, runningPlugins);
+        if (pluginState !== undefined) finalSettings.plugins = pluginState;
+        let missingPlugins = CommunityPresets.missingPlugins(preset);
 
         let wallEntries = [];
         let walls = preset.wallpapers || {};
@@ -754,7 +775,7 @@ GuideTab {
         }
 
         let widgetEntries = [];
-        let widgets = preset.widgets || {};
+        let widgets = CommunityPresets.keepPlugins(preset.widgets || {}, runningPlugins);
         let snapshot = preset.snapshot || null;
         let snapshotMon = snapshot && snapshot.screen ? String(snapshot.screen).replace(/[^a-zA-Z0-9_-]/g, "_") : "";
         for (let mon in widgets) {
@@ -795,6 +816,7 @@ GuideTab {
                 CommunityPresets.applyLockscreen(lockData);
             });
         }
+        stages.push(function() { CommunityPresets.notifyMissing(missingPlugins); });
         CommunityPresets.runStaged(stages);
     }
 
@@ -811,7 +833,7 @@ GuideTab {
                     }));
                     presetsTabRoot.applySystemPresetsList(list);
                     PresetsCache.systemPresets = list;
-                } catch (e) {}
+                } catch (e) { console.warn("GeneralPresetsTab: parsing system presets failed", e); }
             }
         }
     }
@@ -834,7 +856,7 @@ GuideTab {
                         PresetsCache.presets = list;
                         PresetsCache.raw = out;
                         pruneCaches(list);
-                    } catch (e) {}
+                    } catch (e) { console.warn("GeneralPresetsTab: parsing presets failed", e); }
                 }
             }
             let ps = run.postSave;
@@ -1099,13 +1121,12 @@ GuideTab {
                 }
 
                 function triggerCopy() {
+                    Config.flushWrite();
                     Quickshell.execDetached(["bash", "-c", "wl-copy < \"$1\"", "_", Config.settingsJsonPath]);
                     copyBtnPopAnim.restart();
                     flashOpacity = 0.18;
                     copyBtnFlashAnim.restart();
-                    if (typeof Sounds !== "undefined") {
-                        Sounds.playSfx("reusables/clickbutton/click.wav");
-                    }
+                    Sounds.playSfx("reusables/clickbutton/click.wav");
                     copySequence.restart();
                 }
 
@@ -1296,8 +1317,16 @@ GuideTab {
                         radius: ThemeBackend.borderRadius
                         color: "#ffffff"
                         opacity: copySettingsBtn.flashOpacity
-                        visible: !copyBtnGlass.active
-                        PropertyAnimation on opacity { id: copyBtnFlashAnim; to: 0; duration: 400; easing.type: Easing.OutExpo }
+                        visible: !copyBtnGlass.active && copySettingsBtn.flashOpacity > 0.001
+                    }
+
+                    NumberAnimation {
+                        id: copyBtnFlashAnim
+                        target: copySettingsBtn
+                        property: "flashOpacity"
+                        to: 0
+                        duration: 400
+                        easing.type: Easing.OutExpo
                     }
                 }
 
@@ -1398,5 +1427,7 @@ GuideTab {
                 }
             }
         }
+
+        PluginCards { page: "presets"; tab: presetsTabRoot }
     }
 }

@@ -9,11 +9,11 @@ Item {
     id: root
 
     readonly property bool hasBattery: Boolean(UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery && UPower.displayDevice.isPresent)
-    readonly property bool isDesktop: UPower.displayDevice.ready ? !root.hasBattery : (typeof SystemInfo !== "undefined" ? SystemInfo.isDesktop : true)
+    readonly property bool isDesktop: UPower.displayDevice.ready ? !root.hasBattery : SystemInfo.isDesktop
     readonly property int batteryPercentage: (UPower.displayDevice.ready && root.hasBattery) ? Math.round(FakeBattery.percentage * 100) : 0
     readonly property bool isCharging: root.hasBattery && UPower.displayDevice.ready && (FakeBattery.state === UPowerDeviceState.Charging || FakeBattery.state === UPowerDeviceState.FullyCharged)
     readonly property string stateFilePath: {
-        let base = (typeof Caching !== "undefined" && Caching.runDir) ? Caching.getRunDir() : "/tmp/serpantinum";
+        let base = Caching.runDir ? Caching.getRunDir() : "/tmp/serpantinum";
         return base + "/battery_notif_state.json";
     }
 
@@ -176,7 +176,7 @@ Item {
     }
 
     function checkBattery() {
-        if (!root.hasBattery || root.isDesktop || !UPower.displayDevice.ready || (typeof I18n !== "undefined" && !I18n.isReady)) return;
+        if (!root.hasBattery || root.isDesktop || !UPower.displayDevice.ready || (!I18n.isReady)) return;
 
         let pct = root.batteryPercentage;
         let state = FakeBattery.state;
@@ -197,7 +197,7 @@ Item {
             }
         }
 
-        if (pct < 100) {
+        if (state === UPowerDeviceState.Discharging) {
             root.notifiedFull = false;
         }
 
@@ -209,7 +209,7 @@ Item {
 
             if ((pct >= 100 || state === UPowerDeviceState.FullyCharged) && !root.notifiedFull && root.lastPercentage < 100) {
                 let title = I18n.t("sysnotif.battery.full_title");
-                let body = I18n.t("sysnotif.battery.full_body");
+                let body = I18n.t("sysnotif.battery.full_body", { "pct": pct.toString() });
                 if (title === "sysnotif.battery.full_title" || body === "sysnotif.battery.full_body") return;
                 root.notifiedFull = true;
                 root.sendNotification(
@@ -263,7 +263,7 @@ Item {
     }
 
     Connections {
-        target: (typeof I18n !== "undefined") ? I18n : null
+        target: I18n
         function onLanguageChanged() { root.checkBattery(); }
     }
 

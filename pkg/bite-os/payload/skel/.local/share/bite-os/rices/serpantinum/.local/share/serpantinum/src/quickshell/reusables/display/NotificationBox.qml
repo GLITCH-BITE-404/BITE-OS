@@ -15,7 +15,7 @@ Item {
     implicitHeight: 300
 
     function s(val) {
-        return typeof Scaler !== "undefined" ? Scaler.s(val) : val;
+        return Scaler.s(val);
     }
 
     property var rootContext: null
@@ -47,31 +47,29 @@ Item {
 
     function clearAllNotifs() {
         root.expandedGroups = ({});
-        if (typeof NotificationManager !== "undefined") {
-            if (typeof NotificationManager.clearAll === "function") {
-                NotificationManager.clearAll();
-            } else if (typeof NotificationManager.clearHistory === "function") {
-                NotificationManager.clearHistory();
-            } else if (typeof NotificationManager.clear === "function") {
-                NotificationManager.clear();
-            } else if (typeof NotificationManager.dismissAll === "function") {
-                NotificationManager.dismissAll();
-            }
+        if (typeof NotificationManager.clearAll === "function") {
+            NotificationManager.clearAll();
+        } else if (typeof NotificationManager.clearHistory === "function") {
+            NotificationManager.clearHistory();
+        } else if (typeof NotificationManager.clear === "function") {
+            NotificationManager.clear();
+        } else if (typeof NotificationManager.dismissAll === "function") {
+            NotificationManager.dismissAll();
+        }
 
-            if (NotificationManager.groupedHistory) {
-                if (typeof NotificationManager.dismissGroup === "function" && NotificationManager.groupedHistory.count > 0) {
-                    while (NotificationManager.groupedHistory.count > 0) {
-                        let item = NotificationManager.groupedHistory.get(0);
-                        if (item && item.groupKey !== undefined) {
-                            NotificationManager.dismissGroup(item.groupKey);
-                        } else {
-                            break;
-                        }
+        if (NotificationManager.groupedHistory) {
+            if (typeof NotificationManager.dismissGroup === "function" && NotificationManager.groupedHistory.count > 0) {
+                while (NotificationManager.groupedHistory.count > 0) {
+                    let item = NotificationManager.groupedHistory.get(0);
+                    if (item && item.groupKey !== undefined) {
+                        NotificationManager.dismissGroup(item.groupKey);
+                    } else {
+                        break;
                     }
                 }
-                if (typeof NotificationManager.groupedHistory.clear === "function") {
-                    NotificationManager.groupedHistory.clear();
-                }
+            }
+            if (typeof NotificationManager.groupedHistory.clear === "function") {
+                NotificationManager.groupedHistory.clear();
             }
         }
         NotificationManager.clearNotifications();
@@ -338,12 +336,12 @@ Item {
 
                     onCurrentItemsJsonChanged: {
                         let arr = [];
-                        try { arr = JSON.parse(currentItemsJson); } catch(e) {}
+                        try { if (currentItemsJson) arr = JSON.parse(currentItemsJson); } catch (e) { console.warn("NotificationBox: parsing items failed", e); }
                         
                         let canReuse = (arr.length === memberList.length);
                         if (canReuse) {
                             for (let i = 0; i < arr.length; i++) {
-                                if (arr[i].uid !== memberList[i].uid) { canReuse = false; break; }
+                                if (arr[i].uid !== memberList[i].uid || arr[i].timestamp !== memberList[i].timestamp) { canReuse = false; break; }
                             }
                         }
 
@@ -371,7 +369,7 @@ Item {
 
                     Component.onCompleted: {
                         let arr = [];
-                        try { arr = JSON.parse(currentItemsJson); } catch(e) {}
+                        try { if (currentItemsJson) arr = JSON.parse(currentItemsJson); } catch (e) { console.warn("NotificationBox: parsing items failed", e); }
                         memberList = arr;
                         if (typeof groupKey !== "undefined" && root.expandedGroups[groupKey]) {
                             isExpanded = true;
@@ -844,7 +842,7 @@ Item {
                                                     }
                                                     sourceSize: Qt.size(48, 48)
                                                     fillMode: Image.PreserveAspectFit
-                                                    visible: groupWrapper.customType === "default" && status === Image.Ready && source !== "" && !AppMatcher.iconMissing(source)
+                                                    visible: groupWrapper.customType === "default" && status === Image.Ready && source !== "" && !AppMatcher.iconMissing(groupHeaderIcon)
                                                 }
 
                                                 Text {

@@ -51,6 +51,15 @@ MusicEqualizerState {
         if (bottomSectionSwitch.currentIndex === 1) playAudioIntro();
     }
 
+    property string pluginTab: ""
+    readonly property var pluginTabs: PluginManager.additionsFor("music.tab")
+
+    onPluginTabsChanged: {
+        if (pluginTab === "") return;
+        let index = pluginTabs.findIndex(tab => tab.key === pluginTab);
+        bottomSectionSwitch.currentIndex = index < 0 ? 0 : 3 + index;
+    }
+
     readonly property bool lyricsWanted: popupRoot.active && (bottomSectionSwitch.currentIndex === 2)
 
     SubscriptionGate {
@@ -68,7 +77,7 @@ MusicEqualizerState {
         sequence: "Tab"
         enabled: popupRoot.active
         onActivated: {
-            bottomSectionSwitch.currentIndex = (bottomSectionSwitch.currentIndex + 1) % 3;
+            bottomSectionSwitch.currentIndex = (bottomSectionSwitch.currentIndex + 1) % bottomSectionSwitch.options.length;
         }
     }
 
@@ -76,7 +85,7 @@ MusicEqualizerState {
         sequence: "Backtab"
         enabled: popupRoot.active
         onActivated: {
-            bottomSectionSwitch.currentIndex = (bottomSectionSwitch.currentIndex + 2) % 3;
+            bottomSectionSwitch.currentIndex = (bottomSectionSwitch.currentIndex + bottomSectionSwitch.options.length - 1) % bottomSectionSwitch.options.length;
         }
     }
 
@@ -120,7 +129,7 @@ MusicEqualizerState {
     Text {
         id: eqMeasureText
         visible: false
-        text: popupRoot.eqData && popupRoot.eqData.pending ? (typeof I18n !== "undefined" ? I18n.t("music.eq.apply") : "Apply") : (typeof I18n !== "undefined" ? I18n.t("music.eq.saved") : "Saved")
+        text: popupRoot.eqData && popupRoot.eqData.pending ? (I18n.t("music.eq.apply")) : (I18n.t("music.eq.saved"))
         font.family: ThemeBackend.fontFamily
         font.pixelSize: popupRoot.s(11.5)
         font.bold: true
@@ -129,7 +138,7 @@ MusicEqualizerState {
     Text {
         id: lyricsMeasureText
         visible: false
-        text: typeof I18n !== "undefined" ? I18n.t("music.select_local_file", "Select file") : "Select file"
+        text: I18n.t("music.select_local_file", "Select file")
         font.family: ThemeBackend.fontFamily
         font.pixelSize: popupRoot.s(11.5)
         font.bold: true
@@ -138,7 +147,7 @@ MusicEqualizerState {
     Text {
         id: resetMeasureText
         visible: false
-        text: typeof I18n !== "undefined" ? I18n.t("music.audio.reset", "Reset") : "Reset"
+        text: I18n.t("music.audio.reset", "Reset")
         font.family: ThemeBackend.fontFamily
         font.pixelSize: popupRoot.s(11.5)
         font.bold: true
@@ -148,8 +157,8 @@ MusicEqualizerState {
         id: testMeasureText
         visible: false
         text: popupRoot.audioTestRunning
-            ? (typeof I18n !== "undefined" ? I18n.t("music.audio.stop_test", "Stop") : "Stop")
-            : (typeof I18n !== "undefined" ? I18n.t("music.audio.test", "Test") : "Test")
+            ? (I18n.t("music.audio.stop_test", "Stop"))
+            : (I18n.t("music.audio.test", "Test"))
         font.family: ThemeBackend.fontFamily
         font.pixelSize: popupRoot.s(11.5)
         font.bold: true
@@ -158,7 +167,7 @@ MusicEqualizerState {
     Text {
         id: dynamicMeasureText
         visible: false
-        text: typeof I18n !== "undefined" ? I18n.t("music.eq.dynamic", "Dynamic") : "Dynamic"
+        text: I18n.t("music.eq.dynamic", "Dynamic")
         font.family: ThemeBackend.fontFamily
         font.pixelSize: popupRoot.s(11.5)
         font.bold: true
@@ -441,7 +450,7 @@ MusicEqualizerState {
             Loader {
                 z: 0
                 anchors.fill: parent
-                active: Festive.decorations
+                active: Festive.decorations && popupRoot.active
                 sourceComponent: Component {
                     MusicChristmasUnder {
                         root: popupRoot
@@ -484,7 +493,7 @@ MusicEqualizerState {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         height: Math.max(2, popupRoot.s(2.4))
-                        active: Festive.decorations
+                        active: Festive.decorations && popupRoot.active
                         sourceComponent: Component {
                             FestiveCandyFrame {
                                 enabled: false
@@ -571,7 +580,10 @@ MusicEqualizerState {
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             width: parent.width
-                            x: popupRoot.bottomSectionSwitch.currentIndex === 2 ? 0 : parent.width + popupRoot.s(24)
+                            x: {
+                                if (popupRoot.bottomSectionSwitch.currentIndex === 2) return 0;
+                                return popupRoot.bottomSectionSwitch.currentIndex < 2 ? parent.width + popupRoot.s(24) : -parent.width - popupRoot.s(24);
+                            }
                             opacity: popupRoot.bottomSectionSwitch.currentIndex === 2 ? 1.0 : 0.0
                             visible: opacity > 0.0
                             clip: true
@@ -591,6 +603,20 @@ MusicEqualizerState {
                                 }
                             }
                         }
+
+                        PluginTabs {
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            x: popupRoot.pluginTab !== "" ? 0 : parent.width + popupRoot.s(24)
+                            place: "music.tab"
+                            current: popupRoot.pluginTab
+                            shown: popupRoot.active
+                            clip: true
+                            onXChanged: if (ThemeBackend.liquidGlass && popupRoot.active) bgBlur.pokeTrack()
+
+                            Behavior on x { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
+                        }
                     }
                 }
             }
@@ -599,7 +625,7 @@ MusicEqualizerState {
         Loader {
             z: 200
             anchors.fill: parent
-            active: Festive.decorations
+            active: Festive.decorations && popupRoot.active
             sourceComponent: Component {
                 MusicChristmasOver {
                     root: popupRoot
