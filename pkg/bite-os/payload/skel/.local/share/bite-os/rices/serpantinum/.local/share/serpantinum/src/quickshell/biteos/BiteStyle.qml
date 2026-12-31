@@ -20,6 +20,7 @@ Singleton {
     property bool calmSaver: true
     property string fxSpeed: "normal"
 
+    property bool hush: false
     property Item preview: null
     property var shots: ({})
     property string unfolded: ""

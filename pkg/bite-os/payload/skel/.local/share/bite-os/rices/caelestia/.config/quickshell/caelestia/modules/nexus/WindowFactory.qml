@@ -34,6 +34,17 @@ Singleton {
         FloatingWindow {
             id: win
 
+            property string startAt
+            property int startSub
+
+            Component.onCompleted: {
+                const page = PageRegistry.pages.findIndex(p => p.icon === startAt);
+                if (page < 0)
+                    return;
+                nexus.nState.currentPageIdx = page;
+                nexus.nState.openSubPage(startSub);
+            }
+
             color: Colours.tPalette.m3surface
             surfaceFormat.opaque: false
 

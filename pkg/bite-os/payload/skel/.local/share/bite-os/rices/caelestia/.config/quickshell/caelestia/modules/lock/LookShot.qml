@@ -31,7 +31,22 @@ Scope {
             root.open = false;
         }
 
+        function hush(on: bool): void {
+            BiteStyle.hush = on;
+            if (on)
+                loud.restart();
+            else
+                loud.stop();
+        }
+
         target: "lookShot"
+    }
+
+    Timer {
+        id: loud
+
+        interval: 60000
+        onTriggered: BiteStyle.hush = false
     }
 
     Connections {

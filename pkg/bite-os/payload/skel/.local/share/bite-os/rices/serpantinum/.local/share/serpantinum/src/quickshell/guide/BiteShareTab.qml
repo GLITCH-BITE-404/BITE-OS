@@ -51,12 +51,16 @@ Item {
     property bool loaded: false
     property int others: 0
     property var looks: []
+    property var online: []
+    property string onlineNote: ""
+    property string opened: ""
+    readonly property string site: "https://bite-os.github.io"
     property var look: null
     property string view: "all"
     property var picked: []
     property var shots: ["desktop", "bar", "lock", "terminal"]
 
-    function refresh() { listProc.running = true; }
+    function refresh() { listProc.running = true; if (visible && online.length === 0) onlineProc.running = true; }
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
 
@@ -85,17 +89,33 @@ Item {
         command: ["/usr/bin/rice", "looks"]
         stdout: StdioCollector {
             onStreamFinished: {
-                let out = [];
+                let out = [], wanted = "";
                 for (const l of (this.text || "").trim().split("\n")) {
                     let p = l.split("\t");
                     if (p[0] === "UNDO") shareRoot.canUndo = p[1] === "1";
                     else if (p[0] === "OTHER") shareRoot.others = parseInt(p[1]) || 0;
+                    else if (p[0] === "OPEN") wanted = p[1];
                     else if (p.length >= 4) out.push({ file: p[0], name: p[1], preview: p[4] || "", keys: (p[5] || "").split(",").filter(k => shareRoot.partNames[k]), pics: JSON.parse(p[6] || "{}") });
                 }
                 shareRoot.looks = out;
                 shareRoot.loaded = true;
+                let hit = out.find(l => l.file === wanted && wanted !== shareRoot.opened);
+                if (hit) {
+                    shareRoot.opened = wanted;
+                    shareRoot.show(hit);
+                }
             }
         }
+    }
+
+    Process {
+        id: onlineProc
+        command: ["/usr/bin/rice", "online"]
+        stdout: StdioCollector {
+            onStreamFinished: shareRoot.online = (this.text || "").trim().split("\n").map(l => l.split("\t")).filter(p => p.length === 4).map(p => ({ id: p[0], name: p[1], author: p[2], preview: p[3] }))
+        }
+        stderr: StdioCollector { id: onlineBad }
+        onExited: (code) => shareRoot.onlineNote = code === 0 ? "None for serpantinum yet, yours could be the first" : onlineBad.text.trim().split("\n").pop()
     }
 
     Process {
@@ -309,6 +329,26 @@ Item {
                 onTriggered: Quickshell.execDetached(["xdg-open", shareRoot.look.file.replace(/\/[^\/]*$/, "")])
             }
             FillButton {
+                Layout.preferredWidth: rootObj.s(120)
+                Layout.preferredHeight: rootObj.s(36)
+                buttonText: "Put on site"
+                buttonIcon: "󰕒"
+                accentColor: ThemeBackend.mauve
+                baseColor: ThemeBackend.surface0
+                hoverColor: Qt.alpha(ThemeBackend.mauve, 0.15)
+                textColor: ThemeBackend.mauve
+                filledTextColor: ThemeBackend.crust
+                cornerRadius: ThemeBackend.borderRadius
+                textFontSize: rootObj.s(12)
+                iconFontSize: rootObj.s(15)
+                fillDuration: 250
+                onTriggered: {
+                    Quickshell.execDetached(["xdg-open", shareRoot.look.file.replace(/\/[^\/]*$/, "")]);
+                    Quickshell.execDetached(["xdg-open", shareRoot.site + "/share.html"]);
+                    shareRoot.statusLine = "Drop the file on the page that just opened";
+                }
+            }
+            FillButton {
                 Layout.preferredWidth: rootObj.s(160)
                 Layout.preferredHeight: rootObj.s(36)
                 buttonText: "Hold to remove"
@@ -396,6 +436,73 @@ Item {
                 Label {
                     visible: shareRoot.looks.length === 0 || shareRoot.others > 0
                     text: (!shareRoot.loaded ? "Looking for looks…" : shareRoot.looks.length === 0 ? "No looks here yet. Paste a link below, or put a .bitelook file in your Downloads folder. " : "") + (shareRoot.others > 0 ? shareRoot.others + " more for caelestia, switch with Super+Esc to see them" : "")
+                }
+
+                Text {
+                    text: "From the BITE-OS site"
+                    font.family: ThemeBackend.fontFamily
+                    font.pixelSize: rootObj.s(13)
+                    color: ThemeBackend.text
+                    font.weight: Font.Bold
+                }
+
+                Label {
+                    visible: shareRoot.online.length === 0
+                    text: onlineProc.running ? "Looking on the site…" : shareRoot.onlineNote
+                }
+
+                Grid {
+                    id: onlineGrid
+                    readonly property real tile: (listCol.width - spacing * (columns - 1)) / columns
+                    visible: shareRoot.online.length > 0
+                    columns: 3
+                    spacing: rootObj.s(8)
+
+                    Repeater {
+                        model: shareRoot.online
+                        Rectangle {
+                            id: onlineTile
+                            required property var modelData
+                            width: onlineGrid.tile
+                            height: width * 9 / 16 + rootObj.s(28)
+                            radius: ThemeBackend.borderRadius
+                            color: onlineMouse.containsMouse ? ThemeBackend.surface1 : ThemeBackend.surface0
+                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                            Image {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.margins: rootObj.s(4)
+                                height: width * 9 / 16
+                                asynchronous: true
+                                sourceSize.width: 480
+                                fillMode: Image.PreserveAspectCrop
+                                source: onlineTile.modelData.preview ? "file://" + onlineTile.modelData.preview : ""
+                            }
+
+                            Text {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.margins: rootObj.s(6)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: onlineTile.modelData.name + "  by " + onlineTile.modelData.author
+                                elide: Text.ElideRight
+                                font.family: ThemeBackend.fontFamily
+                                font.pixelSize: rootObj.s(11)
+                                color: ThemeBackend.text
+                            }
+
+                            MouseArea {
+                                id: onlineMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: shareRoot.run("Getting " + onlineTile.modelData.name + "…", ["get", "bite-os://look/" + onlineTile.modelData.id])
+                            }
+                        }
+                    }
                 }
 
                 Text {

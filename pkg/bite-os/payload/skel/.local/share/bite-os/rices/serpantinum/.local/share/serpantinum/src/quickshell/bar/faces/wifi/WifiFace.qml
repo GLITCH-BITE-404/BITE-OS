@@ -259,7 +259,7 @@ BarPillFaceBase {
     }
 
     property string effectiveIcon: root.showEthernet ? "󰈀" : root.wifiIcon
-    property string effectiveName: root.showEthernet ? root.ethStatus : ((root.isWifiOn ? (root.wifiSsid !== "" ? root.wifiSsid : "On") : "Off"))
+    property string effectiveName: root.showEthernet ? root.ethStatus : ((root.isWifiOn ? (root.wifiSsid !== "" ? (BiteStyle.hush ? "WiFi" : root.wifiSsid) : "On") : "Off"))
     readonly property bool isActive: root.showEthernet ? (root.ethStatus === "Connected") : root.isWifiOn
 
     onTextClicked: root.togglePanel("network", "wifi")

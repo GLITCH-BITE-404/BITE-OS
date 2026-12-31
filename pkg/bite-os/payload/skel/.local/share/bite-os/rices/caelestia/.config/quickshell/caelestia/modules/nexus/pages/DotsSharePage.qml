@@ -17,6 +17,10 @@ PageBase {
     isSubPage: true
 
     property var looks: []
+    property var online: []
+    property string onlineNote: ""
+    property string opened: ""
+    readonly property string site: "https://bite-os.github.io"
     property int others: 0
     property bool canUndo: false
     property bool busy: false
@@ -99,19 +103,41 @@ PageBase {
             stdout: StdioCollector {
                 onStreamFinished: {
                     const out = [];
+                    let wanted = "";
                     for (const l of text.trim().split("\n")) {
                         const p = l.split("\t");
                         if (p[0] === "UNDO")
                             root.canUndo = p[1] === "1";
                         else if (p[0] === "OTHER")
                             root.others = parseInt(p[1]) || 0;
+                        else if (p[0] === "OPEN")
+                            wanted = p[1];
                         else if (p.length >= 4)
                             out.push({ file: p[0], name: p[1], preview: p[4] || "", keys: (p[5] || "").split(",").filter(k => root.partNames[k]), pics: JSON.parse(p[6] || "{}") });
                     }
                     root.looks = out;
                     root.listed = true;
+                    const hit = out.find(l => l.file === wanted && wanted !== root.opened);
+                    if (hit) {
+                        root.opened = wanted;
+                        root.show(hit);
+                    }
                 }
             }
+        }
+
+        Process {
+            id: seeker
+
+            running: true
+            command: ["/usr/bin/rice", "online"]
+            stdout: StdioCollector {
+                onStreamFinished: root.online = text.trim().split("\n").map(l => l.split("\t")).filter(p => p.length === 4).map(p => ({ id: p[0], name: p[1], author: p[2], preview: p[3] }))
+            }
+            stderr: StdioCollector {
+                id: seekerBad
+            }
+            onExited: code => root.onlineNote = code === 0 ? qsTr("None for caelestia yet, yours could be the first") : seekerBad.text.trim().split("\n").pop()
         }
 
         Process {
@@ -259,6 +285,16 @@ PageBase {
                 }
 
                 TextButton {
+                    type: TextButton.Tonal
+                    text: qsTr("Put on site")
+                    onClicked: {
+                        Quickshell.execDetached(["xdg-open", root.look.file.replace(/\/[^\/]*$/, "")]);
+                        Quickshell.execDetached(["xdg-open", root.site + "/share.html"]);
+                        root.statusLine = qsTr("Drop the file on the page that just opened");
+                    }
+                }
+
+                TextButton {
                     type: TextButton.Text
                     text: root.removing ? qsTr("Really remove?") : qsTr("Remove")
                     disabled: root.busy
@@ -333,6 +369,78 @@ PageBase {
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
             wrapMode: Text.WordWrap
+        }
+
+        SectionHeader {
+            visible: root.look === null
+            text: qsTr("From the BITE-OS site")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spacing.medium
+            visible: root.look === null && root.online.length === 0
+            text: seeker.running ? qsTr("Looking on the site…") : root.onlineNote
+            color: Colours.palette.m3outline
+            font: Tokens.font.label.small
+            wrapMode: Text.WordWrap
+        }
+
+        GridLayout {
+            id: onlineGrid
+
+            readonly property real tile: (root.cappedWidth - columnSpacing * (columns - 1)) / columns
+
+            Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spacing.medium
+            visible: root.look === null && root.online.length > 0
+            columns: 3
+            columnSpacing: Tokens.spacing.small
+            rowSpacing: Tokens.spacing.small
+
+            Repeater {
+                model: root.online
+
+                StyledClippingRect {
+                    id: onlineTile
+
+                    required property var modelData
+
+                    Layout.preferredWidth: onlineGrid.tile
+                    Layout.preferredHeight: onlineGrid.tile * 9 / 16 + onlineName.implicitHeight + Tokens.padding.small * 2
+                    radius: Tokens.rounding.large
+                    color: Colours.tPalette.m3surfaceContainerHigh
+
+                    Image {
+                        width: parent.width
+                        height: width * 9 / 16
+                        asynchronous: true
+                        sourceSize.width: 480
+                        fillMode: Image.PreserveAspectCrop
+                        source: onlineTile.modelData.preview ? "file://" + onlineTile.modelData.preview : ""
+                    }
+
+                    StyledText {
+                        id: onlineName
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: Tokens.padding.small
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("%1 by %2").arg(onlineTile.modelData.name).arg(onlineTile.modelData.author)
+                        font: Tokens.font.label.small
+                        elide: Text.ElideRight
+                    }
+
+                    StateLayer {
+                        onClicked: {
+                            if (!root.busy)
+                                root.run(qsTr("Getting %1…").arg(onlineTile.modelData.name), ["get", "bite-os://look/" + onlineTile.modelData.id]);
+                        }
+                    }
+                }
+            }
         }
 
         ColumnLayout {

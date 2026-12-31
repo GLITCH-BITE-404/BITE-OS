@@ -23,10 +23,21 @@ Scope {
         function hide(): void {
             root.open = false;
         }
+        function hush(on: bool): void {
+            BiteStyle.hush = on;
+            if (on) loud.restart(); else loud.stop();
+        }
         function apply(path: string): void {
             job.path = "";
             job.path = path;
         }
+    }
+
+    Timer {
+        id: loud
+
+        interval: 60000
+        onTriggered: BiteStyle.hush = false
     }
 
     FileView {

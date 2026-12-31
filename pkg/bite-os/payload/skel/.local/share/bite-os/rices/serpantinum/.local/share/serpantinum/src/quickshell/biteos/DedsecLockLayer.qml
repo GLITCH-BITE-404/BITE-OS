@@ -206,7 +206,7 @@ Item {
         id: hudBottom
         visible: root.style === "dedsec"
         x: root.s(28); anchors.bottom: parent.bottom; anchors.bottomMargin: root.s(28)
-        full: "> user: " + (Quickshell.env("USER") || "root") + "@bite-os  // awaiting key"
+        full: "> user: " + (BiteStyle.hush ? "user" : Quickshell.env("USER") || "root") + "@bite-os  // awaiting key"
         cursorOn: blink.on
         run: root.visible
         font.family: root.mono

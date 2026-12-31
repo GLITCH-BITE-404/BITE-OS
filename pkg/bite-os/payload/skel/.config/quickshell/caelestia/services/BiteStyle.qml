@@ -8,6 +8,7 @@ import Quickshell.Services.UPower
 Singleton {
     id: root
 
+    property bool hush: false
     property string glitch: "subtle"
     property string lockStyle: "matrix"
     property string unlockSet: "shatter"

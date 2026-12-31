@@ -38,6 +38,7 @@ package() {
     install -m755 bin/rice                   "$pkgdir/usr/bin/"
     install -Dm755 looks/look.py             "$pkgdir/usr/lib/bite-os/look.py"
     install -Dm644 applications/bite-os-rice.desktop "$pkgdir/usr/share/applications/bite-os-rice.desktop"
+    install -Dm644 applications/bite-os-look.desktop "$pkgdir/usr/share/applications/bite-os-look.desktop"
 
     install -Dm644 systemd/bite-os-boot-guard.service "$pkgdir/usr/lib/systemd/system/bite-os-boot-guard.service"
 

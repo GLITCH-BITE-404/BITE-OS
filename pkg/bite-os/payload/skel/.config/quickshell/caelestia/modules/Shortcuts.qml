@@ -163,6 +163,13 @@ Scope {
             WindowFactory.create();
         }
 
+        function share(): void {
+            WindowFactory.create(null, {
+                startAt: "swap_horiz",
+                startSub: 3
+            });
+        }
+
         target: "nexus"
     }
 

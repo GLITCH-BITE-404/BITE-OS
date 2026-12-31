@@ -7,7 +7,8 @@ import "../../"
 Item {
     id: root
 
-    property string username: Quickshell.env("USER") ? Quickshell.env("USER") : (Quickshell.env("LOGNAME") ? Quickshell.env("LOGNAME") : "user")
+    readonly property string username: BiteStyle.hush ? "user" : realName
+    property string realName: Quickshell.env("USER") ? Quickshell.env("USER") : (Quickshell.env("LOGNAME") ? Quickshell.env("LOGNAME") : "user")
     property string desktopEnv: Quickshell.env("XDG_CURRENT_DESKTOP") ? Quickshell.env("XDG_CURRENT_DESKTOP") : (Quickshell.env("DESKTOP_SESSION") ? Quickshell.env("DESKTOP_SESSION") : "Unknown")
     property string shell: Quickshell.env("SHELL") ? Quickshell.env("SHELL") : "Unknown"
 

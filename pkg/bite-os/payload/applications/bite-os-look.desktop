@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=BITE-OS look
+Exec=rice open %u
+Icon=preferences-desktop-theme
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/bite-os;

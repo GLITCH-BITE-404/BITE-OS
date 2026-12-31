@@ -64,6 +64,12 @@ GOOD_KEY = re.compile(r"^[\w.-]{1,60}$")
 GOOD_TEXT = re.compile("^[\\w #.,:+%()!?\u2022\u00b7\u2013\u2014\ue000-\uf8ff\U000f0000-\U000ffffd-]{0,120}$")
 
 
+SITE = os.environ.get("BITE_SITE", "").rstrip("/")
+LOCAL = bool(re.fullmatch(r"http://localhost:\d{2,5}", SITE))
+SITE = SITE if LOCAL else "https://bite-os.github.io"
+WANTED = THUMBS / "open"
+
+
 class Problem(Exception):
     pass
 
@@ -533,6 +539,7 @@ def take_shots(desktop, name, mon, want, folder):
                 else:
                     f.unlink()
 
+        shell_ipc(desktop, "lookShot", "hush", "true")
         if desktop == "serpantinum":
             serp_settings("close")
         moved = True
@@ -571,6 +578,10 @@ def take_shots(desktop, name, mon, want, folder):
             term.terminate()
         if moved:
             hypr("dispatch", "workspace", str(here))
+        try:
+            shell_ipc(desktop, "lookShot", "hush", "false")
+        except (OSError, subprocess.SubprocessError):
+            pass
     return shots
 
 
@@ -752,6 +763,8 @@ def pictures(z, cover):
 
 
 def safe_url(url):
+    if LOCAL and url.startswith(SITE + "/"):
+        return url
     u = urlsplit(url)
     if u.scheme != "https" or not u.hostname or u.username or u.port not in (None, 443):
         raise Problem("Only normal https:// links work.")
@@ -764,7 +777,7 @@ def safe_url(url):
     return url
 
 
-def fetch(url, dst):
+def fetch(url, dst, most=MAX_WALL + 20 * 1024 * 1024):
     import http.client
     import urllib.error
     import urllib.request
@@ -804,7 +817,7 @@ def fetch(url, dst):
         with urllib.request.build_opener(urllib.request.ProxyHandler({}), Careful, Secure).open(req, timeout=20) as a, open(dst, "wb") as b:
             while chunk := a.read(256 * 1024):
                 size += len(chunk)
-                if size > MAX_WALL + 20 * 1024 * 1024:
+                if size > most:
                     raise Problem("That file is too big to be a look.")
                 if time.time() > end:
                     raise Problem("That took too long, try again later.")
@@ -815,11 +828,90 @@ def fetch(url, dst):
         raise Problem("The download didn't work. Check the link and try again.")
 
 
+def api_of(data):
+    api = data.get("api") if isinstance(data, dict) else ""
+    if LOCAL:
+        return SITE + "/api"
+    return api.rstrip("/") if isinstance(api, str) and re.fullmatch(r"https://[a-z0-9.-]+(/[a-z0-9/-]*)?", api) else ""
+
+
+def read_online(url):
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "list.json"
+        fetch(url, f, 2 * MAX_JSON)
+        data = read_json(f)
+    if not isinstance(data, dict):
+        raise Problem("The BITE-OS site sent something odd, try again later.")
+    return data
+
+
+def catalogue():
+    home = read_online(SITE + "/looks/index.json")
+    api, out = api_of(home), []
+    lists = [(home.get("looks"), SITE + "/looks/{}.bitelook", SITE + "/looks/{}/preview.webp")]
+    if api:
+        try:
+            lists.insert(0, (read_online(api + "/v1/looks").get("looks"), api + "/v1/looks/{}/file", api + "/v1/looks/{}/pic/preview"))
+        except Problem:
+            pass
+    for looks, file, shot in lists:
+        for k in looks if isinstance(looks, list) else []:
+            if isinstance(k, dict) and re.fullmatch(r"[a-z0-9]{6,32}", str(k.get("id"))) and k.get("desktop") in SETTINGS:
+                word = lambda v: re.sub(r"[^\w .,!+&'()-]", "", str(v or ""))[:40].strip()
+                out.append({"id": k["id"], "desktop": k["desktop"], "name": word(k.get("name")) or k["id"],
+                            "author": word(k.get("author")) or "someone", "file": file.format(k["id"]), "shot": shot.format(k["id"])})
+    return out, api
+
+
+def online(desktop):
+    folder = THUMBS / "online"
+    folder.mkdir(parents=True, exist_ok=True)
+    for k in [k for k in catalogue()[0] if k["desktop"] == desktop][:30]:
+        pic = folder / (k["id"] + ".jpg")
+        if not pic.is_file():
+            with tempfile.TemporaryDirectory() as t:
+                f = Path(t) / "pic.webp"
+                try:
+                    fetch(k["shot"], f, 8 * 1024 * 1024)
+                    boxed("_shrink", f, pic)
+                except Problem:
+                    pass
+        print("\t".join([k["id"], k["name"], k["author"], str(pic) if pic.is_file() else ""]), flush=True)
+
+
+def follow(url):
+    m = re.fullmatch(r"bite-os://look/([a-z0-9]{6,32})/?", url) or re.fullmatch(re.escape(SITE) + r"/look\.html\?id=([a-z0-9]{6,32})", url)
+    if not m:
+        if url.startswith("bite-os:"):
+            raise Problem("That link isn't a look.")
+        return url
+    looks, api = catalogue()
+    hit = next((k["file"] for k in looks if k["id"] == m[1]), None)
+    if not hit and not api:
+        raise Problem("That look isn't on the site anymore.")
+    return hit or f"{api}/v1/looks/{m[1]}/file"
+
+
+def open_link(url, folder):
+    if not url.startswith("bite-os://look/"):
+        raise Problem("That link isn't a look.")
+    desktop = active()
+    out, look = get(url, folder)
+    if look["desktop"] != desktop:
+        return
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    WANTED.write_text(str(out))
+    if desktop == "serpantinum":
+        serp_settings("open")
+    else:
+        shell_ipc(desktop, "nexus", "share")
+
+
 def get(url, folder):
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         raw = t / "raw.zip"
-        fetch(url.strip(), raw)
+        fetch(follow(url.strip()), raw)
         with open(raw, "rb") as f:
             if f.read(200).lstrip().startswith(b"<"):
                 raise Problem("That link opens a web page, not the file. Use the direct download link.")
@@ -847,6 +939,7 @@ def get(url, folder):
                 new.write(f, f.name, zipfile.ZIP_STORED)
     where = "" if look["desktop"] == active() else f". It's for {look['desktop']}, switch there to see it"
     print(f"Got {look['name']}{where}")
+    return out, look
 
 
 def remove(file, folder):
@@ -1188,6 +1281,8 @@ def main():
             print("\t".join([str(f), look["name"], look["desktop"], ", ".join(describe(parts)), shot, ",".join(parts), json.dumps(shots)]))
         print("UNDO\t" + ("1" if can_undo(desktop) else "0"))
         print(f"OTHER\t{other}")
+        if WANTED.is_file() and time.time() - WANTED.stat().st_mtime < 30:
+            print("OPEN\t" + WANTED.read_text().strip())
     elif cmd == "parts" and len(args) == 1:
         _, look, wall = open_look(args[0])
         for p in parts_of(look, wall is not None):
@@ -1204,6 +1299,10 @@ def main():
             (LOOKS / "before.json").unlink(missing_ok=True)
     elif cmd == "can-undo":
         sys.exit(0 if can_undo(active()) else 1)
+    elif cmd == "online" and not args:
+        online(active())
+    elif cmd == "open" and len(args) == 2:
+        open_link(args[0], Path(args[1]))
     elif cmd == "get" and len(args) == 2:
         get(args[0], Path(args[1]))
     elif cmd in ("_shrink", "_picture", "_strip") and len(args) == 2:
