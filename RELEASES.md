@@ -2,7 +2,7 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
-## 1.1.50
+## 1.1.50 (20261231)
 
 Changed:
 - serpantinum 2.8.3 (from 2.7.3): plugins with a marketplace in the settings, draw on screenshots without another app, quality and frame rate for recordings, a new screen time page
