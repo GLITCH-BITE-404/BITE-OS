@@ -33,6 +33,15 @@ mv /tmp/bite-pkgs.txt "$PROFILE/packages.x86_64"
 sed -i "s|@BITE_REPO@|$DISTRO/repo/x86_64|" "$PROFILE/pacman.conf"
 chmod +x "$PROFILE/airootfs/usr/local/bin/bite-os-live-setup" 2>/dev/null || true
 
+CACHE="${CACHE:-/var/cache/pacman/pkg}"
+for f in "$DISTRO"/repo/x86_64/*.pkg.tar.zst; do
+    old="$CACHE/${f##*/}"
+    if [ -f "$old" ] && ! cmp -s "$f" "$old"; then
+        echo "==> Dropping an older cached ${f##*/}"
+        rm -f "$old" "$old.sig"
+    fi
+done
+
 echo "==> Building ISO (this takes a while)"
 mkdir -p "$OUT"
 mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"
