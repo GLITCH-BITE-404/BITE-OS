@@ -263,7 +263,9 @@ swap_to() {
         spawn_watchdog "$target"
     fi
 
-    if [[ "$target" == "serpantinum" ]]; then
+    if [[ "${DOTS_REPAIR:-0}" == "1" ]]; then
+        notify "Config repaired" "Your config was missing or broken, so your saved $target copy was restored."
+    elif [[ "$target" == "serpantinum" ]]; then
         notify "Now in serpantinum rice" "ESCAPE BACK: Super+Escape or Super+Ctrl+D for caelestia."
     else
         notify "Now in caelestia rice" "Your personal rice is restored. Super+Escape to swap again."

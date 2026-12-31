@@ -35,9 +35,15 @@ log "live config broken ($(binds "$HYPR/config/keybindings.conf") binds), recomp
 
 if ! healthy "$HYPR" && [ "$vault_ok" -eq 1 ]; then
     log "still broken, loading $ACTIVE from the vault"
-    "$HOME/.config/glitch/bin/rice" load "$ACTIVE" >> "$LOG" 2>&1
-    hyprctl reload >> "$LOG" 2>&1
+    SWITCH="$HOME/.config/glitch/bin/dots-switch.sh"
+    if hyprctl dispatch exec "env DOTS_FROM_VAULT=1 DOTS_REPAIR=1 $SWITCH $ACTIVE" 2>> "$LOG" | grep -qx ok; then
+        for _ in $(seq 60); do healthy "$HYPR" && break; sleep 0.5; done
+        healthy "$HYPR" && { log "repaired, starting $ACTIVE"; exit 0; }
+    else
+        "$HOME/.config/glitch/bin/rice" load "$ACTIVE" >> "$LOG" 2>&1
+    fi
 fi
+healthy "$HYPR" && hyprctl reload >> "$LOG" 2>&1
 
 if healthy "$HYPR"; then
     log "repaired"
