@@ -12,13 +12,13 @@ My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way t
 ![Base](https://img.shields.io/badge/base-CachyOS-1793d1?style=flat-square&logo=archlinux)
 [![License](https://img.shields.io/badge/license-GPLv3-cba6f7?style=flat-square)](LICENSE)
 
-[Download](#download) · [Releases](RELEASES.md) · [Laffy](LAFFY.md)
+[Site](https://bite-os.github.io) · [Download](#download) · [Releases](RELEASES.md) · [Laffy](LAFFY.md)
 
 </div>
 
-## Latest: 1.1.44 (20261230)
+## Latest: 1.1.51 (20261231)
 
-`SUPER+B` on caelestia is a hacker mode now, you can share your whole look or download someone else's from a link, and `SUPER+L` checks that the screen really locked. Full list is in [RELEASES.md](RELEASES.md).
+BITE-OS has [a site](https://bite-os.github.io) now, with looks you can browse and install, and self repair brings the whole desktop back instead of only the files. Full list is in [RELEASES.md](RELEASES.md).
 
 If you're already on 1.1.31 or newer just hit `SUPER+U`. Older than that, read [Updating](#updating).
 
