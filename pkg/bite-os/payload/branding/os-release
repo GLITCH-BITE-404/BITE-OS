@@ -5,7 +5,7 @@ ID_LIKE="cachyos arch"
 BUILD_ID=rolling
 ANSI_COLOR="38;2;0;255;120"
 HOME_URL="https://github.com/GLITCH-BITE-404/BITE-OS"
-SUPPORT_URL="https://www.tiktok.com/@glitch_bite404"
+SUPPORT_URL="https://www.tiktok.com/@glitchbite404"
 LOGO=bite-os
 VERSION_CODENAME=dedsec
 # ── ownership ──────────────────────────────────────────────────────────────

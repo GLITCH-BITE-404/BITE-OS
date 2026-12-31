@@ -4,7 +4,7 @@ pkgver=1.1
 pkgrel=50
 pkgdesc="BITE-OS branding, rices and tools"
 arch=('any')
-url="https://tiktok.com/@glitch_bite404"
+url="https://tiktok.com/@glitchbite404"
 license=('GPL3')
 
 depends=(

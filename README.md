@@ -8,7 +8,7 @@
 
 My own Linux distro. CachyOS underneath, Hyprland + Quickshell on top, and way too much time spent on making it look glitchy.
 
-[![TikTok](https://img.shields.io/badge/TikTok-@glitch__bite404-ff0050?style=flat-square&logo=tiktok)](https://www.tiktok.com/@glitch_bite404)
+[![TikTok](https://img.shields.io/badge/TikTok-@glitchbite404-ff0050?style=flat-square&logo=tiktok)](https://www.tiktok.com/@glitchbite404)
 ![Base](https://img.shields.io/badge/base-CachyOS-1793d1?style=flat-square&logo=archlinux)
 [![License](https://img.shields.io/badge/license-GPLv3-cba6f7?style=flat-square)](LICENSE)
 
