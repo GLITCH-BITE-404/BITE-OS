@@ -25,6 +25,7 @@ Item {
     readonly property bool hasBattery: UPower.displayDevice.ready ? UPower.displayDevice.isLaptopBattery : !SystemInfo.isDesktop
     readonly property int batCapacity: (UPower.displayDevice.ready && hasBattery) ? Math.round(FakeBattery.percentage * 100) : 0
     readonly property bool isCharging: hasBattery && UPower.displayDevice.ready && (FakeBattery.state === UPowerDeviceState.Charging || FakeBattery.state === UPowerDeviceState.FullyCharged)
+    readonly property bool still: BiteStyle.calm || BiteStyle.desktopCovered((QsWindow.window && QsWindow.window.screen) ? QsWindow.window.screen.name : "")
     readonly property bool isActivelyCharging: isCharging && UPower.displayDevice.changeRate > 0.5
 
     readonly property bool christmasRunning: Festive.decorations && root.visible
@@ -70,9 +71,9 @@ Item {
         }
     }
 
-    Connections {
-        target: BiteStyle
-        function onCalmChanged() { if (BiteStyle.calm) waveAnimation.stop(); }
+    onStillChanged: {
+        if (still) waveAnimation.stop();
+        else if (visible && !previewMode && isActivelyCharging && hasBattery && fillLevel > 0.0 && fillLevel < 1.0) waveAnimation.start();
     }
 
     NumberAnimation {
@@ -83,12 +84,12 @@ Item {
         to: Math.PI * 2
         duration: root.isCharging ? 1200 : 2200
         loops: Animation.Infinite
-        running: root.visible && !root.previewMode && root.hasBattery && root.fillLevel > 0.0 && root.fillLevel < 1.0 && root.isActivelyCharging && !BiteStyle.calm
+        running: root.visible && !root.previewMode && root.hasBattery && root.fillLevel > 0.0 && root.fillLevel < 1.0 && root.isActivelyCharging && !root.still
     }
 
     onAnimCapacityChanged: {
         if (root.visible && !root.previewMode && root.hasBattery && root.fillLevel > 0.0 && root.fillLevel < 1.0) {
-            if (!waveAnimation.running) if (!BiteStyle.calm) waveAnimation.start();
+            if (!waveAnimation.running) if (!root.still) waveAnimation.start();
             if (!root.isActivelyCharging) waveSettleTimer.restart();
         }
     }
@@ -100,7 +101,7 @@ Item {
         } else {
             if (hasBattery && animCapacity !== batCapacity) animCapacity = batCapacity;
             if (!root.previewMode && isActivelyCharging && hasBattery && fillLevel > 0.0 && fillLevel < 1.0) {
-                if (!BiteStyle.calm) waveAnimation.start();
+                if (!root.still) waveAnimation.start();
             }
         }
     }
@@ -108,7 +109,7 @@ Item {
     onIsChargingChanged: {
         if (root.previewMode) return;
         if (isCharging && visible && hasBattery && fillLevel > 0.0 && fillLevel < 1.0) {
-            if (!BiteStyle.calm) waveAnimation.start();
+            if (!root.still) waveAnimation.start();
             waveSettleTimer.restart();
         } else if (!isCharging) {
             waveSettleTimer.restart();

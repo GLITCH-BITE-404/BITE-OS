@@ -11,6 +11,7 @@ Changed:
 
 Fixed:
 - serpantinum: the install button on the preset website did nothing
+- serpantinum: the battery widget kept animating behind your windows while charging, it pauses now like the other widgets
 
 ## 1.1.49 (20261230)
 
