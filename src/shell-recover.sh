@@ -49,10 +49,12 @@ stop_shell() {
 }
 
 start_shell() {
-    if [ -x "$HOME/.local/bin/serpantinumd" ]; then
-        setsid "$HOME/.local/bin/serpantinumd" start >/dev/null 2>&1 < /dev/null &
+    local d
+    for d in "$HOME/.local/bin/serpantinumd" "$HOME/.local/share/serpantinum/bin/serpantinumd"; do
+        [ -x "$d" ] || continue
+        setsid "$d" start >/dev/null 2>&1 < /dev/null &
         return 0
-    fi
+    done
     local qml="$1"
     [ -n "$qml" ] || return 1
     setsid "$QS_BIN" -p "$qml" >/dev/null 2>&1 < /dev/null &

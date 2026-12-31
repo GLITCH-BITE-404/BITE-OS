@@ -4,6 +4,11 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 
 ## 1.1.50
 
+Changed:
+- serpantinum 2.8.3 (from 2.7.3): plugins with a marketplace in the settings, draw on screenshots without another app, quality and frame rate for recordings, a new screen time page
+- serpantinum-core 0.13.5 and serpantinum-audio 0.4.2, the versions 2.8.3 is built for
+- All BITE-OS pages, widgets, effects and lock styles are still there, and the shell still restarts and locks again by itself after a crash
+
 Fixed:
 - serpantinum: the install button on the preset website did nothing
 

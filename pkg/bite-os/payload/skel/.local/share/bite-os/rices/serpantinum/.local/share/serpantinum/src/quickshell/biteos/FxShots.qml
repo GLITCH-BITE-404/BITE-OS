@@ -36,6 +36,7 @@ Item {
         const got = { look: root.look, sw: root.sw, sh: root.sh, cardW: set.card.width, cardH: set.card.height, popW: root.rootObj.width, popH: root.rootObj.height };
         const jobs = [["desk", set.desk, null], ["card", set.card, null], ["lock", set.lock, Qt.size(960, Math.round(960 * root.sh / root.sw))]];
         const next = function() {
+            if (!studio.active) return;
             const job = jobs.shift();
             if (!job) {
                 BiteStyle.shots = got;
