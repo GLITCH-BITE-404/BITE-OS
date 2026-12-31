@@ -68,18 +68,20 @@ There's a keybind editor in settings if you want to change any of them.
 
 ## Download
 
-The ISO is about 5.2 GiB so it's on archive.org instead of GitHub.
+The ISO is about 5.1 GiB so it's on archive.org instead of GitHub.
 
-**[bite-os-1.1.36-x86_64.iso](https://archive.org/download/bite-os-1.1.36-x86_64/bite-os-1.1.36-x86_64.iso)** ([details page](https://archive.org/details/bite-os-1.1.36-x86_64))
+**[bite-os-1.1.51-x86_64.iso](https://archive.org/download/bite-os-1.1.51-x86_64/bite-os-1.1.51-x86_64.iso)** ([details page](https://archive.org/details/bite-os-1.1.51-x86_64))
 
-SHA256: `a6eec7580d81a0a327cffd2e0f8ecce8fd89d10363386dafa361115c4fdf089c`
+SHA256: `c3220129032e0647652c574cdd5fc9a0f4b5265f9334e73667146933946f8f63`
 
-**Heads up:** this ISO comes with Hyprland 0.57, so it boots to a plain Hyprland desktop instead of BITE-OS. A new one is coming, wait for it if you can. If you already installed it, see [Stuck on a plain Hyprland desktop](#stuck-on-a-plain-hyprland-desktop).
+It went up on 31 December 2026. If the link doesn't open yet, it's still uploading, try again in a bit.
+
+Installed the old 1.1.36 ISO and got a plain Hyprland desktop? See [Stuck on a plain Hyprland desktop](#stuck-on-a-plain-hyprland-desktop).
 
 Check it before you flash it. If the hash doesn't match, it's not my ISO:
 
 ```bash
-sha256sum bite-os-1.1.36-x86_64.iso
+sha256sum bite-os-1.1.51-x86_64.iso
 ```
 
 ## Install
