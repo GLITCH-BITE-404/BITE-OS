@@ -2,6 +2,20 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.51 (20261231)
+
+New:
+- BITE-OS has a site, [bite-os.github.io](https://bite-os.github.io), with looks you can browse and install
+- Share page: Browse looks opens the site, and Install there brings you back to that look on your desktop
+- Share page: Put on site opens the upload page with your file ready to drop. Uploads aren't open yet
+
+Changed:
+- The pictures of a shared look hide your username and WiFi name
+
+Fixed:
+- Self repair put your files back but left you on a grey screen, now it starts the desktop too
+- The TikTok link went to the wrong account
+
 ## 1.1.50 (20261231)
 
 Changed:

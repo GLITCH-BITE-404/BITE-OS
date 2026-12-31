@@ -121,7 +121,6 @@ case "${1:-}" in
     undo-look) "$LOOK" undo ;;
     looks) "$LOOK" list "$DL" ;;
     get) "$LOOK" get "${2:-}" "$DL" ;;
-    online) "$LOOK" online ;;
     open)
         if said="$("$LOOK" open "${2:-}" "$DL" 2>&1)"; then notify-send -a BITE-OS "BITE-OS" "$(tail -n1 <<< "$said")"
         else notify-send -a BITE-OS "Couldn't get that look" "$(tail -n1 <<< "$said")"; exit 1; fi ;;
@@ -130,7 +129,6 @@ case "${1:-}" in
         echo "rice              open the menu"
         echo "rice share [name] make a file of your look"
         echo "rice get <link>   download a look"
-        echo "rice online       looks on the BITE-OS site"
         echo "rice try [file]   try someone's look"
         echo "rice undo-look    undo it"
         echo "rice remove-look  put a look file in the trash"

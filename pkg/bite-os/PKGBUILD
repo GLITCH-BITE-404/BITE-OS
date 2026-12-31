@@ -1,7 +1,7 @@
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=50
+pkgrel=51
 pkgdesc="BITE-OS branding, rices and tools"
 arch=('any')
 url="https://tiktok.com/@glitchbite404"

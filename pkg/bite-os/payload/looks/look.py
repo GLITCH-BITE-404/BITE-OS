@@ -848,35 +848,17 @@ def read_online(url):
 def catalogue():
     home = read_online(SITE + "/looks/index.json")
     api, out = api_of(home), []
-    lists = [(home.get("looks"), SITE + "/looks/{}.bitelook", SITE + "/looks/{}/preview.webp")]
+    lists = [(home.get("looks"), SITE + "/looks/{}.bitelook")]
     if api:
         try:
-            lists.insert(0, (read_online(api + "/v1/looks").get("looks"), api + "/v1/looks/{}/file", api + "/v1/looks/{}/pic/preview"))
+            lists.insert(0, (read_online(api + "/v1/looks").get("looks"), api + "/v1/looks/{}/file"))
         except Problem:
             pass
-    for looks, file, shot in lists:
+    for looks, file in lists:
         for k in looks if isinstance(looks, list) else []:
             if isinstance(k, dict) and re.fullmatch(r"[a-z0-9]{6,32}", str(k.get("id"))) and k.get("desktop") in SETTINGS:
-                word = lambda v: re.sub(r"[^\w .,!+&'()-]", "", str(v or ""))[:40].strip()
-                out.append({"id": k["id"], "desktop": k["desktop"], "name": word(k.get("name")) or k["id"],
-                            "author": word(k.get("author")) or "someone", "file": file.format(k["id"]), "shot": shot.format(k["id"])})
+                out.append({"id": k["id"], "file": file.format(k["id"])})
     return out, api
-
-
-def online(desktop):
-    folder = THUMBS / "online"
-    folder.mkdir(parents=True, exist_ok=True)
-    for k in [k for k in catalogue()[0] if k["desktop"] == desktop][:30]:
-        pic = folder / (k["id"] + ".jpg")
-        if not pic.is_file():
-            with tempfile.TemporaryDirectory() as t:
-                f = Path(t) / "pic.webp"
-                try:
-                    fetch(k["shot"], f, 8 * 1024 * 1024)
-                    boxed("_shrink", f, pic)
-                except Problem:
-                    pass
-        print("\t".join([k["id"], k["name"], k["author"], str(pic) if pic.is_file() else ""]), flush=True)
 
 
 def follow(url):
@@ -899,8 +881,6 @@ def open_link(url, folder):
     out, look = get(url, folder)
     if look["desktop"] != desktop:
         return
-    THUMBS.mkdir(parents=True, exist_ok=True)
-    WANTED.write_text(str(out))
     if desktop == "serpantinum":
         serp_settings("open")
     else:
@@ -938,6 +918,9 @@ def get(url, folder):
             for f in keep:
                 new.write(f, f.name, zipfile.ZIP_STORED)
     where = "" if look["desktop"] == active() else f". It's for {look['desktop']}, switch there to see it"
+    if url.startswith("bite-os:") and not where:
+        THUMBS.mkdir(parents=True, exist_ok=True)
+        WANTED.write_text(str(out))
     print(f"Got {look['name']}{where}")
     return out, look
 
@@ -1299,8 +1282,6 @@ def main():
             (LOOKS / "before.json").unlink(missing_ok=True)
     elif cmd == "can-undo":
         sys.exit(0 if can_undo(active()) else 1)
-    elif cmd == "online" and not args:
-        online(active())
     elif cmd == "open" and len(args) == 2:
         open_link(args[0], Path(args[1]))
     elif cmd == "get" and len(args) == 2:
