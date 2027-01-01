@@ -427,6 +427,7 @@ grep -HniE '^GRUB_DISTRIBUTOR=.*(arch|cachyos)' /etc/default/grub)"
 [ -z "$wrong" ] || { echo "[customize_airootfs] FATAL: another distro's name is showing instead of BITE-OS:" >&2; echo "$wrong" >&2; exit 1; }
 echo "[customize_airootfs] every name says BITE-OS"
 
+systemctl enable NetworkManager.service
 for u in sshd.service sshd.socket iwd.service systemd-networkd.service; do
     [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] && { echo "[customize_airootfs] FATAL: $u is enabled, it must be off" >&2; exit 1; }
 done
