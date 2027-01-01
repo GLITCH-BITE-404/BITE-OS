@@ -1,7 +1,7 @@
 
 pkgname=bite-os
 pkgver=1.1
-pkgrel=51
+pkgrel=52
 pkgdesc="BITE-OS branding, rices and tools"
 arch=('any')
 url="https://tiktok.com/@glitchbite404"
@@ -35,6 +35,7 @@ package() {
     install -m755 bin/bite-toys              "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-boot-guard     "$pkgdir/usr/bin/"
     install -m755 bin/bite-os-fix-hyprland   "$pkgdir/usr/bin/"
+    install -m755 bin/bite-os-fix-ssh        "$pkgdir/usr/bin/"
     install -m755 bin/rice                   "$pkgdir/usr/bin/"
     install -Dm755 looks/look.py             "$pkgdir/usr/lib/bite-os/look.py"
     install -Dm644 applications/bite-os-rice.desktop "$pkgdir/usr/share/applications/bite-os-rice.desktop"

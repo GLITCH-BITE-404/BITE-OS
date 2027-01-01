@@ -2,6 +2,12 @@
 
 Newest first. Grab the ISO from the [README](README.md#download), or press `SUPER+U` if you already have it installed.
 
+## 1.1.52 (20270101)
+
+Fixed:
+- Security: systems installed from an older ISO had SSH left on, and it let root log in with a password. This update turns SSH off on those systems
+- If you use SSH yourself, turn it back on with `sudo systemctl enable --now sshd`. Root can't log in with a password anymore
+
 ## 1.1.51 (20261231)
 
 New:

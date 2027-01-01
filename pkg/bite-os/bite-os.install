@@ -4,6 +4,7 @@ _apply() {
     [ -x /usr/bin/bite-os-fix-fastfetch ] && /usr/bin/bite-os-fix-fastfetch || true
     [ -x /usr/bin/bite-os-fix-boot ]      && /usr/bin/bite-os-fix-boot      || true
     [ -x /usr/bin/bite-os-fix-hyprland ]  && /usr/bin/bite-os-fix-hyprland  || true
+    [ -x /usr/bin/bite-os-fix-ssh ]       && /usr/bin/bite-os-fix-ssh       || true
     if grep -qi 'cachyos' /etc/hostname 2>/dev/null; then
         echo 'bite-os' > /etc/hostname
     fi

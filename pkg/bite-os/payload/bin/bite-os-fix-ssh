@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# older isos left the live usb's ssh settings on installed systems: root login with a password
+set -u
+conf=/etc/ssh/sshd_config.d/10-archiso.conf
+[ -d /run/archiso ] && exit 0
+grep -qs '^PermitRootLogin yes' "$conf" || exit 0
+rm -f "$conf"
+systemctl disable sshd.service >/dev/null 2>&1
+[ -d /run/systemd/system ] && systemctl stop sshd.service >/dev/null 2>&1
+echo ":: ssh was left on by the installer and is off now."
+echo "   If you use it: sudo systemctl enable --now sshd"
+exit 0
