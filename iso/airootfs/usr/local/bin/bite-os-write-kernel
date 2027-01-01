@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# grub can't read a file on btrfs that ends in a hole, and the installer leaves one
+set -eu
+root="${1:-}"
+for f in "$root"/boot/vmlinuz-* "$root"/usr/lib/modules/*/vmlinuz; do
+    [ -f "$f" ] || continue
+    cp --preserve=all --reflink=never --sparse=never "$f" "$f.full"
+    cmp -s "$f" "$f.full" || { echo "could not rewrite $f" >&2; exit 1; }
+    mv -f "$f.full" "$f"
+done
+sync

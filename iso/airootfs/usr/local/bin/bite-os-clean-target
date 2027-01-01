@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# drops what only the live usb needs from the installed system
+set -u
+rm -f /etc/systemd/logind.conf.d/do-not-suspend.conf \
+      /etc/systemd/journald.conf.d/volatile-storage.conf \
+      /etc/ssh/sshd_config.d/10-archiso.conf \
+      /etc/systemd/system/choose-mirror.service \
+      /etc/systemd/system/livecd-talk.service \
+      /etc/systemd/system/livecd-alsa-unmuter.service \
+      /etc/systemd/system/multi-user.target.wants/{choose-mirror,livecd-talk,sshd,bite-os-live-setup}.service \
+      /etc/systemd/system/sound.target.wants/livecd-alsa-unmuter.service \
+      /etc/systemd/system/bite-os-live-setup.service \
+      /etc/systemd/system/sysinit.target.wants/bite-os-live-setup.service \
+      /usr/local/bin/{choose-mirror,Installation_guide,livecd-sound,bite-os-live-setup} \
+      /root/.automated_script.sh /root/.zlogin
+mkdir -p /var/log/journal
+exit 0

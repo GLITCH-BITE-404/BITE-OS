@@ -75,6 +75,12 @@ for P in /etc/calamares/modules/partition.conf /usr/share/calamares/modules/part
     echo "[customize_airootfs] partition: ESP -> /boot/efi @ 512M ($P)"
 done
 
+for U in /etc/calamares/modules/users.conf /usr/share/calamares/modules/users.conf; do
+    [ -f "$U" ] || continue
+    sed -i 's/"cachyos-${cpu}"/"bite-os"/' "$U"
+    echo "[customize_airootfs] users: default hostname -> bite-os ($U)"
+done
+
 TRYV3=/etc/calamares/scripts/try-v3
 if [ -f "$TRYV3" ]; then
     cat > "$TRYV3" <<'TRYV3_EOF'
@@ -141,6 +147,10 @@ for C in /etc/calamares/modules/shellprocess.conf \
     if ! grep -q 'mkinitcpio.conf.d/archiso.conf' "$C"; then
         sed -i 's#    - "-rm /etc/systemd/system/etc-pacman.d-gnupg.mount"#    - "-rm -f /etc/mkinitcpio.conf.d/archiso.conf /etc/mkinitcpio.d/linux.preset /boot/vmlinuz-linux /boot/initramfs-linux.img /boot/initramfs-linux-fallback.img"\n    - "mkinitcpio -P"\n    - "-rm /etc/systemd/system/etc-pacman.d-gnupg.mount"#' "$C"
         echo "[customize_airootfs] shellprocess(post): purges live archiso linux.preset/archiso.conf + stock linux kernel, then rebuilds a clean target initramfs ($C)"
+    fi
+    if ! grep -q 'bite-os-write-kernel' "$C"; then
+        sed -i 's#^    - "mkinitcpio -P"#    - "-/usr/local/bin/bite-os-clean-target"\n    - "/usr/local/bin/bite-os-write-kernel"\n&#' "$C"
+        echo "[customize_airootfs] shellprocess(post): kernel gets written in full so grub can read it on btrfs ($C)"
     fi
     if ! grep -q '99-bite-os-autologin.conf' "$C"; then
         sed -i 's#    - "-rm /etc/systemd/system/etc-pacman.d-gnupg.mount"#    - "-rm -f /etc/sddm.conf.d/99-bite-os-autologin.conf /etc/sddm.conf.d/00-live-autologin.conf"\n    - "-rm -f /usr/share/wayland-sessions/bite-os-install.desktop /usr/local/bin/bite-os-installer-session /usr/local/bin/bite-os-kiosk /usr/local/bin/bite-os-launch-installer /usr/local/bin/install-bite-os"\n    - "-rm -f /etc/sudoers.d/00-bite-live"\n    - "-rm -f /var/lib/sddm/state.conf"\n    - "-systemctl enable sddm.service"\n    - "-rm /etc/systemd/system/etc-pacman.d-gnupg.mount"#' "$C"
@@ -368,6 +378,7 @@ done
 if [ -f /etc/calamares/modules/shellprocess.conf ]; then
     grep -q 'mkinitcpio.conf.d/archiso.conf' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf did not get the archiso-initramfs cleanup injected — installed system would boot to an emergency shell. cachyos-calamares layout changed" >&2; exit 1; }
     grep -q '"mkinitcpio -P"' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the post-install 'mkinitcpio -P' rebuild" >&2; exit 1; }
+    grep -q 'bin/bite-os-write-kernel' /etc/calamares/modules/shellprocess.conf && [ -x /usr/local/bin/bite-os-write-kernel ] || { echo "[customize_airootfs] FATAL: the kernel rewrite is missing from the installer, grub could not start the installed system" >&2; exit 1; }
     grep -q 'bite-os-apply-skel' /etc/calamares/modules/shellprocess.conf || { echo "[customize_airootfs] FATAL: shellprocess.conf is missing the bite-os-apply-skel rice guarantee — a user named 'bite' would get a home without the rice (emergency Hyprland, no dots)." >&2; exit 1; }
 fi
 [ -x /usr/local/bin/bite-os-apply-skel ] || { echo "[customize_airootfs] FATAL: /usr/local/bin/bite-os-apply-skel missing/not executable — the post-install rice guarantee can't run" >&2; exit 1; }
@@ -403,11 +414,24 @@ done
 
 systemctl enable bite-os-boot-guard.service || { echo "[customize_airootfs] FATAL: could not enable the boot guard" >&2; exit 1; }
 
-if ls /usr/lib/libboost_python314.so.1.89.0 >/dev/null 2>&1; then
-    ldconfig
-    echo "[customize_airootfs] Boost 1.89 compat libs present; ldconfig refreshed"
-else
-    echo "[customize_airootfs] WARN: Boost 1.89 compat libs missing — calamares may not start" >&2
-fi
+ldconfig
+broken="$(find /usr/bin/calamares /usr/lib/libcalamares*.so* /usr/lib/calamares -type f \( -name '*.so*' -o -name calamares \) -exec ldd {} + 2>/dev/null | grep 'not found' | sort -u)"
+[ -z "$broken" ] || { echo "[customize_airootfs] FATAL: the installer can't start, missing libraries:" >&2; echo "$broken" >&2; exit 1; }
+echo "[customize_airootfs] installer libraries all found"
+
+wrong="$(grep -HnE '^[[:space:]]*template:.*cachyos' /etc/calamares/modules/users.conf /usr/share/calamares/modules/users.conf 2>/dev/null
+grep -HnE '^branding:' /usr/share/calamares/settings*.conf /etc/calamares/settings.conf 2>/dev/null | grep -v 'branding: bite-os$'
+grep -HniE '^(NAME|PRETTY_NAME)=.*(arch linux|cachyos)' /etc/os-release
+grep -HniE 'arch|cachyos' /etc/hostname /etc/issue /etc/motd 2>/dev/null
+grep -HniE '^GRUB_DISTRIBUTOR=.*(arch|cachyos)' /etc/default/grub)"
+[ -z "$wrong" ] || { echo "[customize_airootfs] FATAL: another distro's name is showing instead of BITE-OS:" >&2; echo "$wrong" >&2; exit 1; }
+echo "[customize_airootfs] every name says BITE-OS"
+
+for u in sshd.service sshd.socket iwd.service systemd-networkd.service; do
+    [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] && { echo "[customize_airootfs] FATAL: $u is enabled, it must be off" >&2; exit 1; }
+done
+[ ! -e /etc/ssh/sshd_config.d/10-archiso.conf ] || { echo "[customize_airootfs] FATAL: ssh allows root with a password" >&2; exit 1; }
+[ "$(systemctl is-enabled NetworkManager.service 2>/dev/null)" = enabled ] || { echo "[customize_airootfs] FATAL: NetworkManager is off, there would be no network" >&2; exit 1; }
+echo "[customize_airootfs] ssh is off, NetworkManager runs the network"
 
 echo "[customize_airootfs] done — live ISO is a Calamares kiosk; /etc/skel rice intact for installs."

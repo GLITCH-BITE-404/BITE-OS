@@ -32,6 +32,20 @@ else
     ls -la /etc/skel 2>&1 | head -5
 fi
 
+for d in /home/bite /home/bite/.local/share/bite-os/rices/*; do
+    [ -f "$d/.config/hypr/hypridle.conf" ] && printf 'general {\n}\n' > "$d/.config/hypr/hypridle.conf"
+    [ -f "$d/.config/caelestia/shell.json" ] || continue
+    python3 -I - "$d/.config/caelestia/shell.json" <<'EOF'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d.setdefault("general", {})["idle"] = {"lockBeforeSleep": False, "timeouts": []}
+json.dump(d, open(p, "w"), indent=4)
+EOF
+done
+systemctl mask --runtime sleep.target suspend.target hibernate.target 2>&1
+echo "stage: auto lock and sleep off for the live session"
+
 chown -R bite:bite /home/bite
 
 HYPRCONF=/home/bite/.config/hypr/hyprland.conf

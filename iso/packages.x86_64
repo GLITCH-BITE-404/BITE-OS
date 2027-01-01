@@ -274,7 +274,7 @@ zoxide
 bite-os
 # Pin the specific provider so mkarchiso doesn't prompt to pick one of 19
 # `calamares` providers and stall the unattended build.
-cachyos-calamares
+cachyos-calamares-next
 yaml-cpp-0.8
 xorg-xhost
 caelestia-shell

@@ -33,6 +33,21 @@ mv /tmp/bite-pkgs.txt "$PROFILE/packages.x86_64"
 sed -i "s|@BITE_REPO@|$DISTRO/repo/x86_64|" "$PROFILE/pacman.conf"
 chmod +x "$PROFILE/airootfs/usr/local/bin/bite-os-live-setup" 2>/dev/null || true
 
+# releng turns on ssh with a root password, and runs iwd and networkd next to NetworkManager
+ETC="$PROFILE/airootfs/etc"
+rm -f "$ETC/ssh/sshd_config.d/10-archiso.conf" \
+      "$ETC/systemd/system/multi-user.target.wants/"{sshd,iwd,systemd-networkd}.service \
+      "$ETC/systemd/system/sockets.target.wants/systemd-networkd.socket" \
+      "$ETC/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service" \
+      "$ETC/systemd/system/dbus-org.freedesktop.network1.service"
+
+mapfile -t BOOT < <(grep -rl 'archisobasedir=' "$PROFILE/efiboot" "$PROFILE/grub" "$PROFILE/syslinux")
+sed -i -e 's/archisobasedir=%INSTALL_DIR%/& cow_spacesize=75%/' -e '/^title\|^menuentry\|^MENU LABEL/s/Arch Linux install medium/BITE-OS/' "${BOOT[@]}"
+grep -q 'cow_spacesize=75%' "$PROFILE/efiboot/loader/entries/01-archiso-linux.conf" || { echo "live space setting missing from the boot menu" >&2; exit 1; }
+if grep -rnE '^(title|menuentry|MENU (LABEL|TITLE)).*(Arch Linux|CachyOS)' "$PROFILE/efiboot" "$PROFILE/grub" "$PROFILE/syslinux"; then
+    echo "the boot menu has another distro's name in it" >&2; exit 1
+fi
+
 CACHE="${CACHE:-/var/cache/pacman/pkg}"
 for f in "$DISTRO"/repo/x86_64/*.pkg.tar.zst; do
     old="$CACHE/${f##*/}"
