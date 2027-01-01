@@ -7,6 +7,10 @@ Newest first. Grab the ISO from the [README](README.md#download), or press `SUPE
 Fixed:
 - Security: systems installed from an older ISO had SSH left on, and it let root log in with a password. This update turns SSH off on those systems
 - If you use SSH yourself, turn it back on with `sudo systemctl enable --now sshd`. Root can't log in with a password anymore
+- New ISO: it starts to the BITE-OS desktop again, and the installer opens by itself
+- New ISO: SSH is off, and it doesn't lock itself while you install
+- New ISO: it says BITE-OS in the boot menu and the installer, and you can read the installer's step names
+- New ISO: closing a laptop's lid works after installing, and logs are kept after a restart
 
 ## 1.1.51 (20261231)
 
