@@ -68,21 +68,9 @@ There's a keybind editor in settings if you want to change any of them.
 
 ## Download
 
-The ISO is about 5.1 GiB so it's on archive.org instead of GitHub.
+The new ISO (1.1.51) is built and the download is coming soon. It will be linked here and on the [download page](https://bite-os.github.io/download.html).
 
-**[bite-os-1.1.51-x86_64.iso](https://archive.org/download/bite-os-1.1.51-x86_64/bite-os-1.1.51-x86_64.iso)** ([details page](https://archive.org/details/bite-os-1.1.51-x86_64))
-
-SHA256: `c3220129032e0647652c574cdd5fc9a0f4b5265f9334e73667146933946f8f63`
-
-It went up on 31 December 2026. If the link doesn't open yet, it's still uploading, try again in a bit.
-
-Installed the old 1.1.36 ISO and got a plain Hyprland desktop? See [Stuck on a plain Hyprland desktop](#stuck-on-a-plain-hyprland-desktop).
-
-Check it before you flash it. If the hash doesn't match, it's not my ISO:
-
-```bash
-sha256sum bite-os-1.1.51-x86_64.iso
-```
+Don't use the old 1.1.36 ISO, it boots to a plain Hyprland desktop instead of BITE-OS. If you already installed it, see [Stuck on a plain Hyprland desktop](#stuck-on-a-plain-hyprland-desktop).
 
 ## Install
 
